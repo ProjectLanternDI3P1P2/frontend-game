@@ -29,3 +29,13 @@ by the code's same-origin route. Ops should keep the existing ingress forwarding
 `/game/api/telemetry` to this frontend's Node server and collect its stdout/stderr. Nitro's
 own startup announcement is a plain-text framework line; the application events
 above use JSON lines.
+
+Besides Web Vitals and browser errors, the route accepts allowlisted business
+timings (`eventType: "custom-timing"`, `server/utils/telemetry-entry.ts`):
+a known `name`, a bounded duration in `value` (ms) and an outcome from a closed
+list in `rating`. Today only `dungeon.hero-appearance`: how long the dungeon
+hero's look took to load and where it came from (`chosen`, `unrecognized`,
+`player-default`, `no-hero`, `unavailable`). A dashboard can follow the share
+of `chosen` among `service="frontend-game"`, `origin="browser"`,
+`properties.name="dungeon.hero-appearance"` lines. Any other name or outcome
+is refused with the whole batch.
