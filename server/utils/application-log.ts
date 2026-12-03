@@ -3,16 +3,7 @@ type Origin = "server" | "browser";
 
 const secret =
   /\b(?:bearer\s+\S+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|(?:api[_-]?key|token|password|secret)\s*[=:]\s*\S+|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})\b/gi;
-const allowedRouteRoots = new Set([
-  "",
-  "auth",
-  "demo",
-  "dungeon",
-  "home",
-  "leaderboard",
-  "players",
-  "rankings",
-]);
+const allowedRouteRoots = new Set(["", "auth", "demo", "dungeon", "home", "players"]);
 
 function safeText(value: string): string {
   return value

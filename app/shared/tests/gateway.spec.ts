@@ -21,12 +21,6 @@ describe("buildGatewayUrl", () => {
     );
   });
 
-  it("routes leaderboard requests through the service prefix", () => {
-    expect(buildGatewayUrl("/", "v1", "leaderboard/players/player-id/statistics")).toBe(
-      "/api/leaderboard/v1/players/player-id/statistics",
-    );
-  });
-
   it("builds a versioned route", () => {
     expect(buildGatewayUrl("http://gw.test", "v1", "public/universe")).toBe(
       "http://gw.test/api/v1/public/universe",
