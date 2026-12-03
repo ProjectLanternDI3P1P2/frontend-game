@@ -60,7 +60,7 @@ http:
       plugin:
         keycloak-jwt:
           issuers:
-            - issuer: http://localhost:8081/realms/lantern
+            - issuer: '{{ env "KEYCLOAK_ISSUER" }}'
               jwks: http://keycloak:8080/realms/lantern/protocol/openid-connect/certs
           validMethods: [RS256]
           require:

@@ -10,7 +10,7 @@ RUN npm run build
 
 # The Nuxt server only needs Node.js and its runtime libraries.
 FROM gcr.io/distroless/nodejs24-debian13:nonroot AS runtime
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 PATH=/nodejs/bin:$PATH
 WORKDIR /app
 COPY --from=build --chown=65532:65532 /app/.output ./.output
 USER 65532:65532
