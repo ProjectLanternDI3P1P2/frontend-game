@@ -251,20 +251,6 @@ onMounted(load);
                 <small>{{ slot }}</small>
               </div>
             </div>
-            <a href="#inventory">Manage equipment in Inventory →</a>
-          </section>
-
-          <section
-            id="inventory"
-            class="hero-detail__panel hero-detail__panel--progress"
-          >
-            <div>
-              <p class="hero-detail__label">Managed by the progression squad</p>
-              <span>Level, experience and game history</span>
-            </div>
-            <a :href="heroesPath + '/' + encodeURIComponent(heroId) + '/statistics'"
-              >View progression →</a
-            >
           </section>
         </div>
       </div>
@@ -300,8 +286,7 @@ onMounted(load);
     margin-bottom: var(--space-5);
   }
 
-  &__header a,
-  &__panel a {
+  &__header a {
     color: var(--color-text-highlight);
     font-family: var(--font-family-display);
     font-size: var(--font-size-xs);
@@ -496,13 +481,11 @@ onMounted(load);
     color: var(--color-text-highlight);
   }
 
-  &__panel--equipment,
-  &__panel--progress {
+  &__panel--equipment {
     border-style: dashed;
   }
 
-  &__panel-heading,
-  &__panel--progress {
+  &__panel-heading {
     display: flex;
     align-items: start;
     justify-content: space-between;
@@ -553,22 +536,12 @@ onMounted(load);
   &__equipment-slots small {
     font-size: 0.5625rem;
   }
-
-  &__panel--progress {
-    align-items: center;
-  }
-
-  &__panel--progress p,
-  &__panel--progress span {
-    margin-bottom: 0;
-  }
 }
 
 @media (max-width: 48rem) {
   .hero-detail {
     &__header,
-    &__panel-heading,
-    &__panel--progress {
+    &__panel-heading {
       align-items: start;
       flex-direction: column;
     }

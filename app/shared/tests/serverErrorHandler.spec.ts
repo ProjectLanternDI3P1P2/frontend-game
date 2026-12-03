@@ -24,7 +24,7 @@ it("logs an unhandled Nitro exception once and asks Nitro for a silent response"
 
   await handler(
     error as never,
-    { path: "/rankings", node: { res: { writeHead, end } } } as never,
+    { path: "/home", node: { res: { writeHead, end } } } as never,
     { defaultHandler } as never,
   );
 
@@ -37,7 +37,7 @@ it("logs an unhandled Nitro exception once and asks Nitro for a silent response"
     level: "error",
     service: "frontend-game",
     origin: "server",
-    properties: { route: "/rankings" },
+    properties: { route: "/home" },
     exception: { type: "Error", message: "Service unavailable" },
   });
   expect(writeHead).toHaveBeenCalledOnce();

@@ -6,13 +6,7 @@ afterEach(() => vi.restoreAllMocks());
 it("writes one JSON line for a server exception without credential text", () => {
   const write = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
   const error = new Error("Bearer abc123 user@example.com");
-  writeApplicationLog(
-    "error",
-    "server",
-    "Render failed",
-    { route: "/rankings" },
-    error,
-  );
+  writeApplicationLog("error", "server", "Render failed", { route: "/home" }, error);
 
   expect(write).toHaveBeenCalledTimes(1);
   const line = String(write.mock.calls[0]?.[0]);
@@ -22,7 +16,7 @@ it("writes one JSON line for a server exception without credential text", () => 
     level: "error",
     service: "frontend-game",
     origin: "server",
-    properties: { route: "/rankings" },
+    properties: { route: "/home" },
     exception: { type: "Error" },
   });
   expect(line).not.toContain("abc123");
@@ -33,5 +27,5 @@ it("writes one JSON line for a server exception without credential text", () => 
 it("drops routes that might contain personal data", () => {
   expect(safeRoute("/players/12345")).toBe("/players");
   expect(safeRoute("/unknown/alice")).toBeUndefined();
-  expect(safeRoute("/rankings?token=abc")).toBe("/rankings");
+  expect(safeRoute("/home?token=abc")).toBe("/home");
 });
