@@ -45,7 +45,7 @@ x-api: &api
 
 services:
   keycloak:
-    image: quay.io/keycloak/keycloak:26.7.4
+    image: quay.io/keycloak/keycloak:26.8.2-4
     restart: unless-stopped
     command: start-dev --import-realm
     environment:
@@ -89,6 +89,7 @@ services:
     environment:
       GAME_ORIGIN: http://localhost:${GAME_PORT:-3000}
       PUBLIC_ORIGIN: http://localhost:${PUBLIC_PORT:-3001}
+      KEYCLOAK_ISSUER: http://localhost:${KEYCLOAK_PORT:-8081}/realms/lantern
     healthcheck:
       test:
         [
