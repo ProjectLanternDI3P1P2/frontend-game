@@ -279,6 +279,7 @@ services:
       <<: *api-environment
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=leaderboard;Username=leaderboard;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
       ConnectionStrings__Mongo: "mongodb://mongo:27017/?replicaSet=rs0&directConnection=true"
+      PlayerApi__BaseAddress: http://player:8080
       OTEL_SERVICE_NAME: leaderboard
       RawEventConsumer__Enabled: "true"
       # Reserved progression routes for future producers and consumers.
