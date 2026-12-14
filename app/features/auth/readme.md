@@ -27,10 +27,12 @@ Keycloak is available at [http://localhost:8081](http://localhost:8081):
   this before exposing the stack.
 - Demo player: `demo` / `demo`
 
-The Game frontend waits for Keycloak's healthcheck and is built with
-`NUXT_PUBLIC_KEYCLOAK_URL=http://localhost:8081`. The realm defines the public
-client `lantern-public`, its redirect URI for `http://localhost:3000`, and the
-demo player account.
+Both frontends wait for Keycloak's healthcheck and use
+`NUXT_PUBLIC_KEYCLOAK_URL=http://localhost:8081` at runtime. The realm defines
+the public client `lantern-public`, redirect URIs for the game on port 3000
+and the public site on port 3001, and the demo player account. See the
+[local stack guide](../../../docs/local-stack.md#authentification-locale)
+for existing realms and custom ports.
 
 ## Run Nuxt outside Docker
 
@@ -61,13 +63,9 @@ docker compose --env-file .env.compose restart keycloak
 
 ## Realm changes
 
-Edit `keycloak/realm/lantern-realm.json` for versioned local defaults. The
-`start-dev --import-realm` command imports it whenever a new Keycloak container
-starts; changes are therefore picked up by recreating the service:
-
-```sh
-docker compose --env-file .env.compose up -d --force-recreate keycloak
-```
+Edit `keycloak/realm/lantern-realm.json` for versioned local defaults.
+Keycloak imports the file when the realm is absent. Update an existing
+realm through the local administration console.
 
 The local development server intentionally uses Keycloak's development mode.
 Do not reuse its default administrator credentials or this configuration in a

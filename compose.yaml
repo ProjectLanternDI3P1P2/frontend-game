@@ -33,6 +33,8 @@ services:
       - --ping.entrypoint=health
       - --entrypoints.health.address=:8082
       - --log.level=INFO
+      - --experimental.plugins.keycloak-jwt.modulename=github.com/agilezebra/jwt-middleware
+      - --experimental.plugins.keycloak-jwt.version=v1.6.0
     ports: !override
       - "127.0.0.1:${GAME_PORT:-3000}:3000"
       - "127.0.0.1:${PUBLIC_PORT:-3001}:3001"
@@ -58,8 +60,13 @@ services:
       context: ../frontend-public
       dockerfile: ../frontend-game/deploy/frontend-public.Dockerfile
     environment:
+      NUXT_API_GATEWAY_SERVER_URL: http://traefik:3001
       NUXT_PUBLIC_API_GATEWAY_URL: /
       NUXT_PUBLIC_APP_NAME: public-site
+      NUXT_PUBLIC_KEYCLOAK_URL: http://localhost:${KEYCLOAK_PORT:-8081}
+    depends_on:
+      keycloak:
+        condition: service_healthy
 
   postgres:
     extends:

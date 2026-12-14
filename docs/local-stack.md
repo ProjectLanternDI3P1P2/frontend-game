@@ -2,14 +2,14 @@
 
 Voir aussi le [contrat de configuration des communications](communications-configuration.md).
 
-Le fichier `compose.yaml` de `frontend-game` lance douze conteneurs : les deux
-fronts Nuxt, Player, Combat, Dungeon, Reward, Leaderboard, Traefik, PostgreSQL
-et RabbitMQ. Il assemble les dépôts indépendants sans déplacer leurs sources.
+Le fichier `compose.yaml` de `frontend-game` lance les deux fronts Nuxt, Player,
+Combat, Dungeon, Reward, Leaderboard, Traefik, Keycloak, PostgreSQL, MongoDB et
+RabbitMQ. Il assemble les dépôts indépendants sans déplacer leurs sources.
 
 ## Démarrage
 
 Docker Desktop doit utiliser les conteneurs Linux. Docker Compose v2.33 ou
-supérieur convient. Cloner les sept dépôts côte à côte :
+supérieur convient. Cloner les dépôts côte à côte :
 
 ```text
 P1-2/
@@ -20,6 +20,7 @@ P1-2/
   dungeon-backend/
   reward-backend/
   leaderboard-backend/
+  platform-gitops/     # définition RabbitMQ partagée avec k3s
 ```
 
 Depuis `frontend-game` :
@@ -48,10 +49,21 @@ importe automatiquement `keycloak/realm/lantern-realm.json` et monte le thème
 `keycloak/themes/lantern`. Aucune importation manuelle de realm ni copie de
 thème dans un conteneur n'est nécessaire.
 
-Le client public `lantern-public` est configuré pour le jeu sur
-`http://localhost:3000`. Le front Game est construit avec
-`NUXT_PUBLIC_KEYCLOAK_URL=http://localhost:8081` et attend que Keycloak soit
-en bonne santé avant son démarrage. Les identifiants locaux sont :
+Les deux fronts utilisent le client public `lantern-public`. Les origines
+`http://localhost:3000` et `http://localhost:3001` sont autorisées à la
+connexion et à la déconnexion. Les conteneurs Nuxt reçoivent
+`NUXT_PUBLIC_KEYCLOAK_URL=http://localhost:8081` au démarrage et attendent
+que Keycloak soit disponible.
+
+Le classement sur `http://localhost:3001/leaderboard` est accessible sans
+compte. Le bouton de connexion donne accès aux détails authentifiés et aux
+statistiques du joueur.
+
+Pour un realm local existant ou des ports front personnalisés, vérifier les
+paramètres du client dans la console Keycloak. Ajouter les origines manquantes
+à **Web origins**, leurs URLs suivies de `/*` à **Valid redirect URIs** et
+utiliser `+` dans **Valid post logout redirect URIs** pour reprendre ces
+redirections. L'import au démarrage ne remplace pas un realm existant.
 
 | Usage                   | Identifiant | Mot de passe |
 | ----------------------- | ----------- | ------------ |
@@ -124,10 +136,10 @@ et les guillemets ; utiliser une valeur alphanumérique pour cette stack.
 ## Routage HTTP et SignalR
 
 Les fronts reçoivent `NUXT_PUBLIC_API_GATEWAY_URL=/` à l'exécution. Le
-navigateur appelle ainsi `/api/v1/...` et `/hubs/player` sur l'origine du
-front, toujours via Traefik, sans CORS ni proxy Nuxt. Les éventuels futurs
-appels SSR devront utiliser une URL interne absolue de Traefik, car `/` vise
-ici les appels du navigateur.
+navigateur appelle ainsi les routes API et `/hubs/player` sur l'origine du
+front, via Traefik. Le rendu serveur du classement utilise
+`NUXT_API_GATEWAY_SERVER_URL=http://traefik:3001` pour joindre la même
+passerelle depuis le conteneur du site public.
 
 La configuration commune des API se trouve dans `deploy/traefik/backend/routes.yaml`.
 Le mode complet charge aussi `deploy/traefik/frontends.yaml`. Elle utilise le
@@ -139,18 +151,18 @@ Après modification des fichiers de routage, utiliser
 restart traefik` en mode complet). Docker Desktop peut ne pas transmettre les
 notifications de changement des fichiers montés depuis Windows.
 
-| Route native, via les ports Traefik du mode choisi                    | Service                                   |
-| --------------------------------------------------------------------- | ----------------------------------------- |
-| `/api/player/v1/hero-classes[/...]`, `/api/player/v1/me/heroes[/...]` | Player                                    |
-| `/hubs/player[/...]` (négociation et WebSocket)                       | Player                                    |
-| `/api/v1/monster-types[/...]`, `/api/v1/heroes/{id}/combat-data`      | Combat                                    |
-| `/hubs/combats[/...]`                                                 | Combat                                    |
-| `/hubs/dungeons[/...]`                                                | Dungeon                                   |
-| `/api/player/v1/...`                                                  | Player, route native sans réécriture      |
-| `/api/v1/rewards/...`, `/api/rewards/...`                             | Rewards, préfixe remplacé par `/api/v1`   |
-| `/api/leaderboard/v1/...`                                             | Leaderboard, route native sans réécriture |
-| `/api/v1/heroes/{id}/inventory[/...]`                                 | Reward                                    |
-| `/services/{service}/...`                                             | Service nommé, préfixe retiré             |
+| Route native, via les ports Traefik du mode choisi                    | Service                               |
+| --------------------------------------------------------------------- | ------------------------------------- |
+| `/api/player/v1/hero-classes[/...]`, `/api/player/v1/me/heroes[/...]` | Player                                |
+| `/hubs/player[/...]` (négociation et WebSocket)                       | Player                                |
+| `/api/v1/monster-types[/...]`, `/api/v1/heroes/{id}/combat-data`      | Combat                                |
+| `/hubs/combats[/...]`                                                 | Combat                                |
+| `/hubs/dungeons[/...]`                                                | Dungeon                               |
+| `/api/player/v1/...`                                                  | Player, route native sans réécriture  |
+| `/api/rewards/v1/...`                                                 | Rewards, route native sans réécriture |
+| `/api/leaderboard/v1/public`                                          | Classement anonyme                    |
+| Autres routes `/api/leaderboard/v1/...`                               | Leaderboard, jeton Keycloak requis    |
+| `/services/{service}/...`                                             | Service nommé, préfixe retiré         |
 
 `service` vaut `player`, `combat`, `dungeon` ou `reward`.
 Par exemple, `/services/dungeon/health/ready` devient `/health/ready` dans
@@ -198,17 +210,23 @@ Compose `reward` et `leaderboard`. Les noms existants des bases et volumes
 restent identiques. Les exchanges cibles sont `player.events`, `dungeon.events`,
 `combat.events`, `rewards.events` et `progression.events`.
 
-La topologie RabbitMQ est importée automatiquement via un hook Compose après
-le démarrage normal du broker : les utilisateurs existants sont conservés.
-Les backends attendent la fin de cet import avant de démarrer. Les bindings
-et la politique de redélivrance figurent dans
-`deploy/rabbitmq/definitions.json`. Les files Player, Rewards et Progression
-sont préconfigurées ; celle de Progression et ses 15 bindings restent réservés
-à un futur consommateur. Leaderboard déclare sa propre file
-`leaderboard.raw-events` et sa file de rejet au démarrage. Toutes sont durables.
-Modifier la topologie puis recréer le broker
-(`docker compose -f compose.backend.yaml up -d --force-recreate rabbitmq`)
-réimporte les définitions sans supprimer le volume.
+Le hook RabbitMQ importe d'abord la
+[définition partagée avec k3s](../../platform-gitops/platform/rabbitmq/leaderboard-definitions.json),
+puis les files et politiques locales de Player et Rewards depuis
+`deploy/rabbitmq/definitions.json`. La file quorum durable
+`leaderboard.raw-events` est reliée directement aux cinq exchanges producteurs.
+`leaderboard.raw-events.dead` reçoit les rejets.
+
+Le fichier partagé est monté en lecture seule. Si `platform-gitops` est ailleurs,
+renseigner `LEADERBOARD_RABBITMQ_DEFINITIONS` dans `.env.compose` avec le chemin
+du fichier. RabbitMQ doit voir les deux files Leaderboard et les files Player
+et Rewards avant que Compose démarre les backends.
+
+Le hook configure `lantern-leaderboard` pour consommer uniquement
+`leaderboard.raw-events`. Pour appliquer une nouvelle valeur de
+`LEADERBOARD_RABBITMQ_PASSWORD`, recréer les services RabbitMQ et Leaderboard
+avec `up -d --force-recreate rabbitmq leaderboard`. Recréer RabbitMQ réimporte
+les définitions sur le volume existant.
 
 ## Données et disponibilité
 
@@ -227,7 +245,7 @@ commande `make` : PostgreSQL exécute automatiquement le script monté dans
 `/docker-entrypoint-initdb.d`. Comme le précise l'[image officielle PostgreSQL](https://hub.docker.com/_/postgres),
 les scripts d'initialisation ne sont exécutés que sur un volume vide.
 Changer les variables de mot de passe ne modifie donc pas les rôles existants.
-Le même principe s'applique aux identifiants initiaux RabbitMQ. MongoDB 8
+Le même principe s'applique au compte initial `lantern` de RabbitMQ. MongoDB 8
 fonctionne en replica set local `rs0` pour le magasin d'événements bruts de
 Leaderboard, avec un volume `mongo-data` dédié.
 
