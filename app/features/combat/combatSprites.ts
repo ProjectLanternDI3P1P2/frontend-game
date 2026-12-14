@@ -8,19 +8,19 @@
  * service (its `spriteKey`, from the seeded `ImageUrl`) picks one of them, a size and a
  * tint. TODO(art): give each monster type its own animated sheet — adding one is one entry
  * in `MONSTER_LOOKS` and one line in `SHEETS`.
+ *
+ * Heroes are drawn from their Player look by `CombatHeroSprite.vue`: only their box is here.
  */
-import type { Stance } from "./composables/useBattleStage";
-
-export type CombatSheet = "hero" | "objects" | "mob";
+export type CombatSheet = "objects" | "mob";
 
 export const SHEETS: Record<CombatSheet, { width: number; height: number }> = {
-  hero: { width: 800, height: 280 },
   objects: { width: 320, height: 480 },
   mob: { width: 32, height: 32 },
 };
 
 export interface CombatSprite {
-  sheet: CombatSheet;
+  /** Absent for the hero box: `CombatHeroSprite.vue` draws inside it. */
+  sheet?: CombatSheet;
   /** First frame, in source pixels. */
   x: number;
   y: number;
@@ -43,38 +43,21 @@ export interface CombatSprite {
 }
 
 /**
- * The hero sheet (see the dungeon's `HERO_SHEET`): rows of 100 x 40 cells, facing east.
- * Rows: 0 idle (6), 1 run (8), 3 sword attack (8), 5 hurt (4). A stance without a row of
- * its own (casting, guarding, cheering) keeps the idle row; CSS adds its glow or its jump.
+ * The box of a hero on the board, the same in every stance: the scene places the hero and
+ * measures its reach with it; the stances are played by `CombatHeroSprite.vue`.
  */
-const HERO_POSES: Record<Stance, { row: number; frames: number; duration: number }> = {
-  idle: { row: 0, frames: 6, duration: 0.9 },
-  run: { row: 1, frames: 8, duration: 0.48 },
-  strike: { row: 3, frames: 8, duration: 0.42 },
-  cast: { row: 0, frames: 6, duration: 0.5 },
-  hurt: { row: 5, frames: 4, duration: 0.36 },
-  dodge: { row: 1, frames: 8, duration: 0.32 },
-  guard: { row: 0, frames: 6, duration: 1.2 },
-  down: { row: 5, frames: 1, duration: 1 },
-  cheer: { row: 0, frames: 6, duration: 0.6 },
+export const HERO_BOX: CombatSprite = {
+  x: 0,
+  y: 0,
+  w: 56,
+  h: 40,
+  frames: 1,
+  pitch: 0,
+  duration: 1,
+  scale: 1,
+  padTop: 14,
+  padBottom: 6,
 };
-
-export function heroSprite(pose: Stance): CombatSprite {
-  const { row, frames, duration } = HERO_POSES[pose];
-  return {
-    sheet: "hero",
-    x: 12,
-    y: row * 40,
-    w: 56,
-    h: 40,
-    frames,
-    pitch: 100,
-    duration,
-    scale: 1,
-    padTop: 14,
-    padBottom: 6,
-  };
-}
 
 const slime = (row: number): Omit<CombatSprite, "scale"> => ({
   sheet: "objects",
@@ -159,7 +142,7 @@ export function monsterSprite(spriteKey: string): CombatSprite {
 
 /** CSS custom properties of a sprite; `--u` (one source pixel) is set by the scene. */
 export function spriteStyle(sprite: CombatSprite): Record<string, string> {
-  const sheet = SHEETS[sprite.sheet];
+  const sheet = sprite.sheet ? SHEETS[sprite.sheet] : { width: 0, height: 0 };
   return {
     "--sx": String(sprite.x),
     "--sy": String(sprite.y),
