@@ -52,15 +52,22 @@ from spec_planner import (  # pylint: disable=import-error,wrong-import-position
     resolve_spec_lanes,
 )
 
-# which() resolves npx.cmd on Windows.
-NPX = shutil.which("npx") or "npx"
+NODE = shutil.which("node") or "node"
+CYPRESS_CLI = ROOT / "node_modules" / "cypress" / "bin" / "cypress"
+
+
+def cypress_browser() -> str:
+    """Use Cypress' bundled browser locally, and Chrome in the GitHub runner."""
+    return os.environ.get("E2E_BROWSER") or (
+        "chrome" if os.environ.get("GITHUB_ACTIONS") == "true" else "electron"
+    )
 
 
 def cypress_options(extra_config: str = "") -> list[str]:
     """Browser, base URL and the API URLs the specs read, shared by `run` and `open`."""
     return [
         "--browser",
-        "chrome",
+        cypress_browser(),
         "--config",
         # app.baseURL is /game/: specs visit app routes ("/auth"), not "/game/auth".
         f"baseUrl={localhost_url(FRONT_PORT, '/game')}{extra_config}",
@@ -81,7 +88,10 @@ def prepare_stack() -> subprocess.Popen:
 def open_cypress() -> int:
     """Open the Cypress app on the ready stack: pick a spec and watch it run."""
     log("All servers ready. Opening Cypress...")
-    return subprocess.call([NPX, "cypress", "open", "--e2e", *cypress_options()], cwd=str(ROOT))
+    return subprocess.call(
+        [NODE, str(CYPRESS_CLI), "open", "--e2e", *cypress_options()],
+        cwd=str(ROOT),
+    )
 
 
 def run_cypress(worker: int, specs: list[Path]) -> int:
@@ -96,11 +106,11 @@ def run_cypress(worker: int, specs: list[Path]) -> int:
     xvfb = ["xvfb-run", "-a"] if sys.platform == "linux" else []
     cmd = [
         *xvfb,
-        NPX,
-        "cypress",
+        NODE,
+        str(CYPRESS_CLI),
         "run",
         "--spec",
-        ",".join(str(s) for s in specs),
+        ",".join(s.relative_to(ROOT).as_posix() for s in specs),
         *cypress_options(f",screenshotsFolder={screenshots_path}"),
     ]
     log(f"Worker {worker}: launching Cypress ({len(specs)} spec(s))...")

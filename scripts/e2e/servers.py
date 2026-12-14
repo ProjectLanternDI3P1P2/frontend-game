@@ -99,23 +99,23 @@ def pipe_output(
 
 
 def start_backend() -> None:
-    """Launch the compose stack detached and return: it boots while CI sets up the frontend."""
+    """Start the containers, then return while their health checks continue in Docker."""
     log(f"Starting backend stack — {' '.join(SERVICES)}")
     log_dir = worker_log_dir(0)
     log_dir.mkdir(parents=True, exist_ok=True)
-    # Straight to the file, in its own session: compose outlives the
-    # `backends` step that starts it, and a pipe would break when that step exits.
     with (log_dir / "backend.log").open("w", encoding="utf-8") as log_file:
-        # --wait: the compose healthchecks are the readiness signal.
-        subprocess.Popen(
-            compose(
-                "up", "-d", "--no-build", "--wait", "--wait-timeout", str(HEALTH_TIMEOUT), *SERVICES
-            ),
+        result = subprocess.run(
+            compose("up", "-d", "--no-build", *SERVICES),
             cwd=str(ROOT),
             stdout=log_file,
             stderr=subprocess.STDOUT,
-            start_new_session=True,
+            check=False,
         )
+    if result.returncode:
+        raise RuntimeError(
+            f"docker compose up failed with exit code {result.returncode}\n{backend_log_tail()}"
+        )
+    log("Backend containers started; health checks continue in Docker.")
 
 
 def wait_for_backend(timeout: int = HEALTH_TIMEOUT) -> None:
