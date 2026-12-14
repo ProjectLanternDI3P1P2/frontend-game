@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.2](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.6.1...v0.6.2) (2026-12-14)
+
+
+### Fixed
+
+* **dungeon:** start the solo dungeon from the lobby ([43cd917](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/43cd917f250d9482514691fc3cc0adeb309ade35))
+* **dungeon:** start the solo dungeon from the lobby ([7dab264](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/7dab264d8ad109ea349d1694513eda6836e8a647))
+
 ## [0.6.1](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.6.0...v0.6.1) (2026-12-14)
 
 
