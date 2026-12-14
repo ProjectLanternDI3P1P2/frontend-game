@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.1](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.6.0...v0.6.1) (2026-12-14)
+
+
+### Fixed
+
+* **combat:** draw every hero from its Player look ([c024e38](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/c024e38a08b732afaacaef91f8b11c5f22fda1af))
+* **combat:** show the monsters and the next round in the turn order ([b5e540c](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/b5e540c5340cc7202d4cad0eb3197186acdafc71))
+
 ## [0.6.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.5.1...v0.6.0) (2026-12-10)
 
 
