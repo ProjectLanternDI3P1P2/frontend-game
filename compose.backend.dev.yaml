@@ -19,6 +19,7 @@ services:
       secrets: !reset []
       additional_contexts:
         dungeon-contracts: ../dungeon-backend
+        leaderboard-contracts: ../leaderboard-backend
   combat:
     extends: { file: compose.backend.yaml, service: combat }
     build:

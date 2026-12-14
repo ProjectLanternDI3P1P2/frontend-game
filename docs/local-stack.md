@@ -2,14 +2,14 @@
 
 Voir aussi le [contrat de configuration des communications](communications-configuration.md).
 
-Le fichier `compose.yaml` de `frontend-game` lance douze conteneurs : les deux
-fronts Nuxt, Player, Combat, Dungeon, Reward, Leaderboard, Traefik, PostgreSQL
-et RabbitMQ. Il assemble les dépôts indépendants sans déplacer leurs sources.
+Le fichier `compose.yaml` de `frontend-game` lance les deux fronts Nuxt, Player,
+Combat, Dungeon, Reward, Leaderboard, Traefik, Keycloak, PostgreSQL, MongoDB et
+RabbitMQ. Il assemble les dépôts indépendants sans déplacer leurs sources.
 
 ## Démarrage
 
 Docker Desktop doit utiliser les conteneurs Linux. Docker Compose v2.33 ou
-supérieur convient. Cloner les sept dépôts côte à côte :
+supérieur convient. Cloner les dépôts côte à côte :
 
 ```text
 P1-2/
@@ -20,6 +20,7 @@ P1-2/
   dungeon-backend/
   reward-backend/
   leaderboard-backend/
+  platform-gitops/     # définition RabbitMQ partagée avec k3s
 ```
 
 Depuis `frontend-game` :
@@ -209,17 +210,23 @@ Compose `reward` et `leaderboard`. Les noms existants des bases et volumes
 restent identiques. Les exchanges cibles sont `player.events`, `dungeon.events`,
 `combat.events`, `rewards.events` et `progression.events`.
 
-La topologie RabbitMQ est importée automatiquement via un hook Compose après
-le démarrage normal du broker : les utilisateurs existants sont conservés.
-Les backends attendent la fin de cet import avant de démarrer. Les bindings
-et la politique de redélivrance figurent dans
-`deploy/rabbitmq/definitions.json`. Les files Player, Rewards et Progression
-sont préconfigurées ; celle de Progression et ses 15 bindings restent réservés
-à un futur consommateur. Leaderboard déclare sa propre file
-`leaderboard.raw-events` et sa file de rejet au démarrage. Toutes sont durables.
-Modifier la topologie puis recréer le broker
-(`docker compose -f compose.backend.yaml up -d --force-recreate rabbitmq`)
-réimporte les définitions sans supprimer le volume.
+Le hook RabbitMQ importe d'abord la
+[définition partagée avec k3s](../../platform-gitops/platform/rabbitmq/leaderboard-definitions.json),
+puis les files et politiques locales de Player et Rewards depuis
+`deploy/rabbitmq/definitions.json`. La file quorum durable
+`leaderboard.raw-events` est reliée directement aux cinq exchanges producteurs.
+`leaderboard.raw-events.dead` reçoit les rejets.
+
+Le fichier partagé est monté en lecture seule. Si `platform-gitops` est ailleurs,
+renseigner `LEADERBOARD_RABBITMQ_DEFINITIONS` dans `.env.compose` avec le chemin
+du fichier. RabbitMQ doit voir les deux files Leaderboard et les files Player
+et Rewards avant que Compose démarre les backends.
+
+Le hook configure `lantern-leaderboard` pour consommer uniquement
+`leaderboard.raw-events`. Pour appliquer une nouvelle valeur de
+`LEADERBOARD_RABBITMQ_PASSWORD`, recréer les services RabbitMQ et Leaderboard
+avec `up -d --force-recreate rabbitmq leaderboard`. Recréer RabbitMQ réimporte
+les définitions sur le volume existant.
 
 ## Données et disponibilité
 
@@ -238,7 +245,7 @@ commande `make` : PostgreSQL exécute automatiquement le script monté dans
 `/docker-entrypoint-initdb.d`. Comme le précise l'[image officielle PostgreSQL](https://hub.docker.com/_/postgres),
 les scripts d'initialisation ne sont exécutés que sur un volume vide.
 Changer les variables de mot de passe ne modifie donc pas les rôles existants.
-Le même principe s'applique aux identifiants initiaux RabbitMQ. MongoDB 8
+Le même principe s'applique au compte initial `lantern` de RabbitMQ. MongoDB 8
 fonctionne en replica set local `rs0` pour le magasin d'événements bruts de
 Leaderboard, avec un volume `mongo-data` dédié.
 
