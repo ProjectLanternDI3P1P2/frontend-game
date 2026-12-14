@@ -34,6 +34,26 @@ export function allCombatants(fight: FightResponse): Combatant[] {
   return [...fight.heroes, ...fight.monsters];
 }
 
+/**
+ * Who plays in the next round, first to last: the fighters still standing, ordered as the
+ * Combat service orders a round (fastest first, a hero before a monster of the same speed,
+ * then their place in the fight).
+ */
+// shortcut: mirrors CombatInstance's round order; send it in the snapshot if that rule changes.
+export function nextRoundOrder(fight: FightResponse): string[] {
+  const isMonster = (combatant: Combatant) => Number(combatant.side !== "Hero");
+  return allCombatants(fight)
+    .map((combatant, index) => ({ combatant, index }))
+    .filter(({ combatant }) => !combatant.isKnockedOut)
+    .sort(
+      (a, b) =>
+        b.combatant.speed - a.combatant.speed ||
+        isMonster(a.combatant) - isMonster(b.combatant) ||
+        a.index - b.index,
+    )
+    .map(({ combatant }) => combatant.combatantId);
+}
+
 export function findCombatant(
   fight: FightResponse,
   id: string | null,

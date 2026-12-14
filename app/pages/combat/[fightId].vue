@@ -202,12 +202,12 @@ onMounted(() => combat.start());
     font-weight: 700;
   }
 
+  // Top right, beside the HUD: the middle of the wall holds the torches and banners.
   &__turns {
     position: absolute;
     z-index: var(--z-overlay);
     top: var(--space-4);
-    left: 50%;
-    translate: -50% 0;
+    right: var(--space-4);
 
     // On a narrow screen the HUD takes the top: the order goes under it.
     @media (max-width: 720px) {
