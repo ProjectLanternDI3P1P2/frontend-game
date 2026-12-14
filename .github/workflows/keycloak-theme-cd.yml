@@ -5,7 +5,8 @@ on:
     branches: [dev]
     tags: ["v*"]
     paths:
-      - keycloak/**
+      - keycloak/Dockerfile
+      - keycloak/themes/lantern/**
       - .github/workflows/keycloak-theme-cd.yml
   workflow_dispatch:
 
@@ -115,15 +116,93 @@ jobs:
             docker push "${tag}"
           done <<< "${TAGS}"
 
+      # Harbor blocks registry reads until the image is scanned and signed.
+      # Read the digest and scan status from the Harbor API before signing.
+      - name: Resolve image digest and check Harbor scan
+        id: artifact
+        shell: bash
+        env:
+          TAGS: ${{ steps.image.outputs.tags }}
+          HARBOR_USERNAME: ${{ secrets.HARBOR_USERNAME }}
+          HARBOR_TOKEN: ${{ secrets.HARBOR_TOKEN }}
+        run: |
+          set -euo pipefail
+          registry="${IMAGE%%/*}"
+          repository="${IMAGE##*/}"
+          artifacts="https://${registry}/api/v2.0/projects/lantern/repositories/${repository}/artifacts"
+          IFS= read -r first_tag <<< "${TAGS}"
+          reference="${first_tag##*:}"
+          digest=""
+          for attempt in $(seq 1 6); do
+            if artifact="$(curl --fail-with-body -sS -u "${HARBOR_USERNAME}:${HARBOR_TOKEN}" "${artifacts}/${reference}")"; then
+              digest="$(jq -r '.digest // empty' <<< "${artifact}")"
+              [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]] && break
+            fi
+            echo "Waiting for ${first_tag} (attempt ${attempt}/6)"
+            sleep 5
+          done
+          if [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Could not resolve a valid digest for ${first_tag}" >&2
+            exit 1
+          fi
+
+          for attempt in $(seq 1 30); do
+            artifact="$(curl --fail-with-body -sS -u "${HARBOR_USERNAME}:${HARBOR_TOKEN}" \
+              -H 'X-Accept-Vulnerabilities: application/vnd.security.vulnerability.report; version=1.1, application/vnd.scanner.adapter.vuln.report.harbor+json; version=1.0' \
+              "${artifacts}/${digest}?with_scan_overview=true")"
+            scan="$(jq -c '(.scan_overview // {}) | to_entries | .[0].value // {}' <<< "${artifact}")"
+            status="$(jq -r '.scan_status // "Pending"' <<< "${scan}")"
+            echo "Harbor scan for ${digest}: ${status} (attempt ${attempt}/30)"
+            case "${status}" in
+              Success)
+                critical="$(jq -r '.summary.summary.Critical // 0' <<< "${scan}")"
+                if [[ "${critical}" != 0 ]]; then
+                  echo "Harbor reported ${critical} critical vulnerabilities for ${digest}" >&2
+                  exit 1
+                fi
+                echo "digest=${digest}" >> "${GITHUB_OUTPUT}"
+                exit 0
+                ;;
+              Error|Stopped)
+                echo "Harbor scan did not succeed for ${digest}" >&2
+                exit 1
+                ;;
+            esac
+            sleep 10
+          done
+          echo "Timed out waiting for the Harbor scan for ${digest}" >&2
+          exit 1
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
+        with:
+          cosign-release: 'v2.6.5'
+
+      - name: Sign image by digest
+        shell: bash
+        env:
+          DIGEST: ${{ steps.artifact.outputs.digest }}
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false \
+            --allow-insecure-registry "${IMAGE}@${DIGEST}"
+
       - name: Verify published image
         shell: bash
         env:
           TAGS: ${{ steps.image.outputs.tags }}
+          DIGEST: ${{ steps.artifact.outputs.digest }}
         run: |
           set -euo pipefail
           while IFS= read -r tag; do
-            docker buildx imagetools inspect "${tag}" >/dev/null
-            echo "Verified ${tag}"
+            served="$(docker buildx imagetools inspect "${tag}" --format '{{ .Manifest.Digest }}')"
+            if [[ "${served}" != "${DIGEST}" ]]; then
+              echo "${tag} resolves to ${served}, expected ${DIGEST}" >&2
+              exit 1
+            fi
+            echo "Verified ${tag} (${served})"
           done <<< "${TAGS}"
 
   promote:

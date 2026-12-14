@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.6.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.5.1...v0.6.0) (2026-12-10)
+
+
+### Added
+
+* enable public leaderboard in the local stack ([f2e000f](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/f2e000f0a57aad6db1a2faa0d704dc61f2757850))
+
+
+### Fixed
+
+* **ci:** sign the Keycloak theme before Harbor verification ([ef4afbc](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/ef4afbce4419b33f93da240b9effa71307826351))
+* **ci:** sign the Keycloak theme before Harbor verification ([04643d1](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/04643d1ac3d7ecb84d512ad3a0f1f1befa97a138))
+* **compose:** include MongoDB in standalone backend dev ([3cde9c7](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/3cde9c73633b8e364a9807bafd8900bc07fc1274))
+* **deps:** update cross-spawn in the game lockfile ([6d1e3f5](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/6d1e3f5d05c67fa01e592931d295a1aed5155c80))
+* **keycloak:** update the theme base image to 26.8.2-4 ([7dd69bb](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/7dd69bbe809c26420c0d61c3c5d56547100ca359))
+* **keycloak:** update the theme base image to 26.8.2-4 ([77c9156](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/77c9156d4d7e239c3711bc869bc7c5bf26d2c11b))
+
+
+### Changed
+
+* **game:** move leaderboard and hero statistics out of the game ([343aeb6](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/343aeb6d841a7d47f59741e7770bfe2f617f1e19))
+* retirer le classement du client de jeu ([baf4643](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/baf4643285ffbe6ab2b5b6fc54db529897c6f93f))
+
 ## [0.5.1](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.5.0...v0.5.1) (2026-11-27)
 
 
