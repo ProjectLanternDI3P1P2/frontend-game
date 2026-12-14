@@ -62,8 +62,9 @@ export interface Ability {
 export interface CombatItem {
   itemId: string;
   name: string;
-  effect: ItemEffect;
-  amount: number;
+  category?: string;
+  effect?: ItemEffect;
+  amount?: number;
   quantity: number;
 }
 
@@ -191,6 +192,7 @@ export interface CombatFighterWire {
   speed: number;
   state: "active" | "outOfCombat";
   isDefending: boolean;
+  items?: CombatItem[];
   abilities: {
     code: string;
     name: string;

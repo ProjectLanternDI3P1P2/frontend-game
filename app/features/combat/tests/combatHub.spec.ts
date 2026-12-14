@@ -35,6 +35,9 @@ const snapshot = (overrides: Partial<CombatSnapshotWire> = {}): CombatSnapshotWi
       speed: 9,
       state: "active",
       isDefending: false,
+      items: [
+        { itemId: "run-stack", name: "Potion", category: "Consumable", quantity: 2 },
+      ],
       abilities: [
         {
           code: "warrior-strike",
@@ -87,6 +90,10 @@ describe("toFight", () => {
 
     expect(fight.fightId).toBe("combat-1");
     expect(fight.dungeonRunId).toBe("run-1");
+    expect(fight.heroes[0]?.items).toEqual([
+      { itemId: "run-stack", name: "Potion", category: "Consumable", quantity: 2 },
+    ]);
+    expect(fight.monsters[0]?.items).toEqual([]);
     expect(fight.floor).toBe(2);
     expect(fight.activeCombatantId).toBe("hero-f");
     expect(fight.deadlineUtc).toBe("2026-11-26T10:00:30Z");

@@ -77,6 +77,7 @@ export class CombatHubClient {
             type: action.type.toLowerCase(),
             targetId: action.targetId ?? null,
             abilityCode: action.abilityId ?? null,
+            itemId: action.itemId ?? null,
           });
     return toFight(accept(ack), ack.events);
   }
@@ -170,7 +171,7 @@ function toCombatant(fighter: CombatFighterWire): Combatant {
       manaCost: ability.manaCost,
       target: ability.targetType,
     })),
-    items: [],
+    items: fighter.items ?? [],
     visual: {
       kind: fighter.visual.kind,
       classCode: fighter.visual.classCode,
