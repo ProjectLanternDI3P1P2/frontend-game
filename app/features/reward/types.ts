@@ -27,3 +27,98 @@ export interface ChestLootInteraction {
   result: ChestLootResult | null;
   errorMessage: string | null;
 }
+
+/* ------------------------------------------------------------------ */
+/* Hero inventory — mirror of GET /api/rewards/v1/heroes/{id}/inventory */
+/* (ADR-FE-011: hand-written, versioned public contract).               */
+/* ------------------------------------------------------------------ */
+
+/** An equipment slot, identified by the id the equip command expects. */
+export interface InventorySlot {
+  id: string;
+  name: string;
+}
+
+export interface InventoryItem {
+  id: string;
+  type: string;
+  name: string;
+  rarity: string;
+  state: string;
+  quantity: number;
+  isEquipped: boolean;
+  isReserved: boolean;
+  /** Added in the inventory contract extension; absent on older Reward versions. */
+  equippedSlots?: InventorySlot[];
+  compatibleSlots?: InventorySlot[];
+  /** Bonuses the item gives once equipped; absent on older Reward versions. */
+  stats?: InventoryItemStat[];
+}
+
+/** One bonus of an item, named like the stats Combat fights with. */
+export interface InventoryItemStat {
+  /** ATTACK, DEFENSE, MAX_HP, MAX_MANA, SPEED… */
+  stat: string;
+  value: number;
+  /** FLAT (added as is) or PERCENT. */
+  type: string;
+}
+
+/** POST /api/rewards/v1/heroes/{heroId}/runs/{runId}/chests/{chestId}/claim */
+export interface ClaimChestContentsResult {
+  chestId: string;
+  state: string;
+  items: { itemInstanceId: string; itemId: string; quantity: number }[];
+  /** The chest was already emptied (by this hero or a teammate): nothing new was added. */
+  alreadyEmpty: boolean;
+}
+
+export interface CapacityUsage {
+  used: number;
+  limit: number;
+}
+
+export interface InventoryCapacity {
+  items: CapacityUsage;
+  potions: CapacityUsage;
+}
+
+export interface HeroInventory {
+  heroId: string;
+  items: InventoryItem[];
+  consumables: InventoryItem[];
+  /** Absent on older Reward versions: the screen then hides the counters. */
+  capacity?: InventoryCapacity | null;
+}
+
+export interface ConsumeConsumableResult {
+  itemInstanceId: string;
+  remainingQuantity: number;
+  alreadyConsumed: boolean;
+}
+
+export enum InventoryLoadStatus {
+  LOADING = "loading",
+  READY = "ready",
+  /** The hero has no inventory yet (404): shown as an empty bag, not an error. */
+  EMPTY = "empty",
+  ERROR = "error",
+}
+
+export enum InventoryAction {
+  EQUIP = "equip",
+  UNEQUIP = "unequip",
+  REMOVE = "remove",
+  CONSUME = "consume",
+}
+
+export enum FeedbackTone {
+  SUCCESS = "success",
+  WARNING = "warning",
+  DANGER = "danger",
+}
+
+export interface InventoryFeedback {
+  tone: FeedbackTone;
+  message: string;
+}

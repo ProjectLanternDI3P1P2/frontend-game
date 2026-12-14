@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
+import { useInventoryApi } from "../api/inventoryApi";
+import { describeClaimError } from "../inventoryRules";
 import type { ChestLootInteraction } from "../types";
 import UiButton from "~/shared/ui/UiButton.vue";
 import UiModal from "~/shared/ui/UiModal.vue";
 import { ButtonVariant } from "~/shared/ui/ui.types";
 
-const props = defineProps<{ interaction: ChestLootInteraction }>();
+const props = defineProps<{
+  interaction: ChestLootInteraction;
+  /** The hero whose bag receives the loot; null: the run has no hero (stand-in runs). */
+  heroId?: string | null;
+}>();
 
 defineEmits<{
   retry: [];
@@ -15,6 +21,49 @@ defineEmits<{
 const title = computed(() =>
   props.interaction.status === "success" ? "Chest loot" : "Opening chest",
 );
+
+type ClaimStatus = "idle" | "busy" | "done" | "error";
+const claimStatus = ref<ClaimStatus>("idle");
+const claimMessage = ref<string | null>(null);
+
+// A new chest starts with nothing taken yet.
+watch(
+  () => props.interaction.chestElementId,
+  () => {
+    claimStatus.value = "idle";
+    claimMessage.value = null;
+  },
+);
+
+const canClaim = computed(
+  () =>
+    props.interaction.status === "success" &&
+    !!props.heroId &&
+    (props.interaction.result?.items.length ?? 0) > 0 &&
+    claimStatus.value !== "done",
+);
+
+/** Puts the loot in the hero's bag. Reward is idempotent: a retry never gives twice. */
+async function claim(): Promise<void> {
+  const result = props.interaction.result;
+  if (!result || !props.heroId || claimStatus.value === "busy") return;
+  claimStatus.value = "busy";
+  claimMessage.value = null;
+  try {
+    const claimed = await useInventoryApi().claimChest(
+      props.heroId,
+      result.dungeonRunId,
+      result.chestId,
+    );
+    claimStatus.value = "done";
+    claimMessage.value = claimed.alreadyEmpty
+      ? "This chest was already emptied: its loot is in a bag."
+      : "The loot is in your bag.";
+  } catch (error) {
+    claimStatus.value = "error";
+    claimMessage.value = describeClaimError(error);
+  }
+}
 </script>
 
 <template>
@@ -57,6 +106,14 @@ const title = computed(() =>
       <p v-if="interaction.result?.items.length === 0" class="chest-loot__status">
         The chest is empty.
       </p>
+      <p
+        v-if="claimMessage"
+        class="chest-loot__claim"
+        :class="{ 'chest-loot__claim--error': claimStatus === 'error' }"
+        :role="claimStatus === 'error' ? 'alert' : 'status'"
+      >
+        {{ claimMessage }}
+      </p>
     </div>
 
     <template v-if="interaction.status !== 'loading'" #footer>
@@ -66,11 +123,18 @@ const title = computed(() =>
         @click="$emit('retry')"
         >Retry</UiButton
       >
+      <UiButton
+        v-if="canClaim"
+        :variant="ButtonVariant.SUCCESS"
+        :busy="claimStatus === 'busy'"
+        :disabled="claimStatus === 'busy'"
+        @click="claim"
+        >Take the loot</UiButton
+      >
       <UiButton @click="$emit('close')">Close</UiButton>
     </template>
   </UiModal>
 </template>
-
 <style scoped lang="scss">
 .chest-loot__status,
 .chest-loot__error p,
@@ -116,6 +180,15 @@ const title = computed(() =>
 .chest-loot__item > span:first-child {
   display: grid;
   gap: var(--space-1);
+}
+
+.chest-loot__claim {
+  margin: 0;
+  color: var(--color-success);
+}
+
+.chest-loot__claim--error {
+  color: var(--color-danger);
 }
 
 .chest-loot__item small {

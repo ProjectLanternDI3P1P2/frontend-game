@@ -49,6 +49,8 @@ import { loadFloor, prefetchFloor } from "./useDungeonFloor";
 
 /** Moves typed ahead of the server. Beyond it, key repeats are ignored. */
 const MAX_PENDING_MOVES = 4;
+/** Past this, a chest opening is given up and the modal offers Retry (Dungeon makes it idempotent). */
+export const CHEST_REQUEST_TIMEOUT_MS = 15_000;
 
 export type ExplorerStatus = "loading" | "ready" | "error";
 
@@ -439,13 +441,14 @@ export function useDungeonExplorer(
     chestLoot.value = interaction;
     const openGeneration = generation;
     queue = queue.then(async () => {
-      if (
-        disposed ||
-        openGeneration !== generation ||
-        chestLoot.value !== interaction ||
-        run.value?.status !== "active"
-      )
+      if (chestLoot.value !== interaction) return;
+      if (disposed || openGeneration !== generation || run.value?.status !== "active") {
+        // An earlier move was refused (the run was re-read) or the run ended: the chest
+        // request is dropped, so the "Generating loot…" modal must not stay up forever
+        // and freeze every move behind it.
+        chestLoot.value = null;
         return;
+      }
       await requestChestLoot(interaction);
     });
   }
@@ -456,6 +459,13 @@ export function useDungeonExplorer(
     chestAbortController?.abort();
     const controller = new AbortController();
     chestAbortController = controller;
+    // Never wait forever on Dungeon → Reward: past the limit the modal offers Retry,
+    // which Dungeon makes idempotent, instead of holding every later move in the queue.
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, CHEST_REQUEST_TIMEOUT_MS);
     try {
       const response = await requestOpenChest(
         runId,
@@ -480,10 +490,13 @@ export function useDungeonExplorer(
         ...interaction,
         status: "error",
         result: null,
-        errorMessage: describe(error),
+        errorMessage: timedOut
+          ? "The chest took too long to open. Try again."
+          : describe(error),
       };
       await refreshRunAfterChestFailure();
     } finally {
+      clearTimeout(timeout);
       if (requestGeneration === chestRequestGeneration) chestAbortController = null;
     }
   }

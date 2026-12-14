@@ -251,6 +251,9 @@ onMounted(load);
                 <small>{{ slot }}</small>
               </div>
             </div>
+            <NuxtLink :to="heroesPath + '/' + encodeURIComponent(heroId) + '/inventory'"
+              >Manage equipment in Inventory →</NuxtLink
+            >
           </section>
         </div>
       </div>

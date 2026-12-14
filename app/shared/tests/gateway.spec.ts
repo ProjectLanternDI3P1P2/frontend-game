@@ -21,6 +21,12 @@ describe("buildGatewayUrl", () => {
     );
   });
 
+  it("routes Rewards requests through the service prefix", () => {
+    expect(buildGatewayUrl("/", "v1", "rewards/heroes/hero-id/inventory")).toBe(
+      "/api/rewards/v1/heroes/hero-id/inventory",
+    );
+  });
+
   it("builds a versioned route", () => {
     expect(buildGatewayUrl("http://gw.test", "v1", "public/universe")).toBe(
       "http://gw.test/api/v1/public/universe",

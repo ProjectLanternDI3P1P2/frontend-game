@@ -1,0 +1,195 @@
+import { describe, expect, it } from "vitest";
+import {
+  availableActions,
+  capacityTone,
+  CAPACITY_ERROR_CODE,
+  defaultSlot,
+  describeActionError,
+  describeClaimError,
+  describeLoadError,
+  itemStateLabel,
+  rarityTone,
+  slotLabel,
+  statLabel,
+} from "../inventoryRules";
+import { FeedbackTone, InventoryAction, type InventoryItem } from "../types";
+import { ItemRarity, ProgressTone } from "~/shared/ui/ui.types";
+import { GatewayError } from "~/shared/utils/gateway";
+
+const RIGHT = { id: "right", name: "RIGHT_HAND" };
+const JEWEL_1 = { id: "j1", name: "JEWELRY_1" };
+const JEWEL_2 = { id: "j2", name: "JEWELRY_2" };
+
+const item = (overrides: Partial<InventoryItem> = {}): InventoryItem => ({
+  id: "item",
+  type: "SWORD",
+  name: "Sword",
+  rarity: "Common",
+  state: "AVAILABLE",
+  quantity: 1,
+  isEquipped: false,
+  isReserved: false,
+  equippedSlots: [],
+  compatibleSlots: [RIGHT],
+  ...overrides,
+});
+
+const problem = (status: number, code?: string) =>
+  new GatewayError(status, {
+    code: "REQUEST_REJECTED",
+    message: "Refused by Reward.",
+    details: code ? { code } : {},
+  });
+
+describe("rarityTone", () => {
+  it("maps known rarities case-insensitively", () => {
+    expect(rarityTone("Rare")).toBe(ItemRarity.RARE);
+    expect(rarityTone(" EPIC ")).toBe(ItemRarity.LEGENDARY);
+    expect(rarityTone("mythic")).toBe(ItemRarity.MYTHIC);
+  });
+
+  it("falls back to common for an unknown rarity", () => {
+    expect(rarityTone("cursed")).toBe(ItemRarity.COMMON);
+  });
+});
+
+describe("itemStateLabel and slotLabel", () => {
+  it("prefers the reserved flag over equipped", () => {
+    expect(itemStateLabel(item({ isReserved: true, isEquipped: true }))).toBe(
+      "Reserved",
+    );
+    expect(itemStateLabel(item({ isEquipped: true }))).toBe("Equipped");
+    expect(itemStateLabel(item())).toBe("In bag");
+  });
+
+  it("humanises slot codes", () => {
+    expect(slotLabel("RIGHT_HAND")).toBe("Right hand");
+    expect(slotLabel("JEWELRY_2")).toBe("Jewelry 2");
+  });
+});
+
+describe("availableActions", () => {
+  it("offers nothing on a reserved item (US-INV-05/06/08)", () => {
+    expect(availableActions(item({ isReserved: true }), false)).toEqual([]);
+    expect(availableActions(item({ isReserved: true }), true)).toEqual([]);
+  });
+
+  it("offers equip and remove on a free equippable item", () => {
+    expect(availableActions(item(), false)).toEqual([
+      InventoryAction.EQUIP,
+      InventoryAction.REMOVE,
+    ]);
+  });
+
+  it("offers only unequip on an equipped item (US-INV-07)", () => {
+    expect(availableActions(item({ isEquipped: true }), false)).toEqual([
+      InventoryAction.UNEQUIP,
+    ]);
+  });
+
+  it("does not offer equip when no slot is compatible", () => {
+    expect(availableActions(item({ compatibleSlots: [] }), false)).toEqual([
+      InventoryAction.REMOVE,
+    ]);
+  });
+
+  it("offers use only while quantity is positive (US-INV-08)", () => {
+    expect(availableActions(item({ quantity: 2 }), true)).toEqual([
+      InventoryAction.CONSUME,
+      InventoryAction.REMOVE,
+    ]);
+    expect(availableActions(item({ quantity: 0 }), true)).toEqual([
+      InventoryAction.REMOVE,
+    ]);
+  });
+});
+
+describe("defaultSlot", () => {
+  it("proposes a free slot first so a second ring does not replace the first", () => {
+    const ring = item({ id: "ring", compatibleSlots: [JEWEL_1, JEWEL_2] });
+    const worn = item({ id: "worn", isEquipped: true, equippedSlots: [JEWEL_1] });
+    expect(defaultSlot(ring, [ring, worn])).toEqual(JEWEL_2);
+  });
+
+  it("falls back to the first slot when every slot is taken", () => {
+    const sword = item({ id: "new" });
+    const worn = item({ id: "worn", isEquipped: true, equippedSlots: [RIGHT] });
+    expect(defaultSlot(sword, [sword, worn])).toEqual(RIGHT);
+  });
+
+  it("returns null for an item that cannot be equipped", () => {
+    expect(defaultSlot(item({ compatibleSlots: undefined }), [])).toBeNull();
+  });
+});
+
+describe("capacityTone (US-INV-09)", () => {
+  it.each([
+    [{ used: 10, limit: 40 }, ProgressTone.SUCCESS],
+    [{ used: 32, limit: 40 }, ProgressTone.ARCANE],
+    [{ used: 40, limit: 40 }, ProgressTone.DANGER],
+    [{ used: 0, limit: 0 }, ProgressTone.DANGER],
+  ])("%o → %s", (usage, tone) => {
+    expect(capacityTone(usage)).toBe(tone);
+  });
+});
+
+describe("describeActionError", () => {
+  it("explains a full inventory from its machine-readable code", () => {
+    const feedback = describeActionError(problem(409, CAPACITY_ERROR_CODE));
+    expect(feedback.tone).toBe(FeedbackTone.DANGER);
+    expect(feedback.message).toContain("inventory is full");
+  });
+
+  it("shows the business reason returned by Reward for other refusals", () => {
+    expect(describeActionError(problem(409)).message).toBe("Refused by Reward.");
+  });
+
+  it("never reports an uncertain outcome as a failure (ADR-FE-008)", () => {
+    for (const status of [0, 408, 503]) {
+      const feedback = describeActionError(problem(status));
+      expect(feedback.tone).toBe(FeedbackTone.WARNING);
+      expect(feedback.message).toContain("could not confirm");
+    }
+  });
+
+  it("handles a vanished item and a forbidden hero", () => {
+    expect(describeActionError(problem(404)).message).toContain("no longer");
+    expect(describeActionError(problem(403)).message).toContain("cannot manage");
+  });
+
+  it("has a generic message for non-gateway errors", () => {
+    expect(describeActionError(new Error("boom")).tone).toBe(FeedbackTone.DANGER);
+  });
+});
+
+describe("describeLoadError", () => {
+  it("does not leak details on an access refusal (US-INV-01)", () => {
+    expect(describeLoadError(problem(403))).toBe(
+      "You are not allowed to see this inventory.",
+    );
+    expect(describeLoadError(problem(503))).toContain("not reachable");
+    expect(describeLoadError("??")).toBe("The inventory could not be loaded.");
+  });
+});
+
+describe("statLabel", () => {
+  it("names combat stats and signs their value", () => {
+    expect(statLabel({ stat: "ATTACK", value: 6, type: "FLAT" })).toBe("Attack +6");
+    expect(statLabel({ stat: "SPEED", value: -1, type: "FLAT" })).toBe("Speed −1");
+    expect(statLabel({ stat: "MAX_HP", value: 10, type: "PERCENT" })).toBe("HP +10%");
+    expect(statLabel({ stat: "FIRE_RESIST", value: 2, type: "FLAT" })).toBe(
+      "Fire resist +2",
+    );
+  });
+});
+
+describe("describeClaimError", () => {
+  it("explains a full bag and an uncertain outcome", () => {
+    expect(
+      describeClaimError(new GatewayError(409, { code: "CONFLICT", message: "Full." })),
+    ).toContain("inventory is full");
+    expect(
+      describeClaimError(new GatewayError(503, { code: "DOWN", message: "Down." })),
+    ).toContain("never given twice");
+  });
+});
