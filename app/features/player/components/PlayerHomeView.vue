@@ -53,7 +53,8 @@ onMounted(loadHeroes);
         :to="`/players/${currentPlayerRoute}/heroes/${hero.id}`"
       />
     </section>
-    <NuxtLink class="player-home__dungeon-link" to="/dungeon"
+    <!-- Through the lobby: only Player's start brings the hero into the run, to fight. -->
+    <NuxtLink class="player-home__dungeon-link" to="/players/play"
       >Start a solo dungeon</NuxtLink
     >
   </main>
