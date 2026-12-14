@@ -28,6 +28,9 @@ makes the caching strategy part of the decision, not an afterthought.
 
 ## Register of non-default routes
 
+`/demo` and its child routes intentionally follow the static default: their
+component examples contain no request-specific data and remain usable when the
+
 | Route                     | Mode | Reason                                                                               | Validation                                                     |
 | ------------------------- | ---- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
 | `/`, `/auth`, `/home`     | CSR  | Keycloak restores the browser session before navigating to the requested game route. | Game shell and authentication tests.                           |
