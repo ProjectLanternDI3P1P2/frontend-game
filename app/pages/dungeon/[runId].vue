@@ -321,7 +321,8 @@ async function copyShareLink() {
           role="note"
         >
           No fight in this run: it was started without a hero, so touching a mob only
-          removes it. Start a new exploration with a hero selected to fight.
+          removes it. To fight, start your run from the
+          <NuxtLink to="/players/play">lobby</NuxtLink> with a hero.
         </p>
         <div
           v-if="encounterMessage"
