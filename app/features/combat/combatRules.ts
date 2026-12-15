@@ -173,10 +173,6 @@ export function describeEvent(
       return `${target} recovers ${event.amount} mana.`;
     case "Defended":
       return `${actor} stands on guard.`;
-    case "FleeFailed":
-      return `${actor} tries to run away… but fails!`;
-    case "Fled":
-      return "The party runs away!";
     case "KnockedOut":
       return `${target} is knocked out!`;
     case "Victory":
@@ -192,8 +188,6 @@ export function outcomeTitle(status: FightStatus): string {
       return "Victory!";
     case "Defeat":
       return "Defeat…";
-    case "Fled":
-      return "Escaped";
     default:
       return "";
   }

@@ -53,16 +53,6 @@ export async function perform(beat: Beat, context: ChoreographyContext): Promise
       await stage.wait(500);
       return;
 
-    case "FleeFailed":
-      apply(head);
-      await tryToFlee(head.actorId, context);
-      return;
-
-    case "Fled":
-      apply(head);
-      await flee(context);
-      return;
-
     case "Victory":
       apply(head);
       for (const hero of standing(context, "Hero")) stage.pose(hero, "cheer");
@@ -177,33 +167,6 @@ async function drink(beat: Beat, context: ChoreographyContext): Promise<void> {
   react(beat.effects, context);
   await stage.wait(TIMING.react + 150);
   stage.rest(head.actorId);
-}
-
-/** The hero turns and runs, then stops short and comes back. */
-async function tryToFlee(
-  actor: string | null,
-  context: ChoreographyContext,
-): Promise<void> {
-  const { stage } = context;
-  if (!actor) return;
-  stage.face(actor, true);
-  stage.pose(actor, "run");
-  stage.place(actor, { offScreen: true });
-  await stage.wait(260);
-  stage.place(actor, null);
-  await stage.wait(TIMING.run);
-  stage.face(actor, false);
-  stage.rest(actor);
-}
-
-async function flee(context: ChoreographyContext): Promise<void> {
-  const { stage } = context;
-  for (const hero of standing(context, "Hero")) {
-    stage.face(hero, true);
-    stage.pose(hero, "run");
-    stage.place(hero, { offScreen: true });
-  }
-  await stage.wait(900);
 }
 
 /**
