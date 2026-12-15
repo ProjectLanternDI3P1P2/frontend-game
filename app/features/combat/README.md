@@ -45,21 +45,22 @@ again and the server passes the expired turn. The hero is drawn with the Player 
 
 ### Files
 
-| File                                 | Responsibility                                             |
-| ------------------------------------ | ---------------------------------------------------------- |
-| `types.ts`                           | Hand-written mirror of the Combat contract (ADR-FE-011).   |
-| `api/combatApi.ts`                   | API boundary of the feature (delegates to the Hub client). |
-| `api/combatHub.ts`                   | Combat Hub client and wire-to-screen mapping.              |
-| `combatRules.ts`                     | Targets, gauges replay, log sentences. Pure.               |
-| `combatSprites.ts`                   | Animated sprites of the heroes and of each monster type.   |
-| `composables/useCombat.ts`           | Fight state, command steps, replay beat by beat, resync.   |
-| `composables/useBattleStage.ts`      | The stage: stances, placements, effects, shakes, timings.  |
-| `composables/useMotionPreference.ts` | Full or reduced animations: system default, player choice. |
-| `combatChoreography.ts`              | How each beat is staged: run in, strike, react, run back.  |
-| `components/CombatEffect.vue`        | Slash, claws, fireball, frost, heal, shield, smoke (CSS).  |
-| `components/CombatScene.vue`         | The room (dungeon tiles) and the fighters in their slots.  |
-| `components/CombatFighter.vue`       | One fighter: sprite, pose, HP gauge, floating numbers.     |
-| `components/CombatCommandPanel.vue`  | The parchment: party gauges, commands, last log line.      |
+| File                                 | Responsibility                                               |
+| ------------------------------------ | ------------------------------------------------------------ |
+| `types.ts`                           | Hand-written mirror of the Combat contract (ADR-FE-011).     |
+| `api/combatApi.ts`                   | API boundary of the feature (delegates to the Hub client).   |
+| `api/combatHub.ts`                   | Combat Hub client and wire-to-screen mapping.                |
+| `combatRules.ts`                     | Targets, gauges replay, log sentences. Pure.                 |
+| `combatSprites.ts`                   | Animated sprites of the heroes and of each monster type.     |
+| `composables/useCombat.ts`           | Fight state, command steps, replay beat by beat, resync.     |
+| `composables/useBattleStage.ts`      | The stage: stances, placements, effects, shakes, timings.    |
+| `composables/useMotionPreference.ts` | Full or reduced animations: system default, player choice.   |
+| `combatChoreography.ts`              | How each beat is staged: run in, strike, react, run back.    |
+| `components/CombatEffect.vue`        | Slash, claws, fireball, frost, heal, shield, smoke (CSS).    |
+| `components/CombatScene.vue`         | The room (dungeon tiles) and the fighters in their slots.    |
+| `components/CombatFighter.vue`       | One fighter: sprite, pose, HP gauge, floating numbers.       |
+| `components/CombatCommandPanel.vue`  | The parchment: party gauges, commands, last log line.        |
+| `components/CombatEffects.vue`       | The active buffs and debuffs of a hero, with the turns left. |
 
 The room reuses the Dungeon feature's tiles (`features/dungeon/tiles/tileset.ts`) so the
 fight happens in the same stones as the floor around it. Data only is imported.

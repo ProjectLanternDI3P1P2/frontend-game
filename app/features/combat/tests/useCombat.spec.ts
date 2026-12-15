@@ -27,6 +27,7 @@ const combatant = (id: string, side: Combatant["side"], hp = 50): Combatant => (
   defense: 5,
   speed: 5,
   isDefending: false,
+  effects: [],
   isKnockedOut: hp === 0,
   abilities: [],
   items: [],

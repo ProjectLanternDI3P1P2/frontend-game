@@ -121,6 +121,17 @@ describe("toFight", () => {
     expect(fight.deadlineUtc).toBeNull();
   });
 
+  it("maps the active effects, and none from a service that does not send them", () => {
+    const wire = snapshot();
+    const rage = { id: "e1", name: "Rage", kind: "Buff" as const, remainingTurns: 3 };
+    wire.fighters[0]!.effects = [rage];
+
+    const fight = toFight(wire, []);
+
+    expect(fight.heroes[0]?.effects).toEqual([rage]);
+    expect(fight.monsters[0]?.effects).toEqual([]);
+  });
+
   it("maps a boss fight", () => {
     expect(toFight(snapshot({ trigger: "boss", canFlee: false }), []).encounter).toBe(
       "Boss",
