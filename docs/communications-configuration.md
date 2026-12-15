@@ -63,51 +63,45 @@ Seul Traefik publie des ports sur l'hôte.
 `Cors__AllowedOrigins__0` et `__1` sont fournis à tous les backends ;
 Traefik applique aussi la liste d'origines locale.
 
-## RabbitMQ : producteurs et consommateurs
+## RabbitMQ et progression
 
-La connexion utilise `RabbitMq__Enabled=true`, `HostName=rabbitmq`,
-`Port=5672` et `VirtualHost=/`. Les autres backends utilisent `lantern` et
-`RABBITMQ_PASSWORD`. Leaderboard utilise le compte de lecture
-`lantern-leaderboard` et `LEADERBOARD_RABBITMQ_PASSWORD`.
+Les backends utilisent `RabbitMq__Enabled=true`, `HostName=rabbitmq`,
+`Port=5672` et `VirtualHost=/`. Le compte local `lantern` utilise
+`RABBITMQ_PASSWORD`. Leaderboard a son propre compte `lantern-leaderboard`
+avec `LEADERBOARD_RABBITMQ_PASSWORD`. Ce compte lit `leaderboard.raw-events` et
+`leaderboard.combat-xp`, écrit sur `progression.events` et ne déclare aucune
+ressource.
 
-| Service             | Exchange publié                | File consommée           |
-| ------------------- | ------------------------------ | ------------------------ |
-| Player              | `player.events`                | `player.events.v1`       |
-| Dungeon             | `dungeon.events`               | Aucune dans la matrice   |
-| Combat              | `combat.events`                | Aucune dans la matrice   |
-| Rewards             | `rewards.events`               | `rewards.events.v1`      |
-| Leaderboard         | Aucun                          | `leaderboard.raw-events` |
-| Progression (prévu) | `progression.events` (réservé) | Aucune                   |
+| Exchange              | Clé de routage                 | File                       | Consommateur |
+| --------------------- | ------------------------------ | -------------------------- | ------------ |
+| `dungeon.progression` | `dungeon.combat-resolved.v1`   | `reward.combat-resolved`   | Reward       |
+| `rewards.progression` | `rewards.combat-xp.v1`         | `leaderboard.combat-xp`    | Leaderboard  |
+| `progression.events`  | `progression.level-up.v1`      | `player.level-up`          | Player       |
+| `dungeon.events`      | `dungeon.dungeon-run-ended.v1` | `player.dungeon-run-ended` | Player       |
 
-Player consomme `dungeon.dungeon-run-ended.v1`.
-Rewards consomme `combat.consumable-used.v1`.
-Le broker relie `leaderboard.raw-events` directement aux cinq exchanges
-producteurs avec la clé `#`. Leaderboard archive les livraisons dans MongoDB
-et valide les événements du catalogue.
+La [définition partagée avec k3s](../../platform-gitops/platform/rabbitmq/leaderboard-definitions.json)
+provisionne les trois premières files et leurs files de rejet. Player déclare
+lui-même la file de clôture des donjons. La collecte de
+`leaderboard.raw-events` utilise la clé `#` sur `player.events`,
+`dungeon.events`, `combat.events`, `rewards.events` et `progression.events`.
+Elle archive les événements dans MongoDB, dont `progression.xp-awarded.v1`
+et `progression.level-up.v1`. Les deux échanges dédiés aux combats transportent
+des messages Protobuf distincts et restent hors de cette collecte.
 
-Les autres consommateurs lisent `RabbitMq__QueueName`, `PrefetchCount`,
-`DeadLetterExchangeName`, `DeadLetterQueueName`,
-`Subscriptions__N__ExchangeName` et `Subscriptions__N__RoutingKey`.
-Les mêmes noms apparaissent dans les `appsettings.json` concernés et dans
-`deploy/rabbitmq/definitions.json`. Avec
-`RawEventConsumer__TopologyProvisioned=true`, Leaderboard consomme la file
-décrite dans la [définition partagée avec k3s](../../platform-gitops/platform/rabbitmq/leaderboard-definitions.json).
+`RabbitMq__ConsumeCombatXp=true` active les traitements de Reward et Leaderboard.
+`RabbitMq__PublishXpAwards=true` active la publication des gains et niveaux.
+Leaderboard utilise `PlayerApi__BaseAddress=http://player:8080` pour vérifier
+les départs à l'heure de fin du combat et charger les profils du classement.
+L'attribution d'XP est indépendante des objets et de la clôture du donjon.
 
-Le hook `post_start` importe les deux définitions et applique le mot de passe
-local et les droits de lecture du compte `lantern-leaderboard`.
-Le hostname du broker est fixé à `rabbitmq` pour conserver le même nom de nœud
-et le même répertoire de données lors d'une recréation du conteneur.
-Les backends attendent l'import et la présence des files principales et de rejet.
-Les files sont des quorum queues durables. Les files Player et Rewards suivent
-cette politique locale :
-limite de redélivrance 5, expiration après 7 jours, puis dead-letter vers
-`lantern.dead-letter` et la file `<file>.dead`.
-La dead-letter utilise la stratégie `at-least-once` et
-`overflow=reject-publish`. Les DLQ n'expirent pas automatiquement.
-La file Leaderboard est provisionnée sans expiration. Les rejets arrivent dans
-`leaderboard.raw-events.dead`.
-Un consommateur doit acquitter après succès, dédupliquer et décider quand
-rejeter/rejouer ; le broker n'implémente pas cette logique applicative.
+Le hook `post_start` importe d'abord la définition partagée puis
+`deploy/rabbitmq/definitions.json`, configure les droits et attend les files et
+les liaisons de progression avant de signaler la disponibilité du broker.
+Les files quorum de progression et de collecte sont durables, sans expiration,
+avec rejet vers `<file>.dead`. Les politiques locales de `player.events.v1`
+et `rewards.events.v1` gardent leur limite de cinq livraisons, leur expiration
+après sept jours et leurs rejets via `lantern.dead-letter`. La liaison
+`combat.consumable-used.v1` garde sa file `rewards.events.v1`.
 
 ## Configuration, traces et identité
 
