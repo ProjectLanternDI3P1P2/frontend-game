@@ -26,7 +26,6 @@ const authenticatedNavigationItems = [
   { label: "Home", to: "/home" },
   { label: "Heroes", to: "/players/me/heroes" },
   { label: "Lobby", to: "/players/play" },
-  { label: "Dungeon", to: "/dungeon" },
 ];
 const publicNavigationItems = [{ label: "Demo", to: "/demo" }];
 const navigationItems = computed(() =>
@@ -84,9 +83,6 @@ const brandTo = computed(() => (isAuthenticated.value ? "/home" : "/auth"));
     <footer class="site-shell__footer">
       <div class="layout-container">
         <p>Redwood Games — Project Lantern</p>
-        <p class="site-shell__build">
-          Build {{ config.public.appVersion }} ({{ config.public.commitSha }})
-        </p>
       </div>
     </footer>
   </div>
@@ -114,10 +110,6 @@ const brandTo = computed(() => (isAuthenticated.value ? "/home" : "/auth"));
     padding-block: var(--space-5);
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
-  }
-
-  &__build {
-    font-family: var(--font-family-mono);
   }
 
   &__identity {
