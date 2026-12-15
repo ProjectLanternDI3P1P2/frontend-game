@@ -135,7 +135,6 @@ onMounted(() => combat.start());
           @ability="combat.useAbility"
           @item="combat.useItem"
           @defend="combat.defend"
-          @flee="combat.flee"
           @pass="combat.pass"
         />
       </div>

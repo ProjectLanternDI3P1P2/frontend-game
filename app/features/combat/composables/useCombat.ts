@@ -162,10 +162,6 @@ export function useCombat(fightId: string) {
     return act({ type: "Defend" });
   }
 
-  function flee(): Promise<void> {
-    return act({ type: "Flee" });
-  }
-
   function pass(): Promise<void> {
     return act({ type: "Pass" });
   }
@@ -310,7 +306,6 @@ export function useCombat(fightId: string) {
     useAbility,
     useItem,
     defend,
-    flee,
     pickTarget,
   };
 }

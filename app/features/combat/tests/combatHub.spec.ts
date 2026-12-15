@@ -9,7 +9,6 @@ const snapshot = (overrides: Partial<CombatSnapshotWire> = {}): CombatSnapshotWi
   trigger: "collision",
   status: "active",
   result: null,
-  canFlee: true,
   floor: 2,
   turn: {
     number: 3,
@@ -112,7 +111,6 @@ describe("toFight", () => {
   it.each([
     ["victory", "Victory"],
     ["defeat", "Defeat"],
-    ["fled", "Fled"],
   ] as const)("maps a finished %s", (result, status) => {
     const fight = toFight(snapshot({ status: "finished", result, turn: null }), []);
 
@@ -133,9 +131,7 @@ describe("toFight", () => {
   });
 
   it("maps a boss fight", () => {
-    expect(toFight(snapshot({ trigger: "boss", canFlee: false }), []).encounter).toBe(
-      "Boss",
-    );
+    expect(toFight(snapshot({ trigger: "boss" }), []).encounter).toBe("Boss");
   });
 
   it("turns camelCase event types into the screen's event types", () => {

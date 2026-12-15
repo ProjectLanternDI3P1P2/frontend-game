@@ -51,7 +51,6 @@ const fight = (overrides: Partial<FightResponse> = {}): FightResponse => ({
   round: 1,
   turn: 1,
   activeCombatantId: "aldric",
-  canFlee: true,
   upcomingTurns: [],
   heroes: [combatant("aldric", "Hero"), combatant("lyra", "Hero", 0)],
   monsters: [combatant("goblin", "Monster"), combatant("bat", "Monster", 0)],

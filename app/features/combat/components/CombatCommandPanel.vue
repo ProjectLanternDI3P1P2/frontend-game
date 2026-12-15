@@ -30,7 +30,6 @@ defineEmits<{
   ability: [ability: Ability];
   item: [item: CombatItem];
   defend: [];
-  flee: [];
   pass: [];
 }>();
 
@@ -141,15 +140,6 @@ const percent = (value: number, max: number) =>
           @click="$emit('items')"
         >
           Object
-        </button>
-        <button
-          type="button"
-          class="combat-panel__button combat-panel__button--run"
-          :disabled="!hero || !fight.canFlee"
-          :title="fight.canFlee ? undefined : 'There is no running away from a boss.'"
-          @click="$emit('flee')"
-        >
-          Run
         </button>
       </div>
 
@@ -397,10 +387,6 @@ const percent = (value: number, max: number) =>
     &:disabled {
       opacity: 0.45;
       cursor: not-allowed;
-    }
-
-    &--run {
-      min-inline-size: 9rem;
     }
 
     &--back {
