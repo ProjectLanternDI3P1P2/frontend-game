@@ -23,8 +23,8 @@ export type Stance =
   | "down"
   | "cheer";
 
-/** Where a fighter stands instead of its own slot: next to a combatant, or off-screen. */
-export type Placement = { near: string } | { offScreen: true };
+/** Where a fighter stands instead of its own slot: next to a combatant. */
+export type Placement = { near: string };
 
 export type EffectKind =
   /** Sword arc over the target. */
@@ -90,7 +90,7 @@ export function useBattleStage() {
 
   const stances = ref<Record<string, Stance>>({});
   const placements = ref<Record<string, Placement>>({});
-  /** Fighters drawn mirrored: heroes running back, the party fleeing. */
+  /** Fighters drawn mirrored: heroes running back. */
   const turnedBack = ref<string[]>([]);
   const effects = ref<StageEffect[]>([]);
   const floating = ref<FloatingText[]>([]);

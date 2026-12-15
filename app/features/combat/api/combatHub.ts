@@ -116,7 +116,6 @@ export function toFight(
     round: snapshot.turn?.round ?? 0,
     turn: snapshot.turn?.number ?? 0,
     activeCombatantId: snapshot.turn?.actorId ?? null,
-    canFlee: snapshot.canFlee,
     upcomingTurns: snapshot.upcomingTurns,
     heroes: fighters.filter((fighter) => fighter.side === "Hero"),
     monsters: fighters.filter((fighter) => fighter.side === "Monster"),
@@ -131,8 +130,6 @@ function statusOf(snapshot: CombatSnapshotWire): FightStatus {
   switch (snapshot.result) {
     case "victory":
       return "Victory";
-    case "fled":
-      return "Fled";
     default:
       return "Defeat";
   }
