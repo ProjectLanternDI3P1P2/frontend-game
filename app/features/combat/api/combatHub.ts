@@ -164,6 +164,7 @@ function toCombatant(fighter: CombatFighterWire): Combatant {
     defense: fighter.defense,
     speed: fighter.speed,
     isDefending: fighter.isDefending,
+    effects: fighter.effects ?? [],
     isKnockedOut: fighter.state === "outOfCombat",
     abilities: fighter.abilities.map((ability) => ({
       abilityId: ability.code,

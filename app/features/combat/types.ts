@@ -68,6 +68,17 @@ export interface CombatItem {
   quantity: number;
 }
 
+export type FighterEffectKind = "Buff" | "Debuff" | "StatusEffect";
+
+/** A buff, debuff or status effect a fighter carries; same shape on the wire and on screen. */
+export interface FighterEffect {
+  id: string;
+  name: string;
+  kind: FighterEffectKind;
+  /** Turns left, the current one included; null when it does not wear off by itself. */
+  remainingTurns: number | null;
+}
+
 export interface Combatant {
   combatantId: string;
   side: FightSide;
@@ -85,6 +96,7 @@ export interface Combatant {
   defense: number;
   speed: number;
   isDefending: boolean;
+  effects: FighterEffect[];
   isKnockedOut: boolean;
   abilities: Ability[];
   items: CombatItem[];
@@ -193,6 +205,8 @@ export interface CombatFighterWire {
   state: "active" | "outOfCombat";
   isDefending: boolean;
   items?: CombatItem[];
+  /** Absent from a Combat service older than this field. */
+  effects?: FighterEffect[];
   abilities: {
     code: string;
     name: string;

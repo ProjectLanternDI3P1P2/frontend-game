@@ -17,19 +17,17 @@ copying `app/features/dungeon/`, `app/pages/dungeon/` and the route rule.
 
 | Route             | Rendering          | Why not static / why not SSR                                                |
 | ----------------- | ------------------ | --------------------------------------------------------------------------- |
-| `/dungeon`        | CSR (`ssr: false`) | Starts a per-player run: nothing to prerender, nothing to index.            |
 | `/dungeon/:runId` | CSR (`ssr: false`) | Keyboard-driven game state; a server render would be replaced on hydration. |
 
 ### APIs consumed
 
-| Call               | Gateway route                                               | Cached                                 |
-| ------------------ | ----------------------------------------------------------- | -------------------------------------- |
-| `createDungeonRun` | `POST /api/v1/dungeon-runs`                                 | never                                  |
-| `joinDungeon`      | SignalR `/hubs/dungeons` → `JoinDungeon`                    | never: the run is mutable              |
-| `moveHero`         | SignalR `/hubs/dungeons` → `MoveHero`                       | never                                  |
-| `defeatFloorBoss`  | `POST /api/v1/dungeon-runs/{runId}/boss-defeats`            | never                                  |
-| `openChest`        | `POST /api/v1/dungeon-runs/{runId}/chests/{elementId:guid}/open` | never                                  |
-| `fetchDungeonMap`  | `GET /api/v1/dungeons/{seed}/map?floor=n`                   | forever: a floor is immutable per seed |
+| Call              | Gateway route                                                    | Cached                                 |
+| ----------------- | ---------------------------------------------------------------- | -------------------------------------- |
+| `joinDungeon`     | SignalR `/hubs/dungeons` → `JoinDungeon`                         | never: the run is mutable              |
+| `moveHero`        | SignalR `/hubs/dungeons` → `MoveHero`                            | never                                  |
+| `defeatFloorBoss` | `POST /api/v1/dungeon-runs/{runId}/boss-defeats`                 | never                                  |
+| `openChest`       | `POST /api/v1/dungeon-runs/{runId}/chests/{elementId:guid}/open` | never                                  |
+| `fetchDungeonMap` | `GET /api/v1/dungeons/{seed}/map?floor=n`                        | forever: a floor is immutable per seed |
 
 The fog of war survives a reload: the run carries the tiles the hero stood on
 (`visitedTiles`), and the explorer reveals around each of them again on arrival
@@ -38,10 +36,9 @@ at a floor.
 `defeatFloorBoss` is temporary too: it stands in for Combat's fight when the
 hero walks into the boss, and Combat calls it once the fight exists.
 
-The Player lobby now owns the normal start flow: it creates the game session,
+The Player lobby owns the start flow: it creates the game session,
 passes an optional replay seed to Dungeon, then opens `/dungeon/:runId` after
-Player returns the created run. The standalone `/dungeon` launcher remains a
-development explorer for starting a run directly against Dungeon.
+Player returns the created run. It is the only way to start a run.
 
 ### Chest interaction
 
@@ -92,7 +89,6 @@ No item is added automatically to an inventory.
 | `tiles/autotile.ts`                 | Chooses the sprites of each tile from its neighbours. Deterministic.                                        |
 | `composables/useDungeonFloor.ts`    | Immutable per-seed floor cache.                                                                             |
 | `composables/useDungeonExplorer.ts` | Run state, predicted moves, fog, announcements.                                                             |
-| `composables/useDungeonLauncher.ts` | Starts or replays an exploration.                                                                           |
 | `components/DungeonViewport.vue`    | Draws the visible tiles and tokens.                                                                         |
 | `components/DungeonMinimap.vue`     | Room-level map, Isaac-style.                                                                                |
 | `components/DungeonControls.vue`    | On-screen directional pad.                                                                                  |

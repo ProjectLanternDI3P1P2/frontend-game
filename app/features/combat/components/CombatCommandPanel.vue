@@ -7,6 +7,7 @@
 import type { CommandStep, Gauges } from "../combatRules";
 import { canAfford, partyTone, usableItems } from "../combatRules";
 import type { Ability, Combatant, CombatItem, FightResponse } from "../types";
+import CombatEffects from "./CombatEffects.vue";
 
 const props = defineProps<{
   fight: FightResponse;
@@ -101,6 +102,12 @@ const percent = (value: number, max: number) =>
             {{ gauge(member).mana }}/{{ member.maxMana }}
           </span>
         </span>
+        <CombatEffects
+          v-if="member.effects.length > 0"
+          class="combat-panel__effects"
+          :effects="member.effects"
+          :owner="member.name"
+        />
       </li>
     </ul>
 
@@ -335,6 +342,11 @@ const percent = (value: number, max: number) =>
     font-family: var(--font-family-mono);
     font-size: var(--font-size-xs);
     text-align: right;
+  }
+
+  // Under the gauges, aligned with them.
+  &__effects {
+    grid-column: 2 / -1;
   }
 
   &__commands {
