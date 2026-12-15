@@ -35,7 +35,7 @@ component examples contain no request-specific data and remain usable when the
 | ------------------------- | ---- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
 | `/`, `/auth`, `/home`     | CSR  | Keycloak restores the browser session before navigating to the requested game route. | Game shell and authentication tests.                           |
 | `/players`, `/players/**` | CSR  | The browser session authorizes hero and lobby actions.                               | Player tests and the player route rules in `nuxt.config.ts`.   |
-| `/dungeon`, `/dungeon/**` | CSR  | The authenticated dungeon explorer reads interactive game state.                     | Dungeon tests and the dungeon route rules in `nuxt.config.ts`. |
+| `/dungeon/**`             | CSR  | The authenticated dungeon explorer reads interactive game state.                     | Dungeon tests and the dungeon route rules in `nuxt.config.ts`. |
 | `/demo`, `/demo/**`       | CSR  | Component demonstrations load the game's client plugins and runtime configuration.   | Demo route rules in `nuxt.config.ts`.                          |
 
 ## Adding a route

@@ -8,6 +8,7 @@ import {
   gaugesOf,
   groupIntoBeats,
   isHeavyHit,
+  nextRoundOrder,
   safeReturnPath,
   targetsFor,
 } from "../combatRules";
@@ -28,6 +29,7 @@ const combatant = (id: string, side: Combatant["side"], hp = 50): Combatant => (
   defense: 5,
   speed: 5,
   isDefending: false,
+  effects: [],
   isKnockedOut: hp === 0,
   abilities: [],
   items: [],
@@ -79,6 +81,20 @@ describe("activeHero", () => {
 
   it("is nobody once the fight is over", () => {
     expect(activeHero(fight({ status: "Victory" }))).toBeUndefined();
+  });
+});
+
+describe("nextRoundOrder", () => {
+  it("orders the standing fighters fastest first, a hero before a monster as fast", () => {
+    const slow = { ...combatant("aldric", "Hero"), speed: 0 };
+    const quick = { ...combatant("mira", "Hero"), speed: 6 };
+    const goblin = { ...combatant("goblin", "Monster"), speed: 6 };
+    const wolf = { ...combatant("wolf", "Monster"), speed: 9 };
+    const down = { ...combatant("bat", "Monster", 0), speed: 20 };
+    const order = nextRoundOrder(
+      fight({ heroes: [slow, quick], monsters: [goblin, down, wolf] }),
+    );
+    expect(order).toEqual(["wolf", "mira", "goblin", "aldric"]);
   });
 });
 

@@ -18,7 +18,7 @@ import CombatEffect from "./CombatEffect.vue";
 import CombatFilters from "./CombatFilters.vue";
 import CombatFighter from "./CombatFighter.vue";
 import type { CombatSprite } from "../combatSprites";
-import { heroSprite, monsterSprite } from "../combatSprites";
+import { HERO_BOX, monsterSprite } from "../combatSprites";
 import type { Gauges, PartyTone } from "../combatRules";
 import { partyTone } from "../combatRules";
 import type { BattleStage, Stance } from "../composables/useBattleStage";
@@ -161,7 +161,7 @@ function stanceOf(id: string): Stance {
 const fighters = computed<Fighter[]>(() => [
   ...props.fight.heroes.map((hero, index) => ({
     combatant: hero,
-    sprite: heroSprite(stanceOf(hero.combatantId)),
+    sprite: HERO_BOX,
     home: HERO_SLOTS[index % HERO_SLOTS.length]! as [number, number],
     tone: partyTone(index),
   })),
@@ -182,7 +182,7 @@ const byId = computed(
 function bodyOf(fighter: Fighter): { width: number; height: number } {
   const { sprite } = fighter;
   return {
-    width: (sprite.sheet === "hero" ? 20 : sprite.w * 0.6) * sprite.scale,
+    width: (sprite === HERO_BOX ? 20 : sprite.w * 0.6) * sprite.scale,
     height: (sprite.h - sprite.padTop - sprite.padBottom) * sprite.scale,
   };
 }

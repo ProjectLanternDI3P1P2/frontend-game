@@ -38,10 +38,10 @@ const isHero = computed(() => props.combatant.side === "Hero");
  * class and the appearance chosen in the hero editor. Missing appearance: the Player catalogue's default.
  */
 const playerLook = computed(() =>
-  isHero.value && props.combatant.visual?.kind === "hero"
+  isHero.value
     ? {
-        classCode: (props.combatant.visual.classCode || null) as HeroClassCode | null,
-        appearance: props.combatant.visual.appearance,
+        classCode: (props.combatant.visual?.classCode || null) as HeroClassCode | null,
+        appearance: props.combatant.visual?.appearance ?? null,
       }
     : null,
 );
@@ -230,7 +230,7 @@ const style = computed(() => {
     transition: translate 200ms ease-out;
   }
 
-  // Monsters hop when they move; heroes run with their sheet's run row.
+  // Monsters hop when they move; heroes play their move frames (CombatHeroSprite).
   &--monster.combat-fighter--run &__body {
     animation: fighter-hop 180ms ease-in-out infinite alternate;
   }
@@ -281,10 +281,6 @@ const style = computed(() => {
     transition:
       rotate 300ms ease-in,
       translate 300ms ease-in;
-  }
-
-  &--hero.combat-fighter--down .combat-fighter__sprite {
-    filter: grayscale(1) brightness(0.6);
   }
 
   &--monster.combat-fighter--down {
@@ -362,10 +358,6 @@ const style = computed(() => {
     image-rendering: pixelated;
     filter: var(--filter);
     animation: combat-frames var(--duration) steps(var(--frames)) infinite;
-
-    &--hero {
-      background-image: url("@/assets/heroes/swordsman/hero_swordsman_spritesheet.png");
-    }
 
     &--objects {
       background-image: url("@/assets/dongeon/objects.png");

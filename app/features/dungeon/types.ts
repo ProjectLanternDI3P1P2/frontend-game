@@ -184,14 +184,3 @@ export interface DungeonRunResponse {
   /** A contact opens a real fight in Combat; false: the historical stand-in (contact kills). */
   combatEnabled?: boolean;
 }
-
-/** POST /api/v1/dungeon-runs */
-export interface CreateDungeonRunRequest {
-  gameSessionId: string;
-  /** Idempotency key: a retried request with the same id is harmless. */
-  runId?: string;
-  /** Omitted for a new dungeon; set to replay a shared seed. */
-  seed?: string;
-  /** The party: without a hero, a contact with a mob opens no fight (stand-in). */
-  heroIds?: string[];
-}
