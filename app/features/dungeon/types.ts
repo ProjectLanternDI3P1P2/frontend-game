@@ -124,6 +124,29 @@ export interface MobState {
   aggro: boolean;
   /** Where a mage will land on its next action. */
   nextTeleport: Position | null;
+  /** Engaged in the fight in progress: it waits for the outcome. */
+  inCombat?: boolean;
+}
+
+/** A contact fought in Combat: the one in progress, or the one settled this turn. */
+export interface DungeonEncounter {
+  id: string;
+  /** pending: Combat is asked; active: the fight is on; failed: Combat could not be reached. */
+  status: "pending" | "active" | "resolved" | "failed";
+  trigger: "collision" | "boss";
+  /** Set once Combat opened the fight. */
+  combatId: string | null;
+  /** The engaged mobs (1 to N). */
+  mobIds: string[];
+  bossId: string | null;
+  outcome: "won" | "lost" | "fled" | null;
+}
+
+/** Hit points and mana a hero still has in the run; null: full. */
+export interface DungeonHeroState {
+  heroId: string;
+  currentHp: number | null;
+  currentMana: number | null;
 }
 
 /** GET /api/v1/dungeon-runs/{runId}, also returned by every run action. */
@@ -154,6 +177,12 @@ export interface DungeonRunResponse {
   /** Item element IDs already opened on the current floor. */
   openedChestElementIds: (string | number)[];
   startedAt: string;
+  /** The fight in progress (no move until it ends), or the one settled this turn. */
+  encounter?: DungeonEncounter | null;
+  /** The party's heroes and what they have left. */
+  heroes?: DungeonHeroState[];
+  /** A contact opens a real fight in Combat; false: the historical stand-in (contact kills). */
+  combatEnabled?: boolean;
 }
 
 /**
@@ -180,13 +209,4 @@ export interface DungeonRunHeroesResponse {
   runId: string;
   /** The heroes of the party, in the order Player listed them; empty without Player. */
   heroes: RunHeroResponse[];
-}
-
-/** POST /api/v1/dungeon-runs */
-export interface CreateDungeonRunRequest {
-  gameSessionId: string;
-  /** Idempotency key: a retried request with the same id is harmless. */
-  runId?: string;
-  /** Omitted for a new dungeon; set to replay a shared seed. */
-  seed?: string;
 }

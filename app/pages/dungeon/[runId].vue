@@ -25,9 +25,7 @@ definePageMeta({ layout: "game", key: (route) => route.fullPath });
 useHead({ title: "Exploration" });
 
 const route = useRoute();
-const playerId = computed(() =>
-  typeof route.query.playerId === "string" ? route.query.playerId : null,
-);
+const router = useRouter();
 // ADR-FE-016: the explorer decides which cue plays; the page wires the sound.
 const dungeonAudio = useDungeonAudio();
 // ADR-FE-013: how often the hero is drawn with its chosen look, and how long it takes.
@@ -64,7 +62,88 @@ const {
   openableChest,
   movementBlocked,
   chestLoot,
+  encounter,
 } = explorer;
+
+/**
+ * The fight the player has just left, named by the way back from the fight screen
+ * (`?fromCombat=`). Combat reports the outcome to Dungeon before the fight screen can be
+ * left, but if that report is late (Dungeon was down, it is retried every few seconds),
+ * the run still shows this fight as active: without this, the page would send the player
+ * straight back into a finished fight, again and again.
+ */
+const leftCombatId = computed(() => {
+  const value = route.query.fromCombat;
+  return typeof value === "string" ? value : null;
+});
+
+/**
+ * A contact opened a fight: once Combat confirms it, the fight screen takes over, and
+ * comes back here when it is over. A reload in mid-fight lands here again and goes back
+ * to the same fight: the run snapshot carries its id.
+ */
+watch(
+  () => (encounter.value?.status === "active" ? encounter.value.combatId : null),
+  (combatId) => {
+    if (!combatId || combatId === leftCombatId.value) return;
+    const back = `/dungeon/${encodeURIComponent(String(route.params.runId))}`;
+    void navigateTo({
+      path: `/combat/${encodeURIComponent(combatId)}`,
+      query: { returnTo: back },
+    });
+  },
+  { immediate: true },
+);
+
+/** The fight just left is not settled in the run yet: the page waits for its outcome. */
+const waitingForOutcome = computed(
+  () =>
+    encounter.value?.status === "active" &&
+    encounter.value.combatId !== null &&
+    encounter.value.combatId === leftCombatId.value,
+);
+let outcomePoll: ReturnType<typeof setInterval> | null = null;
+function stopWaiting(): void {
+  if (outcomePoll) clearInterval(outcomePoll);
+  outcomePoll = null;
+}
+watch(
+  waitingForOutcome,
+  (waiting) => {
+    stopWaiting();
+    if (waiting) outcomePoll = setInterval(() => void explorer.refresh(), 1500);
+  },
+  { immediate: true },
+);
+onBeforeUnmount(stopWaiting);
+
+/** The party fell in a fight: the run is lost, nothing can be done in it any more. */
+const isLost = computed(() => run.value?.status === "lost");
+const defeatContinue = ref<{ $el: HTMLElement } | null>(null);
+// A lost run blocks every action (the explorer's `runOver`); focus goes to the way out.
+watch(
+  isLost,
+  async (lost) => {
+    if (!lost) return;
+    await nextTick();
+    defeatContinue.value?.$el.focus();
+  },
+  { immediate: true },
+);
+
+const encounterMessage = computed(() => {
+  const current = encounter.value;
+  if (waitingForOutcome.value) return "The result of the fight is being recorded…";
+  if (!current || current.status === "resolved" || current.status === "active")
+    return null;
+  const foes =
+    current.trigger === "boss"
+      ? "the boss"
+      : `${current.mobIds.length} monster${current.mobIds.length > 1 ? "s" : ""}`;
+  return current.status === "pending"
+    ? `A fight against ${foes} is starting…`
+    : `The fight against ${foes} could not start: the combat service is unavailable.`;
+});
 
 const board = ref<HTMLElement | null>(null);
 const viewport = useBoardViewport(board);
@@ -123,10 +202,12 @@ function onKeydown(event: KeyboardEvent) {
 
 async function copyShareLink() {
   if (!run.value) return;
-  const path = playerId.value
-    ? `/players/${encodeURIComponent(playerId.value)}/play?seed=${encodeURIComponent(run.value.seed)}`
-    : `/dungeon?seed=${encodeURIComponent(run.value.seed)}`;
-  const url = `${window.location.origin}${path}`;
+  // Resolved by the router, so that the link carries the base path of the game.
+  const { href } = router.resolve({
+    path: "/players/play",
+    query: { seed: run.value.seed },
+  });
+  const url = `${window.location.origin}${href}`;
   await navigator.clipboard.writeText(url);
   copied.value = true;
   setTimeout(() => (copied.value = false), 2000);
@@ -215,7 +296,7 @@ async function copyShareLink() {
           >
             {{ copied ? "Link copied" : "Share" }}
           </UiButton>
-          <NuxtLink to="/dungeon" class="dungeon-page__leave">Leave</NuxtLink>
+          <NuxtLink to="/players/play" class="dungeon-page__leave">Leave</NuxtLink>
         </div>
       </header>
 
@@ -244,6 +325,32 @@ async function copyShareLink() {
         >
           {{ errorMessage }}
         </p>
+        <p
+          v-if="run.status === 'active' && run.combatEnabled === false"
+          class="dungeon-page__panel dungeon-page__no-combat"
+          role="note"
+        >
+          No fight in this run: it was started without a hero, so touching a mob only
+          removes it. To fight, start your run from the
+          <NuxtLink to="/players/play">lobby</NuxtLink> with a hero.
+        </p>
+        <div
+          v-if="encounterMessage"
+          class="dungeon-page__panel dungeon-page__encounter"
+          role="status"
+          aria-live="polite"
+        >
+          <p>{{ encounterMessage }}</p>
+          <button
+            v-if="encounter?.status === 'failed'"
+            type="button"
+            class="dungeon-page__retry"
+            :disabled="explorer.isRetrying.value"
+            @click="explorer.retryFight"
+          >
+            Retry
+          </button>
+        </div>
       </div>
 
       <DungeonControls
@@ -260,6 +367,30 @@ async function copyShareLink() {
       </p>
       <p class="visually-hidden" aria-live="polite">{{ announcement }}</p>
 
+      <div
+        v-if="isLost"
+        class="dungeon-page__defeat"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="dungeon-defeat-title"
+        aria-describedby="dungeon-defeat-text"
+      >
+        <div class="dungeon-page__defeat-card">
+          <h1 id="dungeon-defeat-title">Defeat…</h1>
+          <p id="dungeon-defeat-text">
+            Your party fell on floor {{ run.currentFloor + 1 }}. This exploration is
+            over.
+          </p>
+          <NuxtLink
+            ref="defeatContinue"
+            to="/players/play"
+            class="dungeon-page__defeat-link"
+          >
+            Back to the lobby
+          </NuxtLink>
+        </div>
+      </div>
+
       <ChestLootModal
         v-if="chestLoot"
         :interaction="chestLoot"
@@ -271,6 +402,82 @@ async function copyShareLink() {
 </template>
 
 <style scoped lang="scss">
+.dungeon-page__defeat {
+  position: absolute;
+  z-index: calc(var(--z-overlay) + 1);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 60%);
+}
+
+.dungeon-page__defeat-card {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+  padding: var(--space-6) var(--space-7);
+  border: 3px solid var(--palette-parchment-700);
+  border-radius: 18px;
+  background: var(--palette-parchment-300);
+  color: var(--palette-charcoal-700);
+  font-family: var(--font-family-display);
+  text-align: center;
+
+  h1 {
+    margin: 0;
+    font-size: 2.5rem;
+    color: var(--palette-blood-600);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.dungeon-page__defeat-link {
+  padding: var(--space-2) var(--space-5);
+  border: 2px solid var(--palette-charcoal-700);
+  border-radius: 10px;
+  background: #fff;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+.dungeon-page__no-combat {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.dungeon-page__encounter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+
+  p {
+    margin: 0;
+  }
+}
+
+.dungeon-page__retry {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-raised);
+  color: var(--color-text-primary);
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
 .dungeon-page {
   position: absolute;
   inset: 0;

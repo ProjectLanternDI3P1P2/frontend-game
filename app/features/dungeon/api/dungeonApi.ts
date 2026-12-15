@@ -1,11 +1,10 @@
 /**
  * The dungeon feature's API boundary (ADR-FE-009, ADR-FE-011): with the Hub
  * adapter it delegates to, the only code of the feature allowed to reach the
- * Gateway. Maps, run creation and chest opening go through REST; the run itself
+ * Gateway. Maps and chest opening go through REST; the run itself
  * and hero moves go through the Dungeon Hub.
  */
 import type {
-  CreateDungeonRunRequest,
   Direction,
   DungeonMapResponse,
   DungeonRunHeroesResponse,
@@ -27,13 +26,6 @@ function useDungeonHub(): DungeonHubClient {
   return dungeonHub;
 }
 
-/** POST /api/v1/dungeon-runs — generates a dungeon on a fresh seed. */
-export function createDungeonRun(
-  request: CreateDungeonRunRequest,
-): Promise<DungeonRunResponse> {
-  return useGateway().post<DungeonRunResponse>("dungeon-runs", request);
-}
-
 /**
  * `JoinDungeon` on the Dungeon Hub — the authoritative run state, exploration
  * included, and the run's events from then on. Calling it again resynchronizes.
@@ -51,6 +43,11 @@ export function moveHero(
   direction: Direction,
 ): Promise<DungeonRunResponse> {
   return useDungeonHub().moveHero(runId, direction);
+}
+
+/** `RetryEncounter` on the Dungeon Hub — asks Combat again for the fight of a waiting encounter. */
+export function retryEncounter(runId: string): Promise<DungeonRunResponse> {
+  return useDungeonHub().retryEncounter(runId);
 }
 
 /** `SpawnMob` on the Dungeon Hub — debug only, in the sandbox dungeon (`SANDBOX_SEED`). */

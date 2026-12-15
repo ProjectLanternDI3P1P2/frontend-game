@@ -35,7 +35,7 @@ vi.mock("../api/dungeonApi", () => ({
   moveHero: vi.fn(),
   defeatFloorBoss: vi.fn(),
   openChest: vi.fn(),
-  createDungeonRun: vi.fn(),
+  retryEncounter: vi.fn(),
 }));
 
 const run = runFixture as DungeonRunResponse;
