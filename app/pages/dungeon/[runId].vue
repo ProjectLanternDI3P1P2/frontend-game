@@ -25,9 +25,7 @@ definePageMeta({ layout: "game", key: (route) => route.fullPath });
 useHead({ title: "Exploration" });
 
 const route = useRoute();
-const playerId = computed(() =>
-  typeof route.query.playerId === "string" ? route.query.playerId : null,
-);
+const router = useRouter();
 // ADR-FE-016: the explorer decides which cue plays; the page wires the sound.
 const dungeonAudio = useDungeonAudio();
 const explorer = useDungeonExplorer(String(route.params.runId), {
@@ -194,10 +192,12 @@ function onKeydown(event: KeyboardEvent) {
 
 async function copyShareLink() {
   if (!run.value) return;
-  const path = playerId.value
-    ? `/players/${encodeURIComponent(playerId.value)}/play?seed=${encodeURIComponent(run.value.seed)}`
-    : `/dungeon?seed=${encodeURIComponent(run.value.seed)}`;
-  const url = `${window.location.origin}${path}`;
+  // Resolved by the router, so that the link carries the base path of the game.
+  const { href } = router.resolve({
+    path: "/players/play",
+    query: { seed: run.value.seed },
+  });
+  const url = `${window.location.origin}${href}`;
   await navigator.clipboard.writeText(url);
   copied.value = true;
   setTimeout(() => (copied.value = false), 2000);
@@ -286,7 +286,7 @@ async function copyShareLink() {
           >
             {{ copied ? "Link copied" : "Share" }}
           </UiButton>
-          <NuxtLink to="/dungeon" class="dungeon-page__leave">Leave</NuxtLink>
+          <NuxtLink to="/players/play" class="dungeon-page__leave">Leave</NuxtLink>
         </div>
       </header>
 
@@ -371,11 +371,12 @@ async function copyShareLink() {
             Your party fell on floor {{ run.currentFloor + 1 }}. This exploration is
             over.
           </p>
-          <NuxtLink ref="defeatContinue" to="/" class="dungeon-page__defeat-link">
+          <NuxtLink
+            ref="defeatContinue"
+            to="/players/play"
+            class="dungeon-page__defeat-link"
+          >
             Back to the lobby
-          </NuxtLink>
-          <NuxtLink to="/dungeon" class="dungeon-page__defeat-link">
-            Start a new exploration
           </NuxtLink>
         </div>
       </div>
