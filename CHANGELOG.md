@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.8.0...v0.9.0) (2026-12-15)
+
+
+### Added
+
+* **dev:** wire combat XP and dungeon progression in local Compose ([9051890](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/90518904980f3c68c9805e7578697211688340c8))
+
 ## [0.8.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.7.0...v0.8.0) (2026-12-15)
 
 
