@@ -33,13 +33,7 @@ defineEmits<{
   pass: [];
 }>();
 
-/**
- * The bag is only offered once Combat sends items: until the inventory is wired (Rewards),
- * every hero enters the fight with an empty one and the button would lead nowhere.
- */
-const hasItems = computed(() =>
-  props.fight.heroes.some((member) => member.items.length > 0),
-);
+const hasItems = computed(() => props.hero && usableItems(props.hero).length > 0);
 
 const lastLine = computed(() => props.log.at(-1) ?? "");
 
@@ -98,9 +92,15 @@ const percent = (value: number, max: number) =>
             />
           </meter>
         </span>
-        <span class="combat-panel__numbers"
-          >{{ gauge(member).hp }}/{{ member.maxHp }}</span
-        >
+        <span class="combat-panel__numbers">
+          <span>{{ gauge(member).hp }}/{{ member.maxHp }}</span>
+          <span
+            v-if="member.maxMana > 0"
+            :aria-label="`Mana ${gauge(member).mana} / ${member.maxMana}`"
+          >
+            {{ gauge(member).mana }}/{{ member.maxMana }}
+          </span>
+        </span>
         <CombatEffects
           v-if="member.effects.length > 0"
           class="combat-panel__effects"
@@ -326,6 +326,8 @@ const percent = (value: number, max: number) =>
   }
 
   &__numbers {
+    display: grid;
+    line-height: 1;
     min-inline-size: 4.5rem;
     font-family: var(--font-family-mono);
     font-size: var(--font-size-xs);
