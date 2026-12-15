@@ -196,7 +196,7 @@ async function copyShareLink() {
   if (!run.value) return;
   const path = playerId.value
     ? `/players/${encodeURIComponent(playerId.value)}/play?seed=${encodeURIComponent(run.value.seed)}`
-    : `/dungeon?seed=${encodeURIComponent(run.value.seed)}`;
+    : `/players/play?seed=${encodeURIComponent(run.value.seed)}`;
   const url = `${window.location.origin}${path}`;
   await navigator.clipboard.writeText(url);
   copied.value = true;
@@ -286,7 +286,7 @@ async function copyShareLink() {
           >
             {{ copied ? "Link copied" : "Share" }}
           </UiButton>
-          <NuxtLink to="/dungeon" class="dungeon-page__leave">Leave</NuxtLink>
+          <NuxtLink to="/players/play" class="dungeon-page__leave">Leave</NuxtLink>
         </div>
       </header>
 
@@ -371,11 +371,12 @@ async function copyShareLink() {
             Your party fell on floor {{ run.currentFloor + 1 }}. This exploration is
             over.
           </p>
-          <NuxtLink ref="defeatContinue" to="/" class="dungeon-page__defeat-link">
+          <NuxtLink
+            ref="defeatContinue"
+            to="/players/play"
+            class="dungeon-page__defeat-link"
+          >
             Back to the lobby
-          </NuxtLink>
-          <NuxtLink to="/dungeon" class="dungeon-page__defeat-link">
-            Start a new exploration
           </NuxtLink>
         </div>
       </div>

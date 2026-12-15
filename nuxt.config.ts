@@ -35,7 +35,6 @@ export default defineNuxtConfig({
     // The dungeon explorer is authenticated, interactive game state with no
     // SEO value: client-rendered, as the game client is (ADR-FE-004).
     // Justified in docs/rendering-modes.md.
-    "/dungeon": { ssr: false },
     "/dungeon/**": { ssr: false },
 
     // A fight is per-player, turn-by-turn game state with no SEO value:

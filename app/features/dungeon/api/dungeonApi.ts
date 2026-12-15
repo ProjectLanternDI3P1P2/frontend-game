@@ -1,11 +1,10 @@
 /**
  * The dungeon feature's API boundary (ADR-FE-009, ADR-FE-011): with the Hub
  * adapter it delegates to, the only code of the feature allowed to reach the
- * Gateway. Maps, run creation and chest opening go through REST; the run itself
+ * Gateway. Maps and chest opening go through REST; the run itself
  * and hero moves go through the Dungeon Hub.
  */
 import type {
-  CreateDungeonRunRequest,
   Direction,
   DungeonMapResponse,
   DungeonRunResponse,
@@ -24,13 +23,6 @@ function useDungeonHub(): DungeonHubClient {
     dungeonHubUrl(useRuntimeConfig().public.apiGatewayUrl),
   );
   return dungeonHub;
-}
-
-/** POST /api/v1/dungeon-runs — generates a dungeon on a fresh seed. */
-export function createDungeonRun(
-  request: CreateDungeonRunRequest,
-): Promise<DungeonRunResponse> {
-  return useGateway().post<DungeonRunResponse>("dungeon-runs", request);
 }
 
 /**
