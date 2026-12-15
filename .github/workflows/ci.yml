@@ -102,9 +102,10 @@ jobs:
           path: frontend-game
           persist-credentials: false
       # Public repos: a shallow clone needs no credentials.
+      # Leaderboard is never built: player and dungeon only need its contracts.
       - name: Clone the backends
         run: |
-          for backend in $BACKENDS; do
+          for backend in $BACKENDS leaderboard; do
             git clone --quiet --depth 1 --branch dev \
               "https://github.com/ProjectLanternDI3P1P2/$backend-backend.git" "../$backend-backend"
           done
