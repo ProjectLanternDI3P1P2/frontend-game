@@ -18,6 +18,10 @@ const snapshot = (overrides: Partial<GameSessionSnapshot>): GameSessionSnapshot 
   dungeonRunId: null,
   dungeonSeed: null,
   failureReason: null,
+  createdAt: "2026-12-15T10:00:00Z",
+  startedAt: null,
+  lastActiveAt: null,
+  endedAt: null,
   alreadyExists: false,
   ...overrides,
 });
@@ -52,6 +56,15 @@ describe("resumePath", () => {
       resumePath(PLAYER, snapshot({ state: "Active", dungeonRunId: "run/1" })),
     ).toBe("/dungeon/run%2F1?playerId=player%201");
   });
+
+  it.each(["Pending", "Paused"] as const)(
+    "opens the lobby page of a %s session, which it explains itself",
+    (state) => {
+      expect(resumePath(PLAYER, snapshot({ state, dungeonRunId: "run-1" }))).toBe(
+        "/players/player%201/play/lobbies/session-1",
+      );
+    },
+  );
 
   it("falls back to the lobby page when the run is not known yet", () => {
     expect(resumePath(PLAYER, snapshot({ state: "Active" }))).toBe(
