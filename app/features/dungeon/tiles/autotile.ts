@@ -241,10 +241,8 @@ function tombLayers(
   let length = 1;
   while (plan.code(x + length, y) === Cell.Tomb) length++;
   const bloodied = roomType === "boss" || roll(hash, 11) < 250;
-  const sprite =
-    length >= 3
-      ? bloodied ? TOMBS.longBloodied : TOMBS.long
-      : bloodied ? TOMBS.shortBloodied : TOMBS.short;
+  let sprite = bloodied ? TOMBS.shortBloodied : TOMBS.short;
+  if (length >= 3) sprite = bloodied ? TOMBS.longBloodied : TOMBS.long;
   return [{ ...standing("props", sprite), dx: Math.floor((length * TILE_SIZE - sprite.w) / 2) }];
 }
 
