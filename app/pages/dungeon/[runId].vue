@@ -127,7 +127,8 @@ const encounterMessage = computed(() => {
   if (!current || current.status === "resolved" || current.status === "active")
     return null;
   const count = current.mobIds.length;
-  const foes = current.trigger === "boss" ? "the boss" : `${count} monster${count > 1 ? "s" : ""}`;
+  const plural = count > 1 ? "s" : "";
+  const foes = current.trigger === "boss" ? "the boss" : `${count} monster${plural}`;
   return current.status === "pending"
     ? `A fight against ${foes} is starting…`
     : `The fight against ${foes} could not start: the combat service is unavailable.`;
