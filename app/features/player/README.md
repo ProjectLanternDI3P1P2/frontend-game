@@ -36,6 +36,8 @@ into URLs; every view, the dungeon's included, goes through it.
   `HERO_CATALOGUE`; `tests/appearance.spec.ts` checks that every listed sheet
   exists.
 - Colours start at `v01`: `v00` is the artist's palette template.
+- `heroCombatPieces` lists what an armed hero wears and holds. Combat and the dungeon
+  both draw from it, so the hero looks the same on the two screens.
 
 The hero list tells which open session holds a hero through `activeSession`
 (`{ id, state }`). The open states are `Lobby`, `Pending`, `Active` and `Paused`.
