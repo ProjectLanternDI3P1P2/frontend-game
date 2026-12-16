@@ -29,18 +29,13 @@ import {
   type InventoryItem,
 } from "../types";
 import { GatewayError } from "~/shared/utils/gateway";
+import { createIdempotencyKey } from "~/shared/utils/idempotency";
 
 export interface HeroInventoryOptions {
   api?: InventoryApi;
-  /** Injected for tests; defaults to crypto.randomUUID. */
+  /** Injected for tests; defaults to createIdempotencyKey. */
   newIdempotencyKey?: () => string;
   immediate?: boolean;
-}
-
-function defaultIdempotencyKey(): string {
-  const browserCrypto = globalThis.crypto;
-  if (browserCrypto?.randomUUID) return browserCrypto.randomUUID();
-  return `consume-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
 export function useHeroInventory(
@@ -48,7 +43,7 @@ export function useHeroInventory(
   options: HeroInventoryOptions = {},
 ) {
   const api = options.api ?? useInventoryApi();
-  const newIdempotencyKey = options.newIdempotencyKey ?? defaultIdempotencyKey;
+  const newIdempotencyKey = options.newIdempotencyKey ?? createIdempotencyKey;
 
   const status = ref<InventoryLoadStatus>(InventoryLoadStatus.LOADING);
   const inventory = ref<HeroInventory | null>(null);
