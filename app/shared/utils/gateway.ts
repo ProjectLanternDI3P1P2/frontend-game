@@ -197,23 +197,7 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
           return request<TResponse>(req, true);
         }
       }
-      const body: GatewayErrorBody = isErrorBody(payload)
-        ? payload
-        : isProblemDetails(payload)
-          ? {
-              code: response.status === 422 ? "VALIDATION_ERROR" : "REQUEST_REJECTED",
-              // A field error says what to fix; ASP.NET's detail only says something is wrong.
-              message:
-                Object.values(payload.errors ?? {}).flat()[0] ??
-                payload.detail ??
-                payload.title ??
-                `Request ${method} ${req.path} failed (${response.status}).`,
-              details: payload,
-            }
-          : {
-              code: "UNEXPECTED_ERROR",
-              message: `Request ${method} ${req.path} failed (${response.status}).`,
-            };
+      const body = toErrorBody(payload, response.status, method, req.path);
       throw new GatewayError(
         response.status,
         body,
@@ -230,6 +214,27 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
     post: (path, body, req) => request({ ...req, path, method: "POST", body }),
     put: (path, body, req) => request({ ...req, path, method: "PUT", body }),
     delete: (path, req) => request({ ...req, path, method: "DELETE" }),
+  };
+}
+
+function toErrorBody(
+  payload: unknown,
+  status: number,
+  method: string,
+  path: string,
+): GatewayErrorBody {
+  const fallback = `Request ${method} ${path} failed (${status}).`;
+  if (isErrorBody(payload)) return payload;
+  if (!isProblemDetails(payload)) return { code: "UNEXPECTED_ERROR", message: fallback };
+  return {
+    code: status === 422 ? "VALIDATION_ERROR" : "REQUEST_REJECTED",
+    // A field error says what to fix; ASP.NET's detail only says something is wrong.
+    message:
+      Object.values(payload.errors ?? {}).flat()[0] ??
+      payload.detail ??
+      payload.title ??
+      fallback,
+    details: payload,
   };
 }
 
