@@ -328,7 +328,6 @@ async function copyShareLink() {
         <div
           v-if="encounterMessage"
           class="dungeon-page__panel dungeon-page__encounter"
-          role="status"
           aria-live="polite"
         >
           <p>{{ encounterMessage }}</p>
