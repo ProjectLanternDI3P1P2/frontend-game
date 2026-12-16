@@ -417,8 +417,12 @@ class WallPlan {
   }
 
   private planDecorations(): void {
-    const { width, height } = this.floor;
+    this.planGateTorches();
+    for (let y = 0; y < this.floor.height; y++) this.planRowDecorations(y);
+  }
 
+  private planGateTorches(): void {
+    const { width } = this.floor;
     // Torches frame the gate down.
     for (let index = 0; index < this.floor.cells.length; index++) {
       if (this.floor.cells[index] !== Cell.Gate) continue;
@@ -432,28 +436,36 @@ class WallPlan {
         if (torchX !== undefined) this.decorations.set(y * width + torchX, { kind: "torch" });
       }
     }
+  }
 
-    for (let y = 0; y < height; y++) {
-      // Banners are wider than a tile: keep two tiles between decorations.
-      let lastDecorated = -3;
-      for (let x = 0; x < width; x++) {
-        const index = y * width + x;
-        if (this.decorations.has(index)) {
-          lastDecorated = x;
-          continue;
-        }
-        if (x - lastDecorated < 3 || !this.canDecorate(x, y)) continue;
-        if ([1, 2].some((dx) => this.decorations.has(index + dx))) continue;
-        const decoration = rollDecoration(tileHash(this.base, x, y));
-        if (!decoration) continue;
-        // Banners hang in the rooms only: a corridor is too narrow for them.
-        if (decoration.kind === "banner" && !this.roomType(x, y + 1)) continue;
-        // A wall one tile high, like a low inner wall, has nothing to hang them from.
-        if (!this.isUpperFace(x, y - 1)) continue;
-        this.decorations.set(index, decoration);
+  private planRowDecorations(y: number): void {
+    const { width } = this.floor;
+    // Banners are wider than a tile: keep two tiles between decorations.
+    let lastDecorated = -3;
+    for (let x = 0; x < width; x++) {
+      const index = y * width + x;
+      if (this.decorations.has(index)) {
         lastDecorated = x;
+        continue;
       }
+      if (x - lastDecorated < 3 || !this.canDecorate(x, y)) continue;
+      if ([1, 2].some((dx) => this.decorations.has(index + dx))) continue;
+      const decoration = this.rollHere(x, y);
+      if (!decoration) continue;
+      this.decorations.set(index, decoration);
+      lastDecorated = x;
     }
+  }
+
+  /** The decoration rolled for a tile, or null when its surroundings do not allow it. */
+  private rollHere(x: number, y: number): Decoration | null {
+    const decoration = rollDecoration(tileHash(this.base, x, y));
+    if (!decoration) return null;
+    // Banners hang in the rooms only: a corridor is too narrow for them.
+    if (decoration.kind === "banner" && !this.roomType(x, y + 1)) return null;
+    // A wall one tile high, like a low inner wall, has nothing to hang them from.
+    if (!this.isUpperFace(x, y - 1)) return null;
+    return decoration;
   }
 
   private inside(x: number, y: number): boolean {
