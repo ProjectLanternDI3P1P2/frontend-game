@@ -152,7 +152,7 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
     const method = req.method ?? "GET";
     const correlationId = newCorrelationId();
     // An explicit `null` sends no token, even when the factory has one.
-    const token = req.token === undefined ? (options.getToken?.() ?? null) : req.token;
+    const token = "token" in req ? req.token : (options.getToken?.() ?? null);
 
     const headers: Record<string, string> = {
       Accept: "application/json",
