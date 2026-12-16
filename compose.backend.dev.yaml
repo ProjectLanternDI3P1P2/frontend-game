@@ -36,19 +36,27 @@ services:
       dockerfile: Dockerfile.dev
       secrets: !reset []
       additional_contexts:
+        player-contracts: ../player-backend
         reward-contracts: ../reward-backend
         combat-contracts: ../combat-backend
         leaderboard-contracts: ../leaderboard-backend
   reward:
     extends: { file: compose.backend.yaml, service: reward }
     build:
-      { context: ../reward-backend, dockerfile: Dockerfile.dev, secrets: !reset [] }
+      context: ../reward-backend
+      dockerfile: Dockerfile.dev
+      secrets: !reset []
+      additional_contexts:
+        dungeon-contracts: ../dungeon-backend
   leaderboard:
     extends: { file: compose.backend.yaml, service: leaderboard }
     build:
       context: ../leaderboard-backend
       dockerfile: Dockerfile.dev
       secrets: !reset []
+      additional_contexts:
+        player-contracts: ../player-backend
+        reward-contracts: ../reward-backend
 
 networks:
   web:

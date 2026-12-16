@@ -1,5 +1,10 @@
 name: lantern-local-dev
 
+# When this file overlays compose.yaml, extends alone retains the standard
+# GitHub Packages secret. The dev Dockerfiles build contracts from local sources.
+x-local-contracts: &local-contracts
+  secrets: !reset []
+
 services:
   keycloak:
     extends: { file: compose.yaml, service: keycloak }
@@ -14,17 +19,22 @@ services:
   rabbitmq:
     extends: { file: compose.backend.dev.yaml, service: rabbitmq }
   mongo:
-    extends: { file: compose.backend.yaml, service: mongo }
+    extends: { file: compose.backend.dev.yaml, service: mongo }
   player:
     extends: { file: compose.backend.dev.yaml, service: player }
+    build: *local-contracts
   combat:
     extends: { file: compose.backend.dev.yaml, service: combat }
+    build: *local-contracts
   dungeon:
     extends: { file: compose.backend.dev.yaml, service: dungeon }
+    build: *local-contracts
   reward:
     extends: { file: compose.backend.dev.yaml, service: reward }
+    build: *local-contracts
   leaderboard:
     extends: { file: compose.backend.dev.yaml, service: leaderboard }
+    build: *local-contracts
 
 networks:
   web:

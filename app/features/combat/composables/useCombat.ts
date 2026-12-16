@@ -40,6 +40,21 @@ export type CombatScreenStatus = "loading" | "ready" | "error";
 
 const LOG_SIZE = 5;
 
+function toRequest(
+  action: PendingAction,
+  target?: Combatant,
+): Omit<FightActionRequest, "commandId" | "actorId"> {
+  const targetId = target?.combatantId;
+  switch (action.type) {
+    case "Attack":
+      return { type: "Attack", targetId };
+    case "Ability":
+      return { type: "Ability", abilityId: action.ability.abilityId, targetId };
+    case "Item":
+      return { type: "Item", itemId: action.item.itemId, targetId };
+  }
+}
+
 export function useCombat(fightId: string) {
   const fight = shallowRef<FightResponse | null>(null);
   const gauges = ref<Record<string, Gauges>>({});
@@ -138,12 +153,11 @@ export function useCombat(fightId: string) {
   }
 
   function back(): void {
-    step.value =
-      step.value.kind === "target" && step.value.action.type === "Item"
-        ? { kind: "items" }
-        : step.value.kind === "target"
-          ? { kind: "fight" }
-          : { kind: "root" };
+    if (step.value.kind !== "target") {
+      step.value = { kind: "root" };
+    } else {
+      step.value = step.value.action.type === "Item" ? { kind: "items" } : { kind: "fight" };
+    }
   }
 
   function attack(): void {
@@ -155,15 +169,13 @@ export function useCombat(fightId: string) {
   }
 
   function useItem(item: CombatItem): void {
-    chooseTarget({ type: "Item", item });
+    const actor = hero.value;
+    if (actor)
+      void act({ type: "Item", itemId: item.itemId, targetId: actor.combatantId });
   }
 
   function defend(): Promise<void> {
     return act({ type: "Defend" });
-  }
-
-  function flee(): Promise<void> {
-    return act({ type: "Flee" });
   }
 
   function pass(): Promise<void> {
@@ -176,7 +188,7 @@ export function useCombat(fightId: string) {
     const candidates = targetsFor(fight.value, action);
     if (candidates === null) {
       void act(toRequest(action));
-    } else if (candidates.length === 1 && action.type !== "Item") {
+    } else if (candidates.length === 1) {
       void act(toRequest(action, candidates[0]));
     } else {
       step.value = { kind: "target", action };
@@ -187,21 +199,6 @@ export function useCombat(fightId: string) {
     if (step.value.kind !== "target") return;
     if (!targets.value.some((c) => c.combatantId === target.combatantId)) return;
     return act(toRequest(step.value.action, target));
-  }
-
-  function toRequest(
-    action: PendingAction,
-    target?: Combatant,
-  ): Omit<FightActionRequest, "commandId" | "actorId"> {
-    const targetId = target?.combatantId;
-    switch (action.type) {
-      case "Attack":
-        return { type: "Attack", targetId };
-      case "Ability":
-        return { type: "Ability", abilityId: action.ability.abilityId, targetId };
-      case "Item":
-        return { type: "Item", itemId: action.item.itemId, targetId };
-    }
   }
 
   // --- Resolution ------------------------------------------------------------------------
@@ -310,7 +307,6 @@ export function useCombat(fightId: string) {
     useAbility,
     useItem,
     defend,
-    flee,
     pickTarget,
   };
 }

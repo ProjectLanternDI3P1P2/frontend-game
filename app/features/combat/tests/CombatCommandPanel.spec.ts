@@ -1,0 +1,76 @@
+import { mount } from "@vue/test-utils";
+import { computed } from "vue";
+import { describe, expect, it, vi } from "vitest";
+import CombatCommandPanel from "../components/CombatCommandPanel.vue";
+import type { Combatant, FightResponse } from "../types";
+
+vi.stubGlobal("computed", computed);
+
+const hero: Combatant = {
+  combatantId: "aldric",
+  side: "Hero",
+  externalId: "hero-1",
+  name: "Aldric",
+  level: 1,
+  spriteKey: "hero",
+  hp: 50,
+  maxHp: 50,
+  mana: 20,
+  maxMana: 20,
+  attack: 10,
+  defense: 5,
+  speed: 5,
+  isDefending: false,
+  effects: [],
+  isKnockedOut: false,
+  abilities: [],
+  items: [],
+  visual: {
+    kind: "hero",
+    classCode: "warrior",
+    appearance: null,
+    spriteKey: null,
+    isBoss: false,
+  },
+};
+
+const fight = (encounter: FightResponse["encounter"]): FightResponse => ({
+  fightId: "f",
+  dungeonRunId: "r",
+  status: "Active",
+  encounter,
+  floor: 1,
+  round: 1,
+  turn: 1,
+  activeCombatantId: hero.combatantId,
+  upcomingTurns: [],
+  heroes: [hero],
+  monsters: [],
+  events: [],
+  encounterId: "e",
+  deadlineUtc: null,
+  timeMaxSeconds: 30,
+});
+
+describe("CombatCommandPanel", () => {
+  it.each(["Ordinary", "SubBoss", "Boss"] as const)(
+    "offers no way to flee a %s fight",
+    (encounter) => {
+      const panel = mount(CombatCommandPanel, {
+        props: {
+          fight: fight(encounter),
+          gauges: {},
+          hero,
+          shownTurnId: hero.combatantId,
+          step: { kind: "root" },
+          busy: false,
+          log: [],
+        },
+      });
+
+      const commands = panel.findAll("button").map((button) => button.text());
+
+      expect(commands).toEqual(["Fight"]);
+    },
+  );
+});

@@ -198,35 +198,38 @@ interactives en HTML statique contenant une configuration obsolète. Une future
 route statique doit explicitement déclarer `prerender: true` et utiliser les
 valeurs portables par défaut : Gateway `/` et Keycloak `/auth`.
 
-La configuration suit les dépendances cibles : Player → Dungeon ; Dungeon →
-Combat et Rewards ; Combat → Player, Rewards et Dungeon. Chaque adresse gRPC
-utilise le port interne 8081 et possède un timeout configurable. Reward et
-Progression n'ont pas de dépendance gRPC sortante dans cette matrice.
-Les anciennes variables communes `Grpc__Player__Address` et les paramètres
-Placeholder ont été retirés du Compose.
+### Communications gRPC
 
-Les noms fonctionnels « Rewards » et « Progression » correspondent aux services
-Compose `reward` et `leaderboard`. Les noms existants des bases et volumes
-restent identiques. Les exchanges cibles sont `player.events`, `dungeon.events`,
-`combat.events`, `rewards.events` et `progression.events`.
+Les services utilisent le port interne 8081. La [matrice gRPC](communications-configuration.md#matrice-grpc-cible)
+détaille les appels entre services. Pour calculer les rangs personnels,
+Leaderboard appelle `PlayerIdentityService.ResolvePlayerId` sur
+`Grpc__Player__Address=http://player:8081`. Player traduit le sujet Keycloak en
+identifiant interne du joueur. Les profils des héros restent accessibles en
+HTTP via `PlayerApi__BaseAddress=http://player:8080`.
 
-Le hook RabbitMQ importe d'abord la
-[définition partagée avec k3s](../../platform-gitops/platform/rabbitmq/leaderboard-definitions.json),
+### XP de combat et progression du donjon
+
+Le hook RabbitMQ importe la [définition partagée avec k3s](../../platform-gitops/platform/rabbitmq/leaderboard-definitions.json)
 puis les files et politiques locales de Player et Rewards depuis
-`deploy/rabbitmq/definitions.json`. La file quorum durable
-`leaderboard.raw-events` est reliée directement aux cinq exchanges producteurs.
-`leaderboard.raw-events.dead` reçoit les rejets.
+`deploy/rabbitmq/definitions.json`. Le fichier partagé est monté en lecture seule.
+Si `platform-gitops` est ailleurs, renseigner `LEADERBOARD_RABBITMQ_DEFINITIONS`
+dans `.env.compose` avec le chemin du fichier. Utiliser une version qui contient
+les trois [routes de progression](communications-configuration.md#rabbitmq-et-progression).
 
-Le fichier partagé est monté en lecture seule. Si `platform-gitops` est ailleurs,
-renseigner `LEADERBOARD_RABBITMQ_DEFINITIONS` dans `.env.compose` avec le chemin
-du fichier. RabbitMQ doit voir les deux files Leaderboard et les files Player
-et Rewards avant que Compose démarre les backends.
+Pour actualiser une stack existante avec cette topologie ou pour changer
+`LEADERBOARD_RABBITMQ_PASSWORD`, recréer le conteneur RabbitMQ avec
+`up -d --force-recreate rabbitmq` en conservant les mêmes options Compose.
+Le hook réimporte les définitions sur le volume existant et accorde au compte
+`lantern-leaderboard` la lecture des deux files de Leaderboard et l'écriture
+sur `progression.events`. Relancer ensuite la stack avec `up -d --build --wait`.
 
-Le hook configure `lantern-leaderboard` pour consommer uniquement
-`leaderboard.raw-events`. Pour appliquer une nouvelle valeur de
-`LEADERBOARD_RABBITMQ_PASSWORD`, recréer les services RabbitMQ et Leaderboard
-avec `up -d --force-recreate rabbitmq leaderboard`. Recréer RabbitMQ réimporte
-les définitions sur le volume existant.
+Pour vérifier le parcours, gagner un combat dans une session lancée par Player
+puis consulter le classement public `All time` après actualisation de la
+projection, avant de terminer le donjon. La vérification automatique des
+nouveaux événements a lieu toutes les minutes par défaut. Les gains sont
+conservés en cas de défaite ultérieure. Le quatrième boss donne son gain de
+combat et clôt le donjon. Seuls les héros encore présents et debout reçoivent
+la progression personnelle du donjon.
 
 ## Données et disponibilité
 
@@ -287,6 +290,46 @@ Sous Windows PowerShell, utiliser `curl.exe` pour ces commandes.
 En mode sans fronts, utiliser `http://localhost:8088` pour les vérifications
 API/SignalR ; les deux endpoints frontend `/healthz` ne sont pas disponibles.
 
+## Tests end-to-end
+
+La suite Cypress tourne contre la variante sans les fronts : Traefik, Keycloak,
+PostgreSQL, RabbitMQ, Player, Combat, Dungeon et Reward. Leaderboard n'est ni
+construit ni démarré. Le jeu est servi depuis son build Nuxt sur le port 3000.
+Les décisions sont dans [e2e/README.md](e2e/README.md).
+
+Depuis `frontend-game`, avec Python 3.12 (`py` sous Windows) :
+
+```sh
+docker compose -f compose.backend.dev.yaml build player combat dungeon reward
+npm run build
+python3 scripts/e2e/e2e_parallel.py backends
+python3 scripts/e2e/e2e_parallel.py tests --spec cypress/e2e/play-solo-run.cy.ts
+```
+
+Pour voir les tests tourner dans le navigateur, `open` remplace `tests` : il prépare
+la même stack puis ouvre l'application Cypress, où l'on choisit la spec à lancer.
+Il marque une pause d'1 s après chaque action (visit, click, type…) pour suivre le
+test à l'écran : `--slow-mo 500` la change, `--slow-mo 0` la retire. `tests` accepte
+la même option, sans pause par défaut.
+
+```sh
+python3 scripts/e2e/e2e_parallel.py backends
+python3 scripts/e2e/e2e_parallel.py open
+```
+
+- `backends` lance la stack en arrière-plan et rend la main tout de suite ;
+  `tests` attend que les huit services soient sains, active le password grant
+  sur le client `lantern-public` (stack E2E uniquement), démarre le front puis
+  Cypress.
+- Ports : front 3000 (jeu sous `/game/`), Traefik 8088, Keycloak 8081.
+- Chaque test crée son propre utilisateur Keycloak : aucune base n'est vidée.
+  Pour repartir de zéro : `docker compose -f compose.backend.dev.yaml down -v`.
+- Logs : `cypress/results/workers/worker-0/` (`backend.log`, `frontend.log`,
+  `cypress.log`) et captures dans `cypress/results/screenshots/`.
+- `tests` et `open` arrêtent le front en sortant. Si le port 3000 est déjà pris,
+  ils s'arrêtent tout de suite au lieu de tester un autre serveur.
+- Sans `--spec`, `tests` lance toutes les specs dans un même run.
+
 ## Portée et écarts actuels
 
 - ADR-GLOB-002, 003, 005 et 010 : RabbitMQ, entrée unique, bases possédées par
@@ -301,24 +344,31 @@ API/SignalR ; les deux endpoints frontend `/healthz` ne sont pas disponibles.
   ADR. Les adaptateurs gRPC, consommateurs, outbox et instrumentation encore
   absents ne sont pas implémentés par ce travail. Le démarrage de la stack
   n'est pas un test de bout en bout des parcours métier.
-- Chaque backend utilise désormais son propre Dockerfile. Leaderboard construit
-  ses contrats dans son dépôt et restaure depuis NuGet.org. Le build de
+- Chaque backend utilise son propre Dockerfile. Le build de
   `frontend-public` reste dans
   `deploy/frontend-public.Dockerfile`.
 
 ## Packages de contrats : local et GitHub
 
-La commande locale superpose `compose.backend.dev.yaml` à
-`compose.backend.yaml`. Elle utilise les `Dockerfile.dev` des cinq backends.
-Celui de Leaderboard utilise les contrats de son propre dépôt et ne dépend
-pas de `Combat.Contracts`. Cette variante ne demande pas
-`GITHUB_PACKAGES_CREDENTIALS`. Comme les autres `Dockerfile.dev`, il publie
-l'application pendant le build ; une modification de code nécessite un
-nouveau `docker compose ... up -d --build leaderboard` pour être visible.
+Pour essayer les contrats avant leur publication, utiliser les branches
+correspondantes des dépôts voisins et les `Dockerfile.dev`. Compose fournit à
+Player, Combat et Reward le contexte `dungeon-contracts`. Leaderboard utilise
+`reward-contracts` et `player-contracts`. Le dépôt voisin `../player-backend`
+doit fournir `Player.Contracts` 8.0.0 avec `ResolvePlayerId`.
+Ces builds ne nécessitent pas
+`GITHUB_PACKAGES_CREDENTIALS`. Relancer la construction après un changement
+de code ou de contrat.
 
-Le build Docker standard des autres backends peut nécessiter les packages de
-contrats sur GitHub Packages. Les jetons sont transmis par secret BuildKit,
-jamais par ARG ni ENV persistant. Leaderboard n'en a pas besoin.
+```sh
+# Stack complète avec les contrats locaux
+docker compose -f compose.dev.yaml up -d --build --wait --wait-timeout 240
+
+# Variante sans les fronts
+docker compose -f compose.backend.dev.yaml up -d --build --wait --wait-timeout 240
+```
+
+Le build standard utilise les contrats publiés sur GitHub Packages via
+un secret BuildKit.
 
 Définir `GITHUB_PACKAGES_CREDENTIALS` dans
 le shell au format `Username=<login>;Password=<token>;ValidAuthenticationTypes=Basic`,

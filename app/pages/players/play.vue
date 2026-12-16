@@ -19,6 +19,7 @@ definePageMeta({ layout: "default" });
 
 const route = useRoute();
 const router = useRouter();
+const config = useRuntimeConfig();
 const playerId = computed(() => String(route.params.playerId || "me"));
 const heroes = ref<HeroSummary[]>([]);
 const selectedId = ref<string | null>(null);
@@ -31,9 +32,15 @@ const replaySeed = ref(
   formatSeed(typeof route.query.seed === "string" ? route.query.seed : ""),
 );
 let hub: PlayerHubClient | null = null;
+function playerHub(): PlayerHubClient {
+  return (hub ??= new PlayerHubClient(
+    playerHubUrl(config.public.apiGatewayUrl),
+    () => undefined,
+  ));
+}
 const { activeSessionId, resuming, resumeError, capture, clear, resume } =
   useActiveSessionResume(playerId, {
-    getSessionSnapshot: (sessionId) => hub!.getSessionSnapshot(sessionId),
+    getSessionSnapshot: (sessionId) => playerHub().getSessionSnapshot(sessionId),
     navigate: (path) => router.push(path),
   });
 const selectedHero = computed(
@@ -76,12 +83,7 @@ async function createLobby(): Promise<void> {
   error.value = "";
   clear();
   try {
-    const config = useRuntimeConfig();
-    hub ??= new PlayerHubClient(
-      playerHubUrl(config.public.apiGatewayUrl),
-      () => undefined,
-    );
-    const session = await hub.createSoloLobby({
+    const session = await playerHub().createSoloLobby({
       commandId: createIdempotencyKey(),
       heroId: hero.id,
       dungeonSeed: replaySeed.value || undefined,
@@ -148,6 +150,14 @@ onBeforeUnmount(() => void hub?.disconnect());
             <h2>{{ selectedHero.name }}</h2>
             <p>{{ selectedHero.classCode }} · level {{ selectedHero.level }}</p>
             <UiButton
+              v-if="selectedHero.activeSession"
+              :size="ButtonSize.SM"
+              :busy="resuming"
+              @click="resume(selectedHero.activeSession.id)"
+            >
+              Resume game
+            </UiButton>
+            <UiButton
               :size="ButtonSize.SM"
               :variant="ButtonVariant.GHOST"
               @click="heroPickerOpen = true"
@@ -201,6 +211,7 @@ onBeforeUnmount(() => void hub?.disconnect());
               :variant="ButtonVariant.PRIMARY"
               :busy="creating"
               :disabled="!canCreateLobby"
+              data-cy="create-lobby"
               @click="createLobby"
               >{{ creating ? "Creating…" : "Create lobby" }}</UiButton
             >

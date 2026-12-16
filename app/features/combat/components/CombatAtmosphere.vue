@@ -202,6 +202,14 @@ const embers = computed(() =>
 }
 
 // Reduced motion: the light stays, nothing moves.
+@media (prefers-reduced-motion: reduce) {
+  .combat-atmosphere__light,
+  .combat-atmosphere__dust,
+  .combat-atmosphere__ember {
+    animation: none;
+  }
+}
+
 :global(.combat-motion--reduced .combat-atmosphere__light) {
   animation: none;
 }

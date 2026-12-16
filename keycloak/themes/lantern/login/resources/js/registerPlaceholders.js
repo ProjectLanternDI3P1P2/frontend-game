@@ -12,6 +12,6 @@ const fields = document.querySelectorAll(
 for (const field of fields) {
     if (field.placeholder) continue;
 
-    const label = field.labels?.[0]?.textContent?.trim().replace(/\s*\*\s*$/, '');
+    const label = field.labels?.[0]?.textContent?.trim().replace(/\*$/, '').trim();
     field.placeholder = placeholders[field.name] ?? placeholders[field.id] ?? (label ? `Enter ${label.toLowerCase()}` : 'Enter a value');
 }

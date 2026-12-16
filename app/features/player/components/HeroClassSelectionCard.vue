@@ -13,14 +13,18 @@ defineEmits<{ select: [] }>();
 </script>
 
 <template>
-  <button
+  <label
     class="hero-class-selection-card"
     :class="{ 'hero-class-selection-card--selected': selected }"
-    type="button"
-    role="radio"
-    :aria-checked="selected"
-    @click="$emit('select')"
   >
+    <input
+      class="hero-class-selection-card__input"
+      type="radio"
+      name="hero-class"
+      :value="heroClass.code"
+      :checked="selected"
+      @change="$emit('select')"
+    />
     <span class="hero-class-selection-card__status">{{
       selected ? "Chosen" : ""
     }}</span>
@@ -32,7 +36,7 @@ defineEmits<{ select: [] }>();
     <strong>{{ heroClass.label }}</strong>
     <span>{{ heroClass.description }}</span>
     <small>Base health · {{ heroClass.baseHealth }}</small>
-  </button>
+  </label>
 </template>
 
 <style scoped lang="scss">
@@ -47,7 +51,22 @@ defineEmits<{ select: [] }>();
   background: var(--color-surface-raised);
   color: var(--color-text-primary);
   text-align: left;
+  position: relative;
   cursor: pointer;
+
+  &:focus-within {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  &__input {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 
   &:hover {
     border-color: var(--color-border-strong);

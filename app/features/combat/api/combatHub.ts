@@ -77,6 +77,7 @@ export class CombatHubClient {
             type: action.type.toLowerCase(),
             targetId: action.targetId ?? null,
             abilityCode: action.abilityId ?? null,
+            itemId: action.itemId ?? null,
           });
     return toFight(accept(ack), ack.events);
   }
@@ -116,7 +117,6 @@ export function toFight(
     round: snapshot.turn?.round ?? 0,
     turn: snapshot.turn?.number ?? 0,
     activeCombatantId: snapshot.turn?.actorId ?? null,
-    canFlee: snapshot.canFlee,
     upcomingTurns: snapshot.upcomingTurns,
     heroes: fighters.filter((fighter) => fighter.side === "Hero"),
     monsters: fighters.filter((fighter) => fighter.side === "Monster"),
@@ -128,14 +128,7 @@ export function toFight(
 
 function statusOf(snapshot: CombatSnapshotWire): FightStatus {
   if (snapshot.status === "active") return "Active";
-  switch (snapshot.result) {
-    case "victory":
-      return "Victory";
-    case "fled":
-      return "Fled";
-    default:
-      return "Defeat";
-  }
+  return snapshot.result === "victory" ? "Victory" : "Defeat";
 }
 
 function toCombatant(fighter: CombatFighterWire): Combatant {
@@ -171,7 +164,7 @@ function toCombatant(fighter: CombatFighterWire): Combatant {
       manaCost: ability.manaCost,
       target: ability.targetType,
     })),
-    items: [],
+    items: fighter.items ?? [],
     visual: {
       kind: fighter.visual.kind,
       classCode: fighter.visual.classCode,

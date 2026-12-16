@@ -72,18 +72,16 @@ const sheets = computed(() => {
     { slot: "weapon", piece: gear.weapon },
     ...(gear.shield ? [{ slot: "shield" as const, piece: gear.shield }] : []),
   ];
-  return pieces
+  return [...pieces]
     .sort((a, b) => EAST_ORDER.indexOf(a.slot) - EAST_ORDER.indexOf(b.slot))
     .map(({ slot, piece }) => heroSheetUrl(PAGE, slot, piece));
 });
 
-const pose = computed(() =>
-  props.stance === "strike"
-    ? POSES.strike
-    : props.stance === "run" || props.stance === "dodge"
-      ? POSES.move
-      : POSES.idle,
-);
+const pose = computed(() => {
+  if (props.stance === "strike") return POSES.strike;
+  if (props.stance === "run" || props.stance === "dodge") return POSES.move;
+  return POSES.idle;
+});
 
 const cache = new Map<string, Promise<HTMLImageElement>>();
 function load(url: string): Promise<HTMLImageElement> {
