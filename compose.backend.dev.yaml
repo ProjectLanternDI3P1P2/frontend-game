@@ -55,6 +55,7 @@ services:
       dockerfile: Dockerfile.dev
       secrets: !reset []
       additional_contexts:
+        player-contracts: ../player-backend
         reward-contracts: ../reward-backend
 
 networks:
