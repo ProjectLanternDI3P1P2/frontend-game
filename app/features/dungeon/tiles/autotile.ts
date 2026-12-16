@@ -579,10 +579,7 @@ function decorationLayer(decoration: Decoration, top: number): TileLayer {
     case "torch":
       // The flame rises over the top of the wall; the bracket sits on the bricks.
       return { sheet: "torch", sprite: TORCH, dx: -8, dy: top - 2 };
-    case "banner": {
-      const { sprite } = decoration;
-      return { sheet: "props", sprite, dx: Math.floor((TILE_SIZE - sprite.w) / 2), dy: top + 1 };
-    }
+    case "banner":
     case "detail": {
       const { sprite } = decoration;
       return { sheet: "props", sprite, dx: Math.floor((TILE_SIZE - sprite.w) / 2), dy: top + 1 };
