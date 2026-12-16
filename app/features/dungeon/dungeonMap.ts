@@ -223,7 +223,7 @@ export function decodeVisitedTiles(
   const count = Math.min(bytes.length * 8, floor.width * floor.height);
   const tiles: Position[] = [];
   for (let index = 0; index < count; index++) {
-    if (bytes.charCodeAt(index >> 3) & (1 << (index & 7))) {
+    if (bytes.codePointAt(index >> 3)! & (1 << (index & 7))) {
       tiles.push({ x: index % floor.width, y: Math.floor(index / floor.width) });
     }
   }
