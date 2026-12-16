@@ -30,7 +30,7 @@ describe("heroes", () => {
   it("keeps Confirm disabled until the name is valid", () => {
     cy.visitSignedIn("/players/me/heroes/new");
     // The first class comes preselected: only the name gates the form.
-    cy.contains('[role="radio"]', "Chosen").should("be.visible");
+    cy.contains("label", "Chosen").should("be.visible");
     preview().contains("button", "Confirm").should("be.disabled");
     cy.get("#hero-name").type(heroName());
     preview().contains("button", "Confirm").should("be.enabled");
@@ -38,8 +38,8 @@ describe("heroes", () => {
 
   it("switches the chosen class", () => {
     cy.visitSignedIn("/players/me/heroes/new");
-    cy.contains('[role="radio"] strong', "Mage").click();
-    cy.contains('[role="radio"]', "Chosen").should("contain", "Mage");
+    cy.contains("label strong", "Mage").click();
+    cy.contains("label", "Chosen").should("contain", "Mage");
     preview().should("contain", "Mage");
   });
 
@@ -47,7 +47,7 @@ describe("heroes", () => {
     const name = heroName();
     cy.visitSignedIn("/players/me/heroes/new");
     cy.get("#hero-name").type(name);
-    cy.contains('[role="radio"] strong', "Mage").click();
+    cy.contains("label strong", "Mage").click();
     preview().contains("button", "Confirm").click();
     cy.contains("h1", `${name} has joined your heroes`).should("be.visible");
     cy.contains("1 of 10 heroes").should("be.visible");
