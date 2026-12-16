@@ -185,8 +185,14 @@ describe("statLabel", () => {
 
 describe("describeClaimError", () => {
   it("explains a full bag and an uncertain outcome", () => {
+    expect(describeClaimError(problem(409))).toBe("Refused by Reward.");
     expect(
-      describeClaimError(new GatewayError(409, { code: "CONFLICT", message: "Full." })),
+      describeClaimError(
+        new GatewayError(409, {
+          code: "INVENTORY_CAPACITY_INSUFFICIENT",
+          message: "Full.",
+        }),
+      ),
     ).toContain("inventory is full");
     expect(
       describeClaimError(new GatewayError(503, { code: "DOWN", message: "Down." })),

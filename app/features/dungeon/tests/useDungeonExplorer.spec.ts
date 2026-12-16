@@ -293,6 +293,42 @@ describe("useDungeonExplorer", () => {
     expect(explorer.canOpenChest.value).toBe(false);
   });
 
+  it("lets the opener resume an unclaimed chest after reloading until Reward confirms the claim", async () => {
+    const chest = floor.elements.find((element) => element.type === "item")!;
+    const run = {
+      ...initialRun,
+      hero: { x: chest.x, y: chest.y },
+      openedChestElementIds: [chest.id],
+    };
+    vi.mocked(api.joinDungeon).mockResolvedValue(run);
+    vi.mocked(api.openChest).mockResolvedValue({
+      run,
+      loot: {
+        rewardId: "reward",
+        dungeonRunId: run.id,
+        chestId: String(chest.id),
+        floor: 1,
+        difficulty: "NORMAL",
+        alreadyGenerated: true,
+        openerHeroId: "second-hero",
+        items: [{ itemId: "sword", name: "Sword", rarity: "Rare", quantity: 1 }],
+      },
+    });
+    const explorer = useDungeonExplorer(initialRun.id);
+    await explorer.start();
+    explorer.openChest();
+    await flushPromises();
+    explorer.closeChestLoot();
+    expect(explorer.canOpenChest.value).toBe(true);
+    explorer.openChest();
+    await flushPromises();
+    expect(api.openChest).toHaveBeenCalledTimes(2);
+    expect(explorer.chestLoot.value?.result?.openerHeroId).toBe("second-hero");
+    explorer.markChestClaimed(chest.id);
+    explorer.closeChestLoot();
+    expect(explorer.canOpenChest.value).toBe(false);
+  });
+
   it("blocks movement while the chest modal is open", async () => {
     const chest = floor.elements.find((element) => element.type === "item")!;
     const run: DungeonRunResponse = {
@@ -357,6 +393,27 @@ describe("useDungeonExplorer", () => {
     expect(vi.mocked(api.openChest).mock.calls[1]?.[1]).toBe(chest.id);
     expect(explorer.chestLoot.value?.status).toBe("success");
     expect(explorer.chestLoot.value?.result).toEqual(loot);
+  });
+
+  it("releases the queue after an opening failure even if the run refresh stalls", async () => {
+    const chest = floor.elements.find((element) => element.type === "item")!;
+    const run = {
+      ...initialRun,
+      hero: { x: chest.x, y: chest.y },
+      openedChestElementIds: [],
+    };
+    vi.mocked(api.joinDungeon)
+      .mockResolvedValueOnce(run)
+      .mockImplementation(() => new Promise(() => undefined));
+    vi.mocked(api.openChest).mockRejectedValue(new Error("Timed out"));
+    const explorer = useDungeonExplorer(initialRun.id);
+    await explorer.start();
+    explorer.openChest();
+    await flushPromises();
+    explorer.closeChestLoot();
+    explorer.openChest();
+    await flushPromises();
+    expect(api.openChest).toHaveBeenCalledTimes(2);
   });
 
   it("does not leave the chest modal stuck when an earlier move is refused", async () => {

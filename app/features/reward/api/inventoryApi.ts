@@ -72,6 +72,8 @@ export function createInventoryApi(client: GatewayClient) {
     ): Promise<ClaimChestContentsResult> {
       return client.post<ClaimChestContentsResult>(
         `rewards/heroes/${encodeURIComponent(heroId)}/runs/${encodeURIComponent(runId)}/chests/${encodeURIComponent(chestId)}/claim`,
+        undefined,
+        { signal: AbortSignal.timeout(15_000) },
       );
     },
   };

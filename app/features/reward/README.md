@@ -6,11 +6,17 @@ and persists the opening, then synchronously asks Reward for the immutable loot.
 
 `components/ChestLootModal.vue` displays the loading, error, replay and item states
 returned by that flow. Opening goes through Dungeon only; once the loot is shown, the
-**Take the loot** button claims it into the party leader's bag
+**Take the loot** button claims it into the opening player's hero inventory
 (`POST /api/rewards/v1/heroes/{heroId}/runs/{runId}/chests/{chestId}/claim`). The
 claim is idempotent and the hero's first chest creates the bag.
 
-The modal can never freeze the dungeon: a chest request dropped because an earlier move
+Dungeon resolves the authenticated subject against the run's roster. Reward records the
+opener under the chest generation lock. Only this hero receives a claim action, and
+Reward verifies ownership and opener identity again on every claim. Closing the modal
+without taking the loot leaves it available to the opener while the chest is in reach.
+A development run without a roster can preview the loot.
+
+A chest request dropped because an earlier move
 was refused closes the modal, a request that does not answer within 15 s turns into
 "Retry", and closing the modal gives the keyboard focus back to the board.
 
@@ -53,6 +59,8 @@ omit them: the screen then hides the counters and the equip action.
   uncertain outcome — the inventory is re-read; nothing is patched locally.
 - **Uncertain outcome:** network error, timeout or 5xx is never shown as a
   failure; the player is told to check the refreshed list.
+- **Refresh failure** keeps a read-only copy of the previous list with a retry button
+  for transient errors. Only `INVENTORY_NOT_CREATED` indicates a hero without a bag.
 - **No double submission:** one action at a time; buttons are busy/disabled.
 - **Idempotent use:** each "Use" sends a fresh idempotency key, so a replayed
   request never consumes twice.

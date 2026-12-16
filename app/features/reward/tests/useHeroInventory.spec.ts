@@ -63,8 +63,21 @@ describe("useHeroInventory", () => {
     expect(state.inventory.value?.consumables[0]?.quantity).toBe(2);
   });
 
-  it("shows an unknown inventory as an empty bag, not as an error", async () => {
+  it("does not mistake an unavailable hero or route for an empty inventory", async () => {
     const api = apiStub({ getInventory: vi.fn().mockRejectedValue(gatewayError(404)) });
+    const state = useHeroInventory("hero", { api, immediate: false });
+    await state.load();
+    expect(state.status.value).toBe(InventoryLoadStatus.ERROR);
+  });
+
+  it("shows an owned hero without a bag as empty", async () => {
+    const api = apiStub({
+      getInventory: vi
+        .fn()
+        .mockRejectedValue(
+          new GatewayError(404, { code: "INVENTORY_NOT_CREATED", message: "No bag." }),
+        ),
+    });
     const state = useHeroInventory("hero", { api, immediate: false });
 
     await state.load();
@@ -155,5 +168,12 @@ describe("useHeroInventory", () => {
     expect(state.status.value).toBe(InventoryLoadStatus.READY);
     expect(state.inventory.value).not.toBeNull();
     expect(state.feedback.value?.message).toBe("Refused.");
+    expect(state.stale.value).toBe(true);
+    await state.remove(potion);
+    expect(api.removeItem).not.toHaveBeenCalled();
+    getInventory.mockResolvedValueOnce(bag(1));
+    await state.retry();
+    expect(state.stale.value).toBe(false);
+    expect(state.inventory.value?.consumables[0]?.quantity).toBe(1);
   });
 });

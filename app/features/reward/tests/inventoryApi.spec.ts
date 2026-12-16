@@ -48,6 +48,8 @@ describe("Inventory API — chest claim", () => {
 
     expect(gateway.post).toHaveBeenCalledWith(
       "rewards/heroes/hero%2F1/runs/run%201/chests/chest-1/claim",
+      undefined,
+      { signal: expect.any(AbortSignal) },
     );
   });
 });

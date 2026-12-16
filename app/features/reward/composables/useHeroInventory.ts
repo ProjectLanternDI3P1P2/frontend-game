@@ -48,6 +48,7 @@ export function useHeroInventory(
   const status = ref<InventoryLoadStatus>(InventoryLoadStatus.LOADING);
   const inventory = ref<HeroInventory | null>(null);
   const errorMessage = ref("");
+  const stale = ref(false);
   const pendingItemId = ref<string | null>(null);
   const feedback = ref<InventoryFeedback | null>(null);
   let controller: AbortController | null = null;
@@ -57,6 +58,7 @@ export function useHeroInventory(
     controller?.abort();
     const current = new AbortController();
     controller = current;
+    stale.value = false;
     if (!silent) {
       status.value = InventoryLoadStatus.LOADING;
       errorMessage.value = "";
@@ -69,13 +71,27 @@ export function useHeroInventory(
       status.value = InventoryLoadStatus.READY;
     } catch (cause) {
       if (controller !== current) return;
-      if (cause instanceof GatewayError && cause.status === 404) {
+      if (
+        cause instanceof GatewayError &&
+        cause.status === 404 &&
+        cause.code === "INVENTORY_NOT_CREATED"
+      ) {
         inventory.value = null;
         status.value = InventoryLoadStatus.EMPTY;
         return;
       }
-      // A failed background refresh keeps the last known list visible.
-      if (silent && inventory.value) return;
+      // Keep old quantities visible only on a transient failure. The player
+      // must refresh before sending a second command against stale data.
+      if (
+        silent &&
+        inventory.value &&
+        cause instanceof GatewayError &&
+        cause.isOutcomeUncertain
+      ) {
+        stale.value = true;
+        return;
+      }
+      inventory.value = null;
       errorMessage.value = describeLoadError(cause);
       status.value = InventoryLoadStatus.ERROR;
     }
@@ -86,7 +102,12 @@ export function useHeroInventory(
     item: InventoryItem,
     call: () => Promise<unknown>,
   ): Promise<void> {
-    if (pendingItemId.value) return;
+    if (
+      pendingItemId.value ||
+      stale.value ||
+      status.value === InventoryLoadStatus.ERROR
+    )
+      return;
     pendingItemId.value = item.id;
     feedback.value = null;
     try {
@@ -133,6 +154,7 @@ export function useHeroInventory(
 
   return {
     status,
+    stale,
     inventory,
     errorMessage,
     pendingItemId,

@@ -15,6 +15,10 @@ export interface ChestLootResult {
   floor: number;
   difficulty: ChestLootDifficulty;
   alreadyGenerated: boolean;
+  /** Only present when the caller's participant is the original opener. */
+  openerHeroId?: string | null;
+  alreadyClaimed?: boolean;
+  reservedForAnotherHero?: boolean;
   items: ChestLootItem[];
 }
 

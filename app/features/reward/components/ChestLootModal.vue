@@ -9,11 +9,11 @@ import { ButtonVariant } from "~/shared/ui/ui.types";
 
 const props = defineProps<{
   interaction: ChestLootInteraction;
-  /** The hero whose bag receives the loot; null: the run has no hero (stand-in runs). */
-  heroId?: string | null;
 }>();
 
-defineEmits<{
+const inventoryApi = useInventoryApi();
+const emit = defineEmits<{
+  claimed: [elementId: string | number];
   retry: [];
   close: [];
 }>();
@@ -38,7 +38,9 @@ watch(
 const canClaim = computed(
   () =>
     props.interaction.status === "success" &&
-    !!props.heroId &&
+    !!props.interaction.result?.openerHeroId &&
+    !props.interaction.result.alreadyClaimed &&
+    !props.interaction.result.reservedForAnotherHero &&
     (props.interaction.result?.items.length ?? 0) > 0 &&
     claimStatus.value !== "done",
 );
@@ -46,20 +48,24 @@ const canClaim = computed(
 /** Puts the loot in the hero's bag. Reward is idempotent: a retry never gives twice. */
 async function claim(): Promise<void> {
   const result = props.interaction.result;
-  if (!result || !props.heroId || claimStatus.value === "busy") return;
+  if (!canClaim.value || !result?.openerHeroId || claimStatus.value === "busy") return;
+  const elementId = props.interaction.chestElementId;
   claimStatus.value = "busy";
   claimMessage.value = null;
   try {
-    const claimed = await useInventoryApi().claimChest(
-      props.heroId,
+    const claimed = await inventoryApi.claimChest(
+      result.openerHeroId,
       result.dungeonRunId,
       result.chestId,
     );
+    emit("claimed", elementId);
+    if (props.interaction.chestElementId !== elementId) return;
     claimStatus.value = "done";
     claimMessage.value = claimed.alreadyEmpty
       ? "This chest was already emptied: its loot is in a bag."
       : "The loot is in your bag.";
   } catch (error) {
+    if (props.interaction.chestElementId !== elementId) return;
     claimStatus.value = "error";
     claimMessage.value = describeClaimError(error);
   }
@@ -87,25 +93,36 @@ async function claim(): Promise<void> {
     </div>
 
     <div v-else class="chest-loot__result">
-      <p v-if="interaction.result?.alreadyGenerated" class="chest-loot__recalled">
-        This chest was already opened. Here is its saved loot.
+      <p v-if="interaction.result?.alreadyClaimed" class="chest-loot__status">
+        This chest has already been emptied.
       </p>
-      <ul class="chest-loot__items" aria-label="Chest items">
-        <li
-          v-for="item in interaction.result?.items ?? []"
-          :key="item.itemId"
-          class="chest-loot__item"
-        >
-          <span>
-            <strong>{{ item.name }}</strong>
-            <small>{{ item.rarity }}</small>
-          </span>
-          <span aria-label="Quantity">×{{ item.quantity }}</span>
-        </li>
-      </ul>
-      <p v-if="interaction.result?.items.length === 0" class="chest-loot__status">
-        The chest is empty.
+      <p
+        v-else-if="interaction.result?.reservedForAnotherHero"
+        class="chest-loot__status"
+      >
+        Only the player who opened this chest can take its loot.
       </p>
+      <template v-else>
+        <p v-if="interaction.result?.alreadyGenerated" class="chest-loot__recalled">
+          This chest was already opened. Here is its saved loot.
+        </p>
+        <ul class="chest-loot__items" aria-label="Chest items">
+          <li
+            v-for="item in interaction.result?.items ?? []"
+            :key="item.itemId"
+            class="chest-loot__item"
+          >
+            <span>
+              <strong>{{ item.name }}</strong>
+              <small>{{ item.rarity }}</small>
+            </span>
+            <span aria-label="Quantity">×{{ item.quantity }}</span>
+          </li>
+        </ul>
+        <p v-if="interaction.result?.items.length === 0" class="chest-loot__status">
+          The chest is empty.
+        </p>
+      </template>
       <p
         v-if="claimMessage"
         class="chest-loot__claim"

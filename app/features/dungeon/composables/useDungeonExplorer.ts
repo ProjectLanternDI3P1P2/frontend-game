@@ -73,6 +73,8 @@ export function useDungeonExplorer(
   const errorMessage = ref<string | null>(null);
   const announcement = ref("");
   /** Reward owns the presentation state; Dungeon owns when the interaction may start. */
+  // Opening changes the sprite. Only Reward can confirm that no claim remains.
+  const unavailableChests = ref(new Set<string | number>());
   const chestLoot = shallowRef<ChestLootInteraction | null>(null);
   /** Changes identity on every refused key, so the view can replay its bump. */
   const bump = shallowRef<{ direction: Direction; id: number } | null>(null);
@@ -154,15 +156,18 @@ export function useDungeonExplorer(
     const state = run.value;
     const current = floor.value;
     if (state?.status !== "active" || !current) return null;
-    const opened = new Set(state.openedChestElementIds);
+    const nearby = current.elements.filter(
+      (element) =>
+        element.type === "item" &&
+        !unavailableChests.value.has(element.id) &&
+        Math.abs(element.x - hero.value.x) <= 1 &&
+        Math.abs(element.y - hero.value.y) <= 1,
+    );
+    // Prefer a new chest if both are in reach. A replay after a reload is safe.
     return (
-      current.elements.find(
-        (element) =>
-          element.type === "item" &&
-          !opened.has(element.id) &&
-          Math.abs(element.x - hero.value.x) <= 1 &&
-          Math.abs(element.y - hero.value.y) <= 1,
-      ) ?? null
+      nearby.find((chest) => !state.openedChestElementIds.includes(chest.id)) ??
+      nearby[0] ??
+      null
     );
   });
   const canOpenChest = computed(() => openableChest.value !== null);
@@ -483,6 +488,14 @@ export function useDungeonExplorer(
         controller.signal,
       );
       if (!isCurrentChestRequest(interaction, requestGeneration)) return;
+      if (
+        response.loot.alreadyClaimed ||
+        response.loot.reservedForAnotherHero ||
+        !response.loot.openerHeroId ||
+        response.loot.items.length === 0
+      ) {
+        unavailableChests.value.add(interaction.chestElementId);
+      }
       run.value = response.run;
       errorMessage.value = null;
       chestLoot.value = {
@@ -504,7 +517,8 @@ export function useDungeonExplorer(
           ? "The chest took too long to open. Try again."
           : describe(error),
       };
-      await refreshRunAfterChestFailure();
+      // A stalled hub refresh must not hold up the movement queue.
+      void refreshRunAfterChestFailure(requestGeneration);
     } finally {
       clearTimeout(timeout);
       if (requestGeneration === chestRequestGeneration) chestAbortController = null;
@@ -536,6 +550,10 @@ export function useDungeonExplorer(
     void requestChestLoot(loading);
   }
 
+  function markChestClaimed(elementId: string | number): void {
+    unavailableChests.value.add(elementId);
+  }
+
   function closeChestLoot(): void {
     if (!chestLoot.value) return;
     chestRequestGeneration++;
@@ -565,10 +583,10 @@ export function useDungeonExplorer(
   }
 
   /** Re-reads the authoritative chest state while keeping Reward's error modal visible. */
-  async function refreshRunAfterChestFailure(): Promise<void> {
+  async function refreshRunAfterChestFailure(requestGeneration: number): Promise<void> {
     try {
       const authoritative = await joinDungeon(runId);
-      if (disposed) return;
+      if (disposed || requestGeneration !== chestRequestGeneration) return;
       if (authoritative.currentFloor !== run.value?.currentFloor) {
         await enterFloor(authoritative);
       } else {
@@ -643,6 +661,7 @@ export function useDungeonExplorer(
     refresh,
     fightBoss,
     openChest,
+    markChestClaimed,
     retryChestLoot,
     closeChestLoot,
     dispose,

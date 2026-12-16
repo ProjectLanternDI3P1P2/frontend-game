@@ -110,7 +110,7 @@ export function successFeedback(
 
 function problemCode(error: GatewayError): string | undefined {
   const details = error.details as { code?: unknown } | undefined;
-  return typeof details?.code === "string" ? details.code : undefined;
+  return typeof details?.code === "string" ? details.code : error.code;
 }
 
 /**
@@ -129,7 +129,7 @@ export function describeActionError(error: unknown): InventoryFeedback {
     return {
       tone: FeedbackTone.WARNING,
       message:
-        "We could not confirm the result. The inventory was reloaded: check it before trying again.",
+        "We could not confirm the result. Check the refreshed inventory before trying again.",
     };
   }
   if (problemCode(error) === CAPACITY_ERROR_CODE) {
@@ -141,7 +141,7 @@ export function describeActionError(error: unknown): InventoryFeedback {
   if (error.status === 404) {
     return {
       tone: FeedbackTone.WARNING,
-      message: "This item is no longer in the inventory. The list was refreshed.",
+      message: "This item is no longer available. Check the inventory.",
     };
   }
   if (error.status === 403) {
@@ -156,6 +156,7 @@ export function describeActionError(error: unknown): InventoryFeedback {
 /** Message for a failed initial load. */
 export function describeLoadError(error: unknown): string {
   if (error instanceof GatewayError) {
+    if (error.status === 404) return "This inventory is unavailable.";
     if (error.status === 401 || error.status === 403) {
       return "You are not allowed to see this inventory.";
     }
@@ -192,8 +193,9 @@ export function statLabel(stat: InventoryItemStat): string {
 /** Explains why the loot of a chest could not be put in the hero's bag. */
 export function describeClaimError(error: unknown): string {
   if (error instanceof GatewayError) {
-    if (problemCode(error) === CAPACITY_ERROR_CODE || error.status === 409)
+    if (problemCode(error) === CAPACITY_ERROR_CODE)
       return "Your inventory is full: make room, then take the loot again.";
+    if (error.status === 404) return "This chest is unavailable for this hero.";
     if (error.status === 401 || error.status === 403)
       return "This hero's bag cannot be filled from this account.";
     if (error.isOutcomeUncertain)

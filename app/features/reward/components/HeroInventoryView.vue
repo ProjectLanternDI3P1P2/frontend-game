@@ -16,6 +16,7 @@ const props = defineProps<{ playerId: string; heroId: string }>();
 
 const {
   status,
+  stale,
   inventory,
   errorMessage,
   pendingItemId,
@@ -87,6 +88,17 @@ const noticeTone = computed(() => feedback.value?.tone as unknown as NoticeTone)
         >
       </div>
 
+      <UiNotice
+        v-if="stale"
+        :tone="NoticeTone.WARNING"
+        title="Inventory could not be refreshed"
+      >
+        <p>These items may be out of date. Refresh before making another change.</p>
+        <UiButton :variant="ButtonVariant.SECONDARY" @click="retry"
+          >Refresh inventory</UiButton
+        >
+      </UiNotice>
+
       <InventoryCapacityMeter
         v-if="inventory?.capacity"
         :capacity="inventory.capacity"
@@ -110,7 +122,7 @@ const noticeTone = computed(() => feedback.value?.tone as unknown as NoticeTone)
               :is-consumable="false"
               :all-items="allItems"
               :busy="pendingItemId === item.id"
-              :locked="pendingItemId !== null && pendingItemId !== item.id"
+              :locked="stale || (pendingItemId !== null && pendingItemId !== item.id)"
               @equip="(slotId) => equip(item, slotId)"
               @unequip="unequip(item)"
               @remove="remove(item)"
@@ -134,7 +146,7 @@ const noticeTone = computed(() => feedback.value?.tone as unknown as NoticeTone)
               is-consumable
               :all-items="allItems"
               :busy="pendingItemId === item.id"
-              :locked="pendingItemId !== null && pendingItemId !== item.id"
+              :locked="stale || (pendingItemId !== null && pendingItemId !== item.id)"
               @consume="consume(item)"
               @remove="remove(item)"
             />

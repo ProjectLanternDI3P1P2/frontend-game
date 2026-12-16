@@ -91,7 +91,12 @@ describe("ChestLootModal — taking the loot", () => {
 
   function mountWithHero(heroId: string | null) {
     return mount(ChestLootModal, {
-      props: { interaction: interaction({ status: "success", result }), heroId },
+      props: {
+        interaction: interaction({
+          status: "success",
+          result: { ...result, openerHeroId: heroId },
+        }),
+      },
       global: {
         stubs: {
           UiModal: {
@@ -116,13 +121,17 @@ describe("ChestLootModal — taking the loot", () => {
     await flushPromises();
 
     expect(claimChest).toHaveBeenCalledWith("hero-id", "run-id", "chest-id");
+    expect(wrapper.emitted("claimed")).toEqual([[19]]);
     expect(wrapper.text()).toContain("The loot is in your bag.");
     expect(wrapper.text()).not.toContain("Take the loot");
   });
 
   it("shows why the loot could not be taken", async () => {
     claimChest.mockRejectedValue(
-      new GatewayError(409, { code: "CONFLICT", message: "Full." }),
+      new GatewayError(409, {
+        code: "INVENTORY_CAPACITY_INSUFFICIENT",
+        message: "Full.",
+      }),
     );
     const wrapper = mountWithHero("hero-id");
 
@@ -134,6 +143,20 @@ describe("ChestLootModal — taking the loot", () => {
 
     expect(wrapper.get('[role="alert"]').text()).toContain("inventory is full");
   });
+
+  it.each([{ alreadyClaimed: true }, { reservedForAnotherHero: true }])(
+    "does not offer an unavailable chest %o",
+    (flags) => {
+      const wrapper = mountModal(
+        interaction({
+          status: "success",
+          result: { ...result, openerHeroId: "hero-id", ...flags },
+        }),
+      );
+      expect(wrapper.text()).not.toContain("Take the loot");
+      expect(wrapper.text()).not.toContain("Health Potion");
+    },
+  );
 
   it("offers nothing to take without a hero", () => {
     expect(mountWithHero(null).text()).not.toContain("Take the loot");

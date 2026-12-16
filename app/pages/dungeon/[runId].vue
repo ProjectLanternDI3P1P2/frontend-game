@@ -456,7 +456,7 @@ async function copyShareLink() {
       <ChestLootModal
         v-if="chestLoot"
         :interaction="chestLoot"
-        :hero-id="run.heroes?.[0]?.heroId ?? null"
+        @claimed="explorer.markChestClaimed"
         @retry="explorer.retryChestLoot"
         @close="explorer.closeChestLoot"
       />
