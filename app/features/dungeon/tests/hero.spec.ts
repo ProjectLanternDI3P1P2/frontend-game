@@ -1,13 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { HERO_SLOTS, heroSheetUrl } from "~/features/player/appearance";
+import type { HeroStyles } from "~/features/player/appearance";
 import {
   HERO_SHEET,
-  HERO_STANCES,
   HERO_WARDROBES,
-  heroAppearanceOf,
   heroLayers,
   heroSprite,
-  randomHeroAppearance,
   type HeroAppearance,
   type HeroStance,
 } from "../tiles/hero";
@@ -15,89 +12,27 @@ import type { Direction } from "../types";
 
 const FACINGS: Direction[] = ["south", "north", "east", "west"];
 
-/** Always draws the same number: the first fighting style, piece and colour of every slot. */
-const lowest = () => 0;
-
 /** A hero of a fighting style, in the first piece and colour of every slot, hat on. */
 function heroOf(stance: HeroStance): HeroAppearance {
-  let first = true;
-  return randomHeroAppearance(() => {
-    if (!first) return 0;
-    first = false;
-    return HERO_STANCES.indexOf(stance) / HERO_STANCES.length;
+  const wardrobe = HERO_WARDROBES[stance];
+  const first = (styles: HeroStyles) => ({
+    style: Object.keys(styles)[0]!,
+    variant: 1,
   });
+  return {
+    stance,
+    body: first(wardrobe.body),
+    outfit: first(wardrobe.outfit),
+    hair: first(wardrobe.hair),
+    hat: first(wardrobe.hat),
+    weapon: first(wardrobe.weapon),
+    shield: wardrobe.shield ? first(wardrobe.shield) : null,
+  };
 }
 
-const runIds = Array.from(
-  { length: 200 },
-  (_, index) => `0199a5b2-0000-7000-8000-${String(index).padStart(12, "0")}`,
-);
-
 describe("hero", () => {
-  it("draws the same hero for a run every time, and others for other runs", () => {
-    const runId = "0199a5b2-0000-7000-8000-000000000001";
-    expect(heroAppearanceOf(runId)).toEqual(heroAppearanceOf(runId));
-
-    const looks = new Set(
-      runIds.slice(0, 20).map((runId) => JSON.stringify(heroAppearanceOf(runId))),
-    );
-    expect(looks.size).toBeGreaterThan(15);
-  });
-
-  it("dresses every slot from the page of its fighting style, in pieces and colours it has", () => {
-    const looks = [randomHeroAppearance(lowest), randomHeroAppearance(() => 0.9999)];
-    for (const look of [...looks, ...runIds.map(heroAppearanceOf)]) {
-      for (const slot of HERO_SLOTS) {
-        const piece = look[slot];
-        if (!piece) continue;
-        expect(Object.keys(HERO_WARDROBES[look.stance][slot] ?? {})).toContain(
-          piece.style,
-        );
-        expect(() => heroSheetUrl(look.stance, slot, piece)).not.toThrow();
-      }
-    }
-    // Never the v00 palette template.
-    expect(randomHeroAppearance(lowest).body.variant).toBe(1);
-    const last = randomHeroAppearance(() => 0.9999);
-    // A drawn hero always has hair: only a look chosen in Player can be bald.
-    const hair = last.hair!;
-    expect(hair.variant).toBe(HERO_WARDROBES[last.stance].hair[hair.style]);
-  });
-
-  it("fights with a sword, a bow and a quiver, or a polearm in both hands", () => {
-    const stances = new Set(runIds.map((runId) => heroAppearanceOf(runId).stance));
-    expect([...stances].sort()).toEqual([...HERO_STANCES].sort());
-
-    expect(heroOf("pONE2").shield?.style).toMatch(/^sh/);
-    expect(heroOf("pBOW2").weapon.style).toMatch(/^bo/);
-    expect(heroOf("pBOW2").shield?.style).toBe("qv01");
-    expect(heroOf("pPOL2").shield).toBeNull();
-    expect(heroLayers(heroOf("pPOL2"), "south").map(({ slot }) => slot)).not.toContain(
-      "shield",
-    );
-  });
-
-  it("holds a wand with or without a shield, and every other one-handed weapon with one", () => {
-    const oneHanded = Array.from({ length: 1000 }, (_, index) =>
-      heroAppearanceOf(`wand-${index}`),
-    ).filter(({ stance }) => stance === "pONE2");
-    const wands = oneHanded.filter(({ weapon }) => weapon.style === "wand");
-    expect(wands.some(({ shield }) => shield === null)).toBe(true);
-    expect(wands.some(({ shield }) => shield !== null)).toBe(true);
-    for (const { weapon, shield } of oneHanded) {
-      if (weapon.style !== "wand") expect(shield).not.toBeNull();
-    }
-  });
-
-  it("leaves some heroes bare-headed", () => {
-    expect(randomHeroAppearance(lowest).hat).not.toBeNull();
-    expect(randomHeroAppearance(() => 0.9).hat).toBeNull();
-    const bareHead = { ...randomHeroAppearance(lowest), hat: null };
-    expect(heroLayers(bareHead, "south").map(({ slot }) => slot)).not.toContain("hat");
-  });
-
   it("hides the hair under headwear, which it would stick out of", () => {
-    const hatted = randomHeroAppearance(lowest);
+    const hatted = heroOf("pONE2");
     expect(hatted.hat).not.toBeNull();
     for (const facing of FACINGS) {
       expect(heroLayers(hatted, facing).map(({ slot }) => slot)).not.toContain("hair");
@@ -108,7 +43,7 @@ describe("hero", () => {
   });
 
   it("stacks the clothes over the body, and the weapon and shield as the art's guides say", () => {
-    const appearance = randomHeroAppearance(lowest);
+    const appearance = heroOf("pONE2");
     const depthOf = (worn: HeroAppearance, facing: Direction) =>
       Object.fromEntries(
         heroLayers(worn, facing).map(({ slot, depth }) => [slot, depth]),
@@ -165,7 +100,7 @@ describe("hero", () => {
   });
 
   it("lists the layers in the same order whatever the facing, so the view never reorders them", () => {
-    const appearance = randomHeroAppearance(lowest);
+    const appearance = heroOf("pONE2");
     const order = (facing: Direction) =>
       heroLayers(appearance, facing).map(({ slot }) => slot);
     for (const facing of FACINGS) expect(order(facing)).toEqual(order("south"));

@@ -77,25 +77,25 @@ No item is added automatically to an inventory.
 
 ### Files
 
-| File                                | Responsibility                                                                                                                     |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `types.ts`                          | Hand-written mirror of the Dungeon contract (ADR-FE-011).                                                                          |
-| `api/dungeonApi.ts`                 | The only file that reaches the Gateway.                                                                                            |
-| `dungeonMap.ts`                     | Decodes a floor; walkability, rooms and elements lookups. Pure.                                                                    |
-| `dungeonRules.ts`                   | Key mapping (physical keys: WASD = ZQSD), camera, fog of war. Pure.                                                                |
-| `tiles/tileset.ts`                  | Sprite sheet geometry, themes. Data only.                                                                                          |
-| `tiles/atlas.generated.ts`          | Layout of the atlas, written by `npm run assets:dungeon`. Do not edit.                                                             |
-| `tiles/sprites.ts`                  | Animated sprites of the elements and boss gate. Data only.                                                                         |
-| `tiles/hero.ts`                     | The hero's paper doll: chosen look and gear drawn per run, layers by facing. Its sheets come from `features/player/appearance.ts`. |
-| `tiles/autotile.ts`                 | Chooses the sprites of each tile from its neighbours. Deterministic.                                                               |
-| `composables/useDungeonFloor.ts`    | Immutable per-seed floor cache.                                                                                                    |
-| `composables/useDungeonExplorer.ts` | Run state, predicted moves, fog, announcements.                                                                                    |
-| `components/DungeonViewport.vue`    | Draws the visible tiles and tokens.                                                                                                |
-| `components/DungeonMinimap.vue`     | Room-level map, Isaac-style.                                                                                                       |
-| `components/DungeonControls.vue`    | On-screen directional pad.                                                                                                         |
-| `app/assets/dongeon/`               | Room kits (`kit/`), the atlases built from them, props and objects.                                                                |
-| `app/assets/heroes/mana-seed/`      | The hero's sheets, one folder per layer; owned by the Player feature's catalogue.                                                  |
-| `scripts/dungeon-atlas/`            | Builds the atlases from the kits (`npm run assets:dungeon`).                                                                       |
+| File                                | Responsibility                                                                                                             |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `types.ts`                          | Hand-written mirror of the Dungeon contract (ADR-FE-011).                                                                  |
+| `api/dungeonApi.ts`                 | The only file that reaches the Gateway.                                                                                    |
+| `dungeonMap.ts`                     | Decodes a floor; walkability, rooms and elements lookups. Pure.                                                            |
+| `dungeonRules.ts`                   | Key mapping (physical keys: WASD = ZQSD), camera, fog of war. Pure.                                                        |
+| `tiles/tileset.ts`                  | Sprite sheet geometry, themes. Data only.                                                                                  |
+| `tiles/atlas.generated.ts`          | Layout of the atlas, written by `npm run assets:dungeon`. Do not edit.                                                     |
+| `tiles/sprites.ts`                  | Animated sprites of the elements and boss gate. Data only.                                                                 |
+| `tiles/hero.ts`                     | The hero's paper doll: chosen look and class gear, layers by facing. Its sheets come from `features/player/appearance.ts`. |
+| `tiles/autotile.ts`                 | Chooses the sprites of each tile from its neighbours. Deterministic.                                                       |
+| `composables/useDungeonFloor.ts`    | Immutable per-seed floor cache.                                                                                            |
+| `composables/useDungeonExplorer.ts` | Run state, predicted moves, fog, announcements.                                                                            |
+| `components/DungeonViewport.vue`    | Draws the visible tiles and tokens.                                                                                        |
+| `components/DungeonMinimap.vue`     | Room-level map, Isaac-style.                                                                                               |
+| `components/DungeonControls.vue`    | On-screen directional pad.                                                                                                 |
+| `app/assets/dongeon/`               | Room kits (`kit/`), the atlases built from them, props and objects.                                                        |
+| `app/assets/heroes/mana-seed/`      | The hero's sheets, one folder per layer; owned by the Player feature's catalogue.                                          |
+| `scripts/dungeon-atlas/`            | Builds the atlases from the kits (`npm run assets:dungeon`).                                                               |
 
 ### How walls are drawn
 
@@ -198,12 +198,14 @@ and the off hand pass in front of or behind the body with the facing, as the
 art's layer order guides say. Headwear hides the hair, which would stick out
 of it.
 
-Its body and hair are the look the player chose in Player's hero editor,
-read through Dungeon (`fetchRunHeroes`, which asks Player) when the run loads,
-and drawn bare-headed so that the chosen hair shows (`heroAppearanceFromPlayer`).
-Its gear (fighting style, outfit, weapon, off hand) is not chosen anywhere yet:
-it is drawn from the run id (`heroAppearanceOf`), the same on every floor and
-after a reload.
+It is the hero the fights draw (`heroAppearanceFromPlayer`): the skin and hair the
+player chose in Player's hero editor, and the headwear, outfit, weapon and shield
+of its class. Both screens take their pieces from `heroCombatPieces`
+(`features/player/appearance.ts`), so changing what a hero wears or holds there
+changes both. The class and the look are read through Dungeon (`fetchRunHeroes`,
+which asks Player for the snapshot Combat uses) when the run loads. All three
+classes fight one-handed for now: the bow and polearm pages are only shown in the
+asset demo.
 
 The look is cosmetic, so it never holds the run back:
 
@@ -278,8 +280,8 @@ HUD, the minimap and the actions float over the board.
 | Unit       | `tests/dungeonMap.spec.ts`                   | Decoding of real backend payloads, contract drift detection, walkability rule.                                                                                                                                                                                 |
 | Unit       | `tests/autotile.spec.ts`                     | Deterministic visuals, a rim above every face, walls two tiles high, closed corners, nothing below south walls, hangings on tall walls only, torches by the gate, pools and their banks, tombs, rooms dressed for their kind.                                  |
 | Unit       | `tests/sprites.spec.ts`                      | Animated sprites: chests only for items, the boss, the doors.                                                                                                                                                                                                  |
-| Unit       | `tests/hero.spec.ts`                         | One look per run, pieces from the catalogue only, layer order by facing, rows and feet.                                                                                                                                                                        |
-| Unit       | `tests/heroAppearanceFromPlayer.spec.ts`     | Chosen skin and hair drawn, bald without hair, no hat over the hair, gear kept, field-by-field fallback for missing or malformed codes, every editor look drawable in every style and facing (catalogue drift).                                                |
+| Unit       | `tests/hero.spec.ts`                         | Layer order by facing for every fighting style, hair hidden under headwear, rows and feet.                                                                                                                                                                     |
+| Unit       | `tests/heroAppearanceFromPlayer.spec.ts`     | Chosen skin and hair drawn, bald without hair, hat, outfit, weapon and shield identical to the fights for each class, field-by-field fallback for missing or malformed codes, every editor look drawable for every class and facing (catalogue drift).         |
 | Acceptance | `tests/HeroAppearanceAcceptanceTest.spec.ts` | US-DUNGEON-13 through the explorer: chosen look (CA1), no look set (CA2), missing or malformed look (CA3), error, timeout and leaving the page never block nor break the run (CA4), one telemetry report per load.                                             |
 | Unit       | `tests/dungeonRules.spec.ts`                 | Key mapping, camera clamping, fog of war (void under the walls included).                                                                                                                                                                                      |
 | Unit       | `tests/useDungeonExplorer.spec.ts`           | Fog and minimap rebuilt from the visited tiles, predicted moves in order, no request into a wall or a locked gate, boss fight opens the gate, nearby chest interaction through Dungeon, modal movement lock and retry, resync on refusal, one fetch per floor. |

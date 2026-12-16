@@ -97,7 +97,7 @@ export function useDungeonExplorer(
   const loaded = shallowRef<LoadedFloor | null>(null);
   const hero = ref<Position>({ x: 0, y: 0 });
   /** The look of the hero: the default one until Player's is received (`loadHeroAppearance`). */
-  const appearance = shallowRef(heroAppearanceFromPlayer(runId, null));
+  const appearance = shallowRef(heroAppearanceFromPlayer(null));
   const appearanceSource = ref<HeroAppearanceSource>("pending");
   const status = ref<ExplorerStatus>("loading");
   const errorMessage = ref<string | null>(null);
@@ -616,7 +616,7 @@ export function useDungeonExplorer(
 
     // Left the page, or a newer load started: this answer is stale.
     if (disposed || controller !== heroAppearanceAbortController) return;
-    appearance.value = heroAppearanceFromPlayer(runId, chosen);
+    appearance.value = heroAppearanceFromPlayer(chosen);
     appearanceSource.value = source;
     options.onHeroAppearance?.({
       source,

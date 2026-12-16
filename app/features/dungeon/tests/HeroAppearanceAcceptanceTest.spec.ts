@@ -46,7 +46,12 @@ function heroesAnswer(...heroes: Partial<RunHeroResponse>[]): DungeonRunHeroesRe
     runId: run.id,
     heroes: heroes.map((hero) => ({
       heroId: HERO_ID,
-      appearance: { skinTone: 1, hairStyle: "bob1", hairColor: 1 },
+      appearance: {
+        classCode: "warrior",
+        skinTone: 1,
+        hairStyle: "bob1",
+        hairColor: 1,
+      },
       isDefaultAppearance: false,
       ...hero,
     })),
@@ -87,7 +92,14 @@ describe("US-DUNGEON-13", () => {
   describe("CA1 — a hero with a chosen look", () => {
     it("is drawn with the skin and hair chosen in the hero editor", async () => {
       vi.mocked(api.fetchRunHeroes).mockResolvedValue(
-        heroesAnswer({ appearance: { skinTone: 6, hairStyle: "dap1", hairColor: 9 } }),
+        heroesAnswer({
+          appearance: {
+            classCode: "warrior",
+            skinTone: 6,
+            hairStyle: "dap1",
+            hairColor: 9,
+          },
+        }),
       );
 
       const { explorer, reports } = await startExplorer();
@@ -107,10 +119,37 @@ describe("US-DUNGEON-13", () => {
       expect(reports).toEqual([{ source: "chosen", durationMs: expect.any(Number) }]);
     });
 
+    it("wears the hat and holds the weapon of its class, as in a fight", async () => {
+      vi.mocked(api.fetchRunHeroes).mockResolvedValue(
+        heroesAnswer({
+          appearance: {
+            classCode: "mage",
+            skinTone: 6,
+            hairStyle: "dap1",
+            hairColor: 9,
+          },
+        }),
+      );
+
+      const { explorer } = await startExplorer();
+
+      expect(explorer.appearance.value).toMatchObject({
+        hat: { style: "pnty", variant: 1 },
+        weapon: { style: "wand", variant: 1 },
+        shield: null,
+      });
+      expect(explorer.appearanceSource.value).toBe("chosen");
+    });
+
     it("draws a bald hero without hair", async () => {
       vi.mocked(api.fetchRunHeroes).mockResolvedValue(
         heroesAnswer({
-          appearance: { skinTone: 2, hairStyle: "bald", hairColor: null },
+          appearance: {
+            classCode: "warrior",
+            skinTone: 2,
+            hairStyle: "bald",
+            hairColor: null,
+          },
         }),
       );
 
@@ -134,7 +173,12 @@ describe("US-DUNGEON-13", () => {
     it("is drawn with the default look when Player could not describe it", async () => {
       vi.mocked(api.fetchRunHeroes).mockResolvedValue(
         heroesAnswer({
-          appearance: { skinTone: 1, hairStyle: "bob1", hairColor: 1 },
+          appearance: {
+            classCode: "warrior",
+            skinTone: 1,
+            hairStyle: "bob1",
+            hairColor: 1,
+          },
           isDefaultAppearance: true,
         }),
       );
@@ -173,7 +217,12 @@ describe("US-DUNGEON-13", () => {
     it("keeps what it knows and replaces only the unknown code", async () => {
       vi.mocked(api.fetchRunHeroes).mockResolvedValue(
         heroesAnswer({
-          appearance: { skinTone: 8, hairStyle: "mohawk", hairColor: 4 },
+          appearance: {
+            classCode: "warrior",
+            skinTone: 8,
+            hairStyle: "mohawk",
+            hairColor: 4,
+          },
         }),
       );
 
@@ -268,7 +317,14 @@ describe("US-DUNGEON-13", () => {
       const started = explorer.start();
       explorer.dispose();
       answer(
-        heroesAnswer({ appearance: { skinTone: 9, hairStyle: "dap1", hairColor: 2 } }),
+        heroesAnswer({
+          appearance: {
+            classCode: "warrior",
+            skinTone: 9,
+            hairStyle: "dap1",
+            hairColor: 2,
+          },
+        }),
       );
       await started;
 

@@ -193,8 +193,10 @@ export interface DungeonRunResponse {
 export interface RunHeroAppearanceResponse {
   skinTone: number;
   hairStyle: string;
-  /** Null for a bald hero. */
-  hairColor: number | null;
+  /** Absent for a bald hero. */
+  hairColor?: number | null;
+  /** The class gives the headwear and the gear; absent when Player could not describe the hero. */
+  classCode?: string | null;
 }
 
 export interface RunHeroResponse {

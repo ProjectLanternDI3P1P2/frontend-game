@@ -5,14 +5,14 @@
  * decides its fighting style, hence the page of the art it is drawn from; every sheet of a
  * page has the same layout, so the layers play the same frames and move as one.
  *
- * Its body and hair are the look the player chose in Player's hero editor
- * (`heroAppearanceFromPlayer`), with Player's default look when it is missing or unknown.
- * Its gear is not chosen yet: it is drawn from the run's id (`heroAppearanceOf`), the same
- * on every floor and after a reload. Data only: the viewport stacks the layers.
+ * It is the hero the fights draw (`heroAppearanceFromPlayer`): the look chosen in Player's
+ * hero editor and the gear of its class. Data only: the viewport stacks the layers.
  */
 import {
+  CLASS_GEAR,
   HERO_CATALOGUE,
   HERO_SLOTS,
+  heroCombatPieces,
   heroSheetUrl,
   resolveAppearance,
   type HeroAppearance as PlayerHeroAppearance,
@@ -21,6 +21,7 @@ import {
   type HeroSlot,
   type HeroStyles,
 } from "~/features/player/appearance";
+import type { HeroClassCode } from "~/features/player/types";
 import type { Direction } from "../types";
 import type { AnimatedSprite } from "./sprites";
 
@@ -68,67 +69,38 @@ export interface HeroAppearance {
   /** Bare-headed when null. */
   hat: HeroPiece | null;
   weapon: HeroPiece;
-  /** A shield, or a quiver with a bow; null with a polearm, and with one wand in two. */
+  /** A shield, or a quiver with a bow; null when the off hand is free. */
   shield: HeroPiece | null;
 }
 
-/** One hero in two wears a hat. */
-const HAT_CHANCE = 0.5;
-
-/** One wand in two is held without a shield: the other hand is free for the spells. */
-const WAND_SHIELD_CHANCE = 0.5;
-
-/** A hero drawn at random: a fighting style, then a piece and a colour for each slot. */
-export function randomHeroAppearance(
-  random: () => number = Math.random,
-): HeroAppearance {
-  const stance = HERO_STANCES[Math.floor(random() * HERO_STANCES.length)]!;
-  const wardrobe = HERO_WARDROBES[stance];
-  const pick = (styles: HeroStyles): HeroPiece => {
-    const names = Object.keys(styles);
-    const style = names[Math.floor(random() * names.length)]!;
-    return { style, variant: 1 + Math.floor(random() * styles[style]!) };
-  };
-  const body = pick(wardrobe.body);
-  const outfit = pick(wardrobe.outfit);
-  const hair = pick(wardrobe.hair);
-  const hat = random() < HAT_CHANCE ? pick(wardrobe.hat) : null;
-  const weapon = pick(wardrobe.weapon);
-  const freeHand = weapon.style === "wand" && random() >= WAND_SHIELD_CHANCE;
-  const shield = wardrobe.shield && !freeHand ? pick(wardrobe.shield) : null;
-  return { stance, body, outfit, hair, hat, weapon, shield };
-}
+/** The class and look of a hero as Dungeon passes them on: codes of another service, unchecked. */
+type ReceivedLook = Partial<Record<keyof PlayerHeroAppearance | "classCode", unknown>>;
 
 /**
- * The hero of a run, drawn from its id: different from one run to the next, the same on
- * every floor of a run and after a reload.
- */
-export function heroAppearanceOf(runId: string): HeroAppearance {
-  return randomHeroAppearance(seededRandom(runId));
-}
-
-/**
- * The hero of a run as the player made it: the skin and hair chosen in Player's hero editor,
- * bare-headed so that the chosen hair shows, in the gear drawn for the run.
+ * The hero of a run as the fights draw it (`heroCombatPieces`): the skin and hair chosen in
+ * Player's hero editor, and the headwear, outfit, weapon and shield of its class.
  *
- * Any look Player sends is checked against the codes the client can draw: a missing look,
- * or an unknown skin, hair style or colour, falls back field by field to Player's default
- * look (`resolveAppearance`), never to a broken sprite.
+ * A missing look, or an unknown skin, hair style or colour, falls back field by field to
+ * Player's default look, and an unknown class to the warrior's gear: never a broken sprite.
  */
 export function heroAppearanceFromPlayer(
-  runId: string,
-  chosen: Partial<Record<keyof PlayerHeroAppearance, unknown>> | null | undefined,
+  chosen: ReceivedLook | null | undefined,
 ): HeroAppearance {
-  // Checked at run time by `resolveAppearance`: the codes come from another service.
-  const look = resolveAppearance(chosen as Partial<PlayerHeroAppearance> | null);
+  const pieces = heroCombatPieces(
+    chosen?.classCode as HeroClassCode | undefined,
+    chosen as Partial<PlayerHeroAppearance> | null,
+  );
+  const pieceOf = (slot: HeroSlot) =>
+    pieces.find((layer) => layer.slot === slot)?.piece ?? null;
   return {
-    ...heroAppearanceOf(runId),
-    body: { style: "humn", variant: look.skinTone },
-    hair:
-      look.hairStyle === "bald" || look.hairColor === null
-        ? null
-        : { style: look.hairStyle, variant: look.hairColor },
-    hat: null,
+    stance: "pONE2",
+    // Every hero has a body, an outfit and a weapon.
+    body: pieceOf("body")!,
+    outfit: pieceOf("outfit")!,
+    hair: pieceOf("hair"),
+    hat: pieceOf("hat"),
+    weapon: pieceOf("weapon")!,
+    shield: pieceOf("shield"),
   };
 }
 
@@ -137,31 +109,17 @@ export function heroAppearanceFromPlayer(
  * false, `heroAppearanceFromPlayer` falls back on part or all of the default look.
  */
 export function isKnownPlayerAppearance(
-  chosen: Partial<Record<keyof PlayerHeroAppearance, unknown>> | null | undefined,
+  chosen: ReceivedLook | null | undefined,
 ): boolean {
   if (!chosen) return false;
   const look = resolveAppearance(chosen as Partial<PlayerHeroAppearance>);
   return (
+    Object.keys(CLASS_GEAR).includes(String(chosen.classCode)) &&
     look.skinTone === chosen.skinTone &&
     look.hairStyle === chosen.hairStyle &&
     // A bald hero has no hair colour to check.
     (look.hairStyle === "bald" || look.hairColor === chosen.hairColor)
   );
-}
-
-/** Mulberry32, seeded with the 32-bit FNV-1a of a text. */
-function seededRandom(text: string): () => number {
-  let state = 0x811c9dc5;
-  for (const character of text) {
-    state = Math.imul(state ^ character.codePointAt(0)!, 0x01000193);
-  }
-  return () => {
-    // Wrapped to 32 bits, unsigned: the same draws as the reference's `| 0`.
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 /** The rows of the sheets. */

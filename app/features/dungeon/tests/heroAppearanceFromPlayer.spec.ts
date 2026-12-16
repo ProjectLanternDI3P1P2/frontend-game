@@ -1,28 +1,31 @@
 import { describe, expect, it } from "vitest";
 import {
+  CLASS_GEAR,
   DEFAULT_HERO_APPEARANCE,
   HAIR_COLORS,
   HAIR_STYLES,
   SKIN_TONES,
+  heroCombatPieces,
+  heroSheetUrl,
 } from "~/features/player/appearance";
 import {
-  HERO_STANCES,
   heroAppearanceFromPlayer,
-  heroAppearanceOf,
   heroLayers,
   isKnownPlayerAppearance,
   type HeroAppearance,
 } from "../tiles/hero";
 import type { Direction } from "../types";
 
-const RUN_ID = "0199a5b2-0000-7000-8000-000000000042";
 const FACINGS: Direction[] = ["south", "north", "east", "west"];
+
+/** The file name at the end of a sheet's URL. */
+const fileOf = (url: string) => url.split("/").at(-1)!.split("?")[0]!;
 
 /** The file names of the sheets the viewport stacks, back to front. */
 function sheetsOf(appearance: HeroAppearance, facing: Direction = "south"): string[] {
   return heroLayers(appearance, facing)
     .sort((a, b) => a.depth - b.depth)
-    .map(({ sheet }) => sheet.split("/").at(-1)!.split("?")[0]!);
+    .map(({ sheet }) => fileOf(sheet));
 }
 
 /** The body and hair the viewport draws, as Player's codes. */
@@ -36,7 +39,7 @@ function lookOf(appearance: HeroAppearance) {
 
 describe("heroAppearanceFromPlayer", () => {
   it("draws the skin and hair chosen in the hero editor", () => {
-    const appearance = heroAppearanceFromPlayer(RUN_ID, {
+    const appearance = heroAppearanceFromPlayer({
       skinTone: 7,
       hairStyle: "dap1",
       hairColor: 12,
@@ -52,20 +55,61 @@ describe("heroAppearanceFromPlayer", () => {
     expect(sheets.some((sheet) => sheet.includes("_4har_dap1_v12"))).toBe(true);
   });
 
-  it("keeps the hero bare-headed, so the chosen hair is never hidden by a hat", () => {
-    for (let index = 0; index < 50; index++) {
-      const appearance = heroAppearanceFromPlayer(`run-${index}`, {
-        skinTone: 1,
-        hairStyle: "bob1",
-        hairColor: 3,
-      });
-      expect(appearance.hat).toBeNull();
-      expect(heroLayers(appearance, "south").map(({ slot }) => slot)).toContain("hair");
-    }
-  });
+  it.each([
+    [
+      "warrior",
+      [
+        "char_a_pONE2_0bas_humn_v07",
+        "char_a_pONE2_1out_undi_v01",
+        "char_a_pONE2_4har_dap1_v12",
+        "char_a_pONE2_6tla_sw01_v01",
+        "char_a_pONE2_7tlb_sh01_v01",
+      ],
+    ],
+    [
+      "shaman",
+      [
+        "char_a_pONE2_0bas_humn_v07",
+        "char_a_pONE2_1out_undi_v01",
+        "char_a_pONE2_5hat_pfht_v04",
+        "char_a_pONE2_6tla_mc01_v01",
+      ],
+    ],
+    [
+      "mage",
+      [
+        "char_a_pONE2_0bas_humn_v07",
+        "char_a_pONE2_1out_undi_v01",
+        "char_a_pONE2_5hat_pnty_v01",
+        "char_a_pONE2_6tla_wand_v01",
+      ],
+    ],
+  ] as const)(
+    "wears and holds what a %s has in a fight, and nothing else",
+    (classCode, expected) => {
+      const look = { skinTone: 7, hairStyle: "dap1", hairColor: 12 } as const;
+      const sheets = sheetsOf(heroAppearanceFromPlayer({ ...look, classCode }));
+
+      expect(sheets.map((sheet) => sheet.split(/[.-]/)[0])).toEqual(expected);
+      // The very list the combat board draws from.
+      expect(sheets.toSorted()).toEqual(
+        heroCombatPieces(classCode, look)
+          .map(({ slot, piece }) => fileOf(heroSheetUrl("pONE2", slot, piece)))
+          .toSorted(),
+      );
+    },
+  );
+
+  it.each([undefined, null, "paladin"])(
+    "holds the warrior's gear, as in a fight, for the class %s",
+    (classCode) => {
+      const appearance = heroAppearanceFromPlayer({ classCode });
+      expect(appearance).toMatchObject({ hat: null, ...CLASS_GEAR.warrior });
+    },
+  );
 
   it("draws a bald hero without any hair layer", () => {
-    const appearance = heroAppearanceFromPlayer(RUN_ID, {
+    const appearance = heroAppearanceFromPlayer({
       skinTone: 4,
       hairStyle: "bald",
       hairColor: null,
@@ -79,30 +123,12 @@ describe("heroAppearanceFromPlayer", () => {
     }
   });
 
-  it("keeps the gear drawn for the run: the look changes the hero, not its weapon", () => {
-    const drawn = heroAppearanceOf(RUN_ID);
-    const chosen = heroAppearanceFromPlayer(RUN_ID, {
-      skinTone: 2,
-      hairStyle: "bob1",
-      hairColor: 5,
-    });
-
-    expect(chosen).toMatchObject({
-      stance: drawn.stance,
-      outfit: drawn.outfit,
-      weapon: drawn.weapon,
-      shield: drawn.shield,
-    });
-  });
-
   it.each([
     ["no look at all", null],
     ["an undefined look", undefined],
     ["an empty look", {}],
   ])("falls back to the default look for %s", (_case, chosen) => {
-    expect(lookOf(heroAppearanceFromPlayer(RUN_ID, chosen))).toEqual(
-      DEFAULT_HERO_APPEARANCE,
-    );
+    expect(lookOf(heroAppearanceFromPlayer(chosen))).toEqual(DEFAULT_HERO_APPEARANCE);
   });
 
   it.each([
@@ -134,7 +160,7 @@ describe("heroAppearanceFromPlayer", () => {
   ] as const)(
     "replaces only the part it cannot draw, for %s",
     (_case, chosen, wrongField) => {
-      const look = lookOf(heroAppearanceFromPlayer(RUN_ID, chosen));
+      const look = lookOf(heroAppearanceFromPlayer(chosen));
       const expected = { skinTone: 3, hairStyle: "dap1", hairColor: 4 };
 
       expect(look).toEqual({
@@ -144,19 +170,15 @@ describe("heroAppearanceFromPlayer", () => {
     },
   );
 
-  it("draws every look the hero editor offers, in every fighting style and facing", () => {
+  it("draws every look the hero editor offers, for every class and facing", () => {
     // Guards the two catalogues (Player's editor, the dungeon's sheets) against drifting apart:
     // `heroSheetUrl` throws on a sheet that does not exist.
-    const runOfStance = new Map<string, string>();
-    for (let index = 0; runOfStance.size < HERO_STANCES.length; index++) {
-      const runId = `stance-${index}`;
-      runOfStance.set(heroAppearanceOf(runId).stance, runId);
-    }
-    for (const runId of runOfStance.values()) {
+    for (const classCode of Object.keys(CLASS_GEAR)) {
       for (const tone of SKIN_TONES) {
         for (const style of HAIR_STYLES) {
           for (const color of HAIR_COLORS) {
-            const appearance = heroAppearanceFromPlayer(runId, {
+            const appearance = heroAppearanceFromPlayer({
+              classCode,
               skinTone: tone.value,
               hairStyle: style.value,
               hairColor: style.value === "bald" ? null : color.value,
@@ -174,19 +196,43 @@ describe("heroAppearanceFromPlayer", () => {
 describe("isKnownPlayerAppearance", () => {
   it("accepts a look made only of codes the client can draw", () => {
     expect(
-      isKnownPlayerAppearance({ skinTone: 10, hairStyle: "bob1", hairColor: 13 }),
+      isKnownPlayerAppearance({
+        classCode: "warrior",
+        skinTone: 10,
+        hairStyle: "bob1",
+        hairColor: 13,
+      }),
     ).toBe(true);
     expect(
-      isKnownPlayerAppearance({ skinTone: 1, hairStyle: "bald", hairColor: null }),
+      isKnownPlayerAppearance({
+        classCode: "warrior",
+        skinTone: 1,
+        hairStyle: "bald",
+        hairColor: null,
+      }),
     ).toBe(true);
   });
 
   it.each([
     ["no look", null],
     ["an empty look", {}],
-    ["an unknown skin tone", { skinTone: 11, hairStyle: "bob1", hairColor: 1 }],
-    ["an unknown hair style", { skinTone: 1, hairStyle: "BOB1", hairColor: 1 }],
-    ["an unknown hair colour", { skinTone: 1, hairStyle: "bob1", hairColor: 14 }],
+    ["no class", { skinTone: 1, hairStyle: "bob1", hairColor: 1 }],
+    [
+      "an unknown class",
+      { classCode: "paladin", skinTone: 1, hairStyle: "bob1", hairColor: 1 },
+    ],
+    [
+      "an unknown skin tone",
+      { classCode: "warrior", skinTone: 11, hairStyle: "bob1", hairColor: 1 },
+    ],
+    [
+      "an unknown hair style",
+      { classCode: "warrior", skinTone: 1, hairStyle: "BOB1", hairColor: 1 },
+    ],
+    [
+      "an unknown hair colour",
+      { classCode: "warrior", skinTone: 1, hairStyle: "bob1", hairColor: 14 },
+    ],
   ])("rejects %s", (_case, chosen) => {
     expect(isKnownPlayerAppearance(chosen)).toBe(false);
   });
