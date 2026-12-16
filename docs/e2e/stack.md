@@ -35,6 +35,8 @@ traefik keycloak postgres rabbitmq player combat dungeon reward`. On ne touche n
 - `compose.backend.dev.yaml` utilise les `Dockerfile.dev`, qui packent les contracts en local
   (`additional_contexts: dungeon-contracts`). Ils n'ont **pas besoin** de
   `GITHUB_PACKAGES_CREDENTIALS` (`secrets: !reset []`).
+- Chaque runner clone aussi `platform-gitops` (public, `main`) : RabbitMQ monte sa topologie
+  depuis `platform/rabbitmq/leaderboard-definitions.json`.
 - Ref des backends : `dev`, leur branche par défaut. Le front se teste contre ce qui va sortir.
 
 Alternatives écartées : [piste-images.md](piste-images.md).

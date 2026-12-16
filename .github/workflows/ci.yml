@@ -147,6 +147,11 @@ jobs:
           name: backend-images
           path: /tmp
       - run: docker load -i /tmp/backend-images.tar.gz
+      # The rabbitmq service mounts the Leaderboard topology from this public repo.
+      - name: Clone platform-gitops
+        run: |
+          git clone --quiet --depth 1 --branch main \
+            https://github.com/ProjectLanternDI3P1P2/platform-gitops.git ../platform-gitops
       # The stack boots while the frontend is set up below.
       - name: Start the backend stack in the background
         run: python3 scripts/e2e/e2e_parallel.py backends --spec "$SPECS"
