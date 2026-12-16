@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { PlayerCommandRejectedError, PlayerHubError } from "../api/playerHub";
 import {
   resumePath,
+  runningDungeonPath,
   useActiveSessionResume,
 } from "../composables/useActiveSessionResume";
 import type { GameSessionSnapshot } from "../types";
@@ -47,10 +48,19 @@ describe("resumePath", () => {
     );
   });
 
-  it("opens the dungeon of a started run", () => {
+  it.each(["Active", "Paused"] as const)("opens the dungeon of a %s run", (state) => {
+    expect(resumePath(PLAYER, snapshot({ state, dungeonRunId: "run/1" }))).toBe(
+      "/dungeon/run%2F1?playerId=player%201",
+    );
+  });
+
+  it("does not offer to resume an abandoned dungeon from the lobby", () => {
     expect(
-      resumePath(PLAYER, snapshot({ state: "Active", dungeonRunId: "run/1" })),
-    ).toBe("/dungeon/run%2F1?playerId=player%201");
+      runningDungeonPath(
+        PLAYER,
+        snapshot({ state: "Abandoned", dungeonRunId: "run-1" }),
+      ),
+    ).toBeNull();
   });
 
   it("falls back to the lobby page when the run is not known yet", () => {
@@ -104,6 +114,19 @@ describe("useActiveSessionResume", () => {
 
     await resume.resume();
 
+    expect(dependencies.navigate).toHaveBeenCalledWith(
+      "/dungeon/run-1?playerId=player%201",
+    );
+  });
+
+  it("resumes a selected hero's open run without waiting for a conflict", async () => {
+    const { resume, dependencies } = setup(
+      snapshot({ state: "Active", dungeonRunId: "run-1" }),
+    );
+
+    await resume.resume("session-1");
+
+    expect(dependencies.getSessionSnapshot).toHaveBeenCalledWith("session-1");
     expect(dependencies.navigate).toHaveBeenCalledWith(
       "/dungeon/run-1?playerId=player%201",
     );

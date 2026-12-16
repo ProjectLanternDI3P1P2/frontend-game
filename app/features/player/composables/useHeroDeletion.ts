@@ -4,7 +4,7 @@
  * running dungeon (409), a replayed request and an uncertain outcome.
  *
  * The open session comes from `HeroSummary.activeSession`, the single source of truth: a
- * `Lobby` is closed by the deletion, an `Active` run blocks it.
+ * `Lobby` is closed by the deletion, a running dungeon blocks it.
  */
 import { computed, ref, type Ref } from "vue";
 import { GatewayError } from "~/shared/utils/gateway";
@@ -45,7 +45,11 @@ export function useHeroDeletion(
   const deleting = ref(false);
   const error = ref("");
 
-  const isInRunningSession = computed(() => activeSession.value?.state === "Active");
+  const isInRunningSession = computed(
+    () =>
+      activeSession.value?.state === "Active" ||
+      activeSession.value?.state === "Paused",
+  );
   const closesLobby = computed(() => activeSession.value?.state === "Lobby");
   const sessionId = computed(() => activeSession.value?.id ?? null);
 

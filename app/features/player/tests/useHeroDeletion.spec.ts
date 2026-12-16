@@ -66,14 +66,17 @@ describe("useHeroDeletion", () => {
     expect(dependencies.navigate).toHaveBeenCalledWith("/players/player-1/heroes");
   });
 
-  it("opens straight on the blocked state for a running dungeon", () => {
-    const { deletion } = setup({ id: "run-1", state: "Active" });
+  it.each(["Active", "Paused"] as const)(
+    "blocks deletion for a %s dungeon",
+    (state) => {
+      const { deletion } = setup({ id: "run-1", state });
 
-    deletion.start();
+      deletion.start();
 
-    expect(deletion.step.value).toBe(HeroDeletionStep.BLOCKED);
-    expect(deletion.closesLobby.value).toBe(false);
-  });
+      expect(deletion.step.value).toBe(HeroDeletionStep.BLOCKED);
+      expect(deletion.closesLobby.value).toBe(false);
+    },
+  );
 
   it("switches to the blocked state on a 409 and reads the hero again", async () => {
     const { deletion, dependencies } = setup({ id: "lobby-1", state: "Lobby" });

@@ -38,6 +38,7 @@ services:
       additional_contexts:
         reward-contracts: ../reward-backend
         combat-contracts: ../combat-backend
+        player-contracts: ../player-backend
         leaderboard-contracts: ../leaderboard-backend
   reward:
     extends: { file: compose.backend.yaml, service: reward }

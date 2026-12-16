@@ -35,7 +35,7 @@ export interface HeroSummary {
   activeSession?: HeroActiveSession | null;
 }
 
-/** The open session a hero is engaged in (`Lobby` or `Active`). */
+/** The open session a hero is engaged in. */
 export interface HeroActiveSession {
   id: string;
   state: GameSessionState;
@@ -109,7 +109,13 @@ export interface HeroSheet {
  * `Abandoned`: the lobby was closed before its run started, for instance because one of its
  * heroes was deleted (US-PLAYER-10); `failureReason` then names the cause (`HeroDeleted`).
  */
-export type GameSessionState = "Lobby" | "Active" | "Failed" | "Pending" | "Abandoned";
+export type GameSessionState =
+  | "Lobby"
+  | "Active"
+  | "Paused"
+  | "Failed"
+  | "Pending"
+  | "Abandoned";
 
 export interface SessionHero {
   id: string;

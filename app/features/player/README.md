@@ -38,8 +38,10 @@ into URLs; every view, the dungeon's included, goes through it.
 - Colours start at `v01`: `v00` is the artist's palette template.
 
 The hero list tells which open session holds a hero through `activeSession`
-(`{ id, state }`, `Lobby` or `Active`); `isEngagedInActiveSession` is derived from
-it. The deletion flow lives in `composables/useHeroDeletion.ts`. A closed lobby
+(`{ id, state }`); `isEngagedInActiveSession` is derived from it. If deletion is
+blocked by a running dungeon, choose **View session**, then **Resume game** and
+**Leave → Abandon run** before retrying deletion. The deletion flow lives in
+`composables/useHeroDeletion.ts`. A closed lobby
 arrives on the lobby page as `Abandoned` (`failureReason: HeroDeleted`): the page
 explains it and goes back to "Join a game" (`lobbyClosure.ts`).
 

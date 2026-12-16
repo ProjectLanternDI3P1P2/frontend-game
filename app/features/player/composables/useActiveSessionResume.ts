@@ -15,11 +15,20 @@ export interface ActiveSessionResumeDependencies {
   navigate(path: string): Promise<unknown> | unknown;
 }
 
-/** A started run is played on the dungeon screen; any other state is shown by the lobby page. */
-export function resumePath(playerId: string, session: GameSessionSnapshot): string {
-  return session.state === "Active" && session.dungeonRunId
+export function runningDungeonPath(
+  playerId: string,
+  session: GameSessionSnapshot,
+): string | null {
+  return (session.state === "Active" || session.state === "Paused") &&
+    session.dungeonRunId
     ? `/dungeon/${encodeURIComponent(session.dungeonRunId)}?playerId=${encodeURIComponent(playerId)}`
-    : lobbyPath(playerId, session.sessionId);
+    : null;
+}
+
+export function resumePath(playerId: string, session: GameSessionSnapshot): string {
+  return (
+    runningDungeonPath(playerId, session) ?? lobbyPath(playerId, session.sessionId)
+  );
 }
 
 export function useActiveSessionResume(
@@ -49,12 +58,13 @@ export function useActiveSessionResume(
     resumeError.value = "";
   }
 
-  async function resume(): Promise<void> {
-    if (!activeSessionId.value || resuming.value) return;
+  async function resume(sessionId = activeSessionId.value): Promise<void> {
+    if (!sessionId || resuming.value) return;
+    activeSessionId.value = sessionId;
     resuming.value = true;
     resumeError.value = "";
     try {
-      const session = await dependencies.getSessionSnapshot(activeSessionId.value);
+      const session = await dependencies.getSessionSnapshot(sessionId);
       await dependencies.navigate(resumePath(playerId.value, session));
     } catch (cause) {
       resumeError.value =
