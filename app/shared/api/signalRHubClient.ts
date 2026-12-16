@@ -132,7 +132,8 @@ export class SignalRHubClient {
 }
 
 export function signalRHubUrl(gatewayUrl: string, hubPath: string): string {
-  return `${gatewayUrl.replace(/\/$/, "")}${hubPath.startsWith("/") ? hubPath : `/${hubPath}`}`;
+  const path = hubPath.startsWith("/") ? hubPath : `/${hubPath}`;
+  return `${gatewayUrl.replace(/\/$/, "")}${path}`;
 }
 
 function toWebSocketUrl(
