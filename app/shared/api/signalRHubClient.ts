@@ -13,6 +13,15 @@ type Completion = {
 };
 
 /** WebSocket-only SignalR transport shared by gameplay feature adapters. */
+interface HubMessage {
+  type?: number;
+  target?: string;
+  arguments?: unknown[];
+  invocationId?: string;
+  result?: unknown;
+  error?: string;
+}
+
 export class SignalRHubClient {
   private socket: WebSocket | null = null;
   private connecting: Promise<void> | null = null;
@@ -85,26 +94,13 @@ export class SignalRHubClient {
         for (const payload of String(event.data)
           .split(recordSeparator)
           .filter(Boolean)) {
-          const message = JSON.parse(payload) as {
-            type?: number;
-            target?: string;
-            arguments?: unknown[];
-            invocationId?: string;
-            result?: unknown;
-            error?: string;
-          };
+          const message = JSON.parse(payload) as HubMessage;
           if (!handshaken) {
             handshaken = true;
             if (message.error) reject(new SignalRHubError(message.error));
             else resolve();
-          } else if (message.type === 1 && message.target) {
-            this.eventHandlers[message.target]?.(message.arguments ?? []);
-          } else if (message.type === 3 && message.invocationId) {
-            const completion = this.completions.get(message.invocationId);
-            if (!completion) continue;
-            this.completions.delete(message.invocationId);
-            if (message.error) completion.reject(new SignalRHubError(message.error));
-            else completion.resolve(message.result);
+          } else {
+            this.dispatch(message);
           }
         }
       });
@@ -123,6 +119,18 @@ export class SignalRHubClient {
       });
       this.socket = socket;
     });
+  }
+
+  private dispatch(message: HubMessage): void {
+    if (message.type === 1 && message.target) {
+      this.eventHandlers[message.target]?.(message.arguments ?? []);
+    } else if (message.type === 3 && message.invocationId) {
+      const completion = this.completions.get(message.invocationId);
+      if (!completion) return;
+      this.completions.delete(message.invocationId);
+      if (message.error) completion.reject(new SignalRHubError(message.error));
+      else completion.resolve(message.result);
+    }
   }
 
   private send(message: Record<string, unknown>): void {
