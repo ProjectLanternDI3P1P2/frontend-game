@@ -27,6 +27,7 @@ describe("application shell", () => {
     cy.visit("/auth");
     cy.contains("h1", "Sign in to access the game").should("be.visible");
     cy.injectAxe();
+    cy.get("main#main").should("exist");
     cy.checkA11y();
   });
 });

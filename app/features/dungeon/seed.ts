@@ -12,16 +12,12 @@ const SEED_LENGTH = 13;
 const MAXIMUM_FIRST_CHARACTER_VALUE = 15;
 
 /** Keeps the seed characters of what was typed or pasted, grouped with dashes. */
+const CROCKFORD_LOOKALIKES: Record<string, string> = { O: "0", I: "1", L: "1" };
+
 export function formatSeed(text: string): string {
   const characters = [...text.toUpperCase()]
     // Crockford decoding: the letters a human confuses map to the digit they look like.
-    .map((character) =>
-      character === "O"
-        ? "0"
-        : character === "I" || character === "L"
-          ? "1"
-          : character,
-    )
+    .map((character) => CROCKFORD_LOOKALIKES[character] ?? character)
     .filter((character) => ALPHABET.includes(character))
     .slice(0, SEED_LENGTH)
     .join("");
