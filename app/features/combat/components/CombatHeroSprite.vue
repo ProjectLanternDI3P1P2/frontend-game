@@ -72,7 +72,7 @@ const sheets = computed(() => {
     { slot: "weapon", piece: gear.weapon },
     ...(gear.shield ? [{ slot: "shield" as const, piece: gear.shield }] : []),
   ];
-  return pieces
+  return [...pieces]
     .sort((a, b) => EAST_ORDER.indexOf(a.slot) - EAST_ORDER.indexOf(b.slot))
     .map(({ slot, piece }) => heroSheetUrl(PAGE, slot, piece));
 });
