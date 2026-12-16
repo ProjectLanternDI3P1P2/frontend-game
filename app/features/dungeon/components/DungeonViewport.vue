@@ -41,7 +41,7 @@ import SandboxTilePicker from "./SandboxTilePicker.vue";
 
 function stableAnimationDelay(id: string): number {
   let hash = 0;
-  for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  for (const character of id) hash = (hash * 31 + character.codePointAt(0)!) >>> 0;
   return (hash / 0xffffffff) * 1.6;
 }
 
