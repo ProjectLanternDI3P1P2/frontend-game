@@ -8,6 +8,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Nightly run on dev, the default branch: catches a backend that broke the E2E suite,
+  # and stores the caches every pull request can read (a pull request's own cache is private
+  # to it). Not on the hour: GitHub delays or drops runs scheduled then.
+  schedule:
+    - cron: "7 4 * * *"
+      timezone: Europe/Paris
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -163,7 +169,7 @@ jobs:
           node-version: 24
       # node_modules and the Cypress binary together: a lockfile hit skips both installs.
       - id: e2e-deps
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             frontend-game/node_modules
@@ -174,6 +180,14 @@ jobs:
       # --ignore-scripts skips the Cypress postinstall: fetch its binary explicitly.
       - if: steps.e2e-deps.outputs.cache-hit != 'true'
         run: npx cypress install
+      # Saved before the tests: actions/cache saves nothing when the job fails.
+      - if: steps.e2e-deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            frontend-game/node_modules
+            ~/.cache/Cypress
+          key: ${{ steps.e2e-deps.outputs.cache-primary-key }}
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: nuxt-e2e-build
