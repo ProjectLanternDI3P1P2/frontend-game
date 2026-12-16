@@ -109,6 +109,15 @@ function defaultCorrelationId(): string {
   return `cid-${Date.now()}`;
 }
 
+/** Strips the slashes at one end of a string (a loop: a regex would backtrack). */
+function trimSlashes(value: string, end: "start" | "end"): string {
+  let from = 0;
+  let to = value.length;
+  if (end === "start") while (from < to && value[from] === "/") from++;
+  else while (to > from && value[to - 1] === "/") to--;
+  return value.slice(from, to);
+}
+
 /** Builds `/api/v1/<path>` or `/api/<service>/v1/<path>` without undefined query parameters. */
 export function buildGatewayUrl(
   baseUrl: string,
@@ -116,8 +125,8 @@ export function buildGatewayUrl(
   path: string,
   query?: GatewayRequest["query"],
 ): string {
-  const normalisedBase = baseUrl.replace(/\/+$/, "");
-  const normalisedPath = path.replace(/^\/+/, "");
+  const normalisedBase = trimSlashes(baseUrl, "end");
+  const normalisedPath = trimSlashes(path, "start");
   const isRelativeBase = normalisedBase === "" || normalisedBase.startsWith("/");
   const [service, ...servicePath] = normalisedPath.split("/");
   const apiPath =
@@ -142,7 +151,9 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
   ): Promise<TResponse> {
     const method = req.method ?? "GET";
     const correlationId = newCorrelationId();
-    const token = req.token !== undefined ? req.token : (options.getToken?.() ?? null);
+    // An explicit `null` sends no token, even when the factory has one.
+    let token = req.token;
+    if (token === undefined) token = options.getToken?.() ?? null;
 
     const headers: Record<string, string> = {
       Accept: "application/json",
