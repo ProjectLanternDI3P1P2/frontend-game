@@ -17,9 +17,11 @@ import {
 import { SANDBOX_SEED } from "~/features/dungeon/seed";
 import { JOIN_GAME_PATH } from "~/features/player/lobbyClosure";
 import type { Direction, EnemyKindName, Position } from "~/features/dungeon/types";
+import { PlayerHubClient, playerHubUrl } from "~/features/player/api/playerHub";
 import ChestLootModal from "~/features/reward/components/ChestLootModal.vue";
 import AudioMuteToggle from "~/shared/audio/AudioMuteToggle.vue";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
+import { ModalSize } from "~/shared/ui/UiModal.vue";
 
 // A run id change remounts the explorer after its in-flight work is invalidated.
 definePageMeta({ layout: "game", key: (route) => route.fullPath });
@@ -27,6 +29,12 @@ useHead({ title: "Exploration" });
 
 const route = useRoute();
 const router = useRouter();
+const config = useRuntimeConfig();
+const leaveOpen = ref(false);
+const leaving = ref(false);
+const leaveError = ref("");
+const leaveButton = ref<{ $el: HTMLElement } | null>(null);
+const keepPlayingButton = ref<{ $el: HTMLElement } | null>(null);
 // ADR-FE-016: the explorer decides which cue plays; the page wires the sound.
 const dungeonAudio = useDungeonAudio();
 const explorer = useDungeonExplorer(String(route.params.runId), {
@@ -55,6 +63,43 @@ const {
   chestLoot,
   encounter,
 } = explorer;
+
+const mustAbandon = computed(
+  () => run.value?.status === "active" && Boolean(run.value.heroes?.length),
+);
+
+async function openLeave(): Promise<void> {
+  leaveError.value = "";
+  leaveOpen.value = true;
+  await nextTick();
+  keepPlayingButton.value?.$el.focus();
+}
+
+function closeLeave(): void {
+  if (leaving.value) return;
+  leaveOpen.value = false;
+  leaveButton.value?.$el.focus();
+}
+
+async function abandonRun(): Promise<void> {
+  if (leaving.value || !run.value || !mustAbandon.value) return;
+  leaving.value = true;
+  leaveError.value = "";
+  const hub = new PlayerHubClient(
+    playerHubUrl(config.public.apiGatewayUrl),
+    () => undefined,
+  );
+  try {
+    await hub.abandonSession(run.value.gameSessionId);
+    await router.push("/players/play");
+  } catch (cause) {
+    leaveError.value =
+      cause instanceof Error ? cause.message : "Unable to abandon the run.";
+  } finally {
+    leaving.value = false;
+    await hub.disconnect();
+  }
+}
 
 /**
  * The fight the player has just left, named by the way back from the fight screen
@@ -174,6 +219,7 @@ function spawnAt(position: Position) {
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (leaveOpen.value) return;
   if (event.code === "KeyM") {
     event.preventDefault();
     dungeonAudio.toggleMuted();
@@ -288,7 +334,18 @@ async function copyShareLink() {
           >
             {{ copied ? "Link copied" : "Share" }}
           </UiButton>
-          <NuxtLink to="/players/play" class="dungeon-page__leave">Leave</NuxtLink>
+          <UiButton
+            v-if="mustAbandon"
+            ref="leaveButton"
+            :variant="ButtonVariant.GHOST"
+            :size="ButtonSize.SM"
+            @click="openLeave"
+          >
+            Leave
+          </UiButton>
+          <NuxtLink v-else to="/players/play" class="dungeon-page__leave"
+            >Leave</NuxtLink
+          >
         </div>
       </header>
 
@@ -388,11 +445,44 @@ async function copyShareLink() {
         @retry="explorer.retryChestLoot"
         @close="explorer.closeChestLoot"
       />
+      <UiModal
+        :model-value="leaveOpen"
+        title="Abandon this run?"
+        :size="ModalSize.SM"
+        :show-close-button="!leaving"
+        :close-on-backdrop="!leaving"
+        :close-on-escape="!leaving"
+        @close="closeLeave"
+      >
+        <p class="dungeon-page__leave-copy">
+          This ends the current run and frees your hero to start another one.
+        </p>
+        <p v-if="leaveError" class="dungeon-page__leave-copy" role="alert">
+          {{ leaveError }}
+        </p>
+        <template #footer>
+          <UiButton
+            ref="keepPlayingButton"
+            :variant="ButtonVariant.GHOST"
+            :disabled="leaving"
+            @click="closeLeave"
+          >
+            Keep playing
+          </UiButton>
+          <UiButton :busy="leaving" :disabled="!mustAbandon" @click="abandonRun">
+            Abandon run
+          </UiButton>
+        </template>
+      </UiModal>
     </template>
   </div>
 </template>
 
 <style scoped lang="scss">
+.dungeon-page__leave-copy {
+  color: var(--color-text-primary);
+}
+
 .dungeon-page__defeat {
   position: absolute;
   z-index: calc(var(--z-overlay) + 1);
