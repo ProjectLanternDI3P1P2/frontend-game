@@ -31,7 +31,7 @@
     "oxlint-tsgolint": "^7.0.2002",
     "vue": "^3.5.0",
     "vue-router": "^5.5.3",
-    "web-vitals": "^5.0.0"
+    "web-vitals": "^6.2.3"
   },
   "devDependencies": {
     "@nuxt/eslint": "^1.0.0",
@@ -73,5 +73,5 @@
     "*.{js,mjs,ts,vue}": "eslint --fix",
     "*": "prettier --write --ignore-unknown"
   },
-  "version": "0.7.0"
+  "version": "0.9.0"
 }

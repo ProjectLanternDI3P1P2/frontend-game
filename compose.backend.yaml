@@ -190,6 +190,7 @@ services:
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=player;Username=player;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
       OTEL_SERVICE_NAME: player
       RabbitMq__ExchangeName: player.events
+      RabbitMq__LevelUpQueueName: player.level-up
       RabbitMq__QueueName: player.events.v1
       RabbitMq__PrefetchCount: ${RABBITMQ_PREFETCH_COUNT:-16}
       RabbitMq__DeadLetterExchangeName: lantern.dead-letter
@@ -213,9 +214,10 @@ services:
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=dungeon;Username=dungeon;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
       OTEL_SERVICE_NAME: dungeon
       RabbitMq__ExchangeName: dungeon.events
+      RabbitMq__ProgressionExchangeName: dungeon.progression
       Grpc__Combat__Address: http://combat:8081
       Grpc__Combat__TimeoutSeconds: ${DUNGEON_COMBAT_GRPC_TIMEOUT_SECONDS:-5}
-      # A contact with a mob opens a real fight in Combat (Stub: the contact kills the mob).
+      # Stub is only for untracked exploration. Player-owned runs always use Combat.
       Dungeon__Encounter__Mode: ${DUNGEON_ENCOUNTER_MODE:-Combat}
       Grpc__Rewards__Address: http://reward:8081
       Grpc__Rewards__TimeoutSeconds: ${DUNGEON_REWARDS_GRPC_TIMEOUT_SECONDS:-5}
@@ -257,6 +259,9 @@ services:
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=reward;Username=reward;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
       OTEL_SERVICE_NAME: rewards
       RabbitMq__ExchangeName: rewards.events
+      RabbitMq__ConsumeCombatXp: "true"
+      RabbitMq__CombatResolvedQueueName: reward.combat-resolved
+      RabbitMq__CombatXpExchangeName: rewards.progression
       RabbitMq__QueueName: rewards.events.v1
       RabbitMq__PrefetchCount: ${RABBITMQ_PREFETCH_COUNT:-16}
       RabbitMq__DeadLetterExchangeName: lantern.dead-letter
@@ -292,6 +297,9 @@ services:
       OTEL_SERVICE_NAME: leaderboard
       RabbitMq__UserName: lantern-leaderboard
       RabbitMq__Password: ${LEADERBOARD_RABBITMQ_PASSWORD:-lantern-leaderboard-local}
+      RabbitMq__ConsumeCombatXp: "true"
+      RabbitMq__CombatXpQueueName: leaderboard.combat-xp
+      RabbitMq__PublishXpAwards: "true"
       RawEventConsumer__Enabled: "true"
       RawEventConsumer__TopologyProvisioned: "true"
 

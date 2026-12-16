@@ -6,19 +6,13 @@
  */
 import type { HeroAppearance } from "~/features/player/appearance";
 
-export type FightStatus = "Active" | "Victory" | "Defeat" | "Fled";
+export type FightStatus = "Active" | "Victory" | "Defeat";
 
 export type MonsterClass = "Ordinary" | "SubBoss" | "Boss";
 
 export type FightSide = "Hero" | "Monster";
 
-export type FightActionType =
-  | "Attack"
-  | "Ability"
-  | "Item"
-  | "Defend"
-  | "Flee"
-  | "Pass";
+export type FightActionType = "Attack" | "Ability" | "Item" | "Defend" | "Pass";
 
 export type AbilityTarget = "SingleEnemy" | "AllEnemies" | "SingleAlly" | "Self";
 
@@ -39,12 +33,10 @@ export const FIGHT_EVENT_TYPES = [
   "Healed",
   "ManaRestored",
   "Defended",
-  "FleeFailed",
   /** The hero passed its turn. */
   "Passed",
   /** The hero did not act before the deadline: the server passed the turn. */
   "TurnTimedOut",
-  "Fled",
   "KnockedOut",
   "Victory",
   "Defeat",
@@ -62,9 +54,21 @@ export interface Ability {
 export interface CombatItem {
   itemId: string;
   name: string;
-  effect: ItemEffect;
-  amount: number;
+  category?: string;
+  effect?: ItemEffect;
+  amount?: number;
   quantity: number;
+}
+
+export type FighterEffectKind = "Buff" | "Debuff" | "StatusEffect";
+
+/** A buff, debuff or status effect a fighter carries; same shape on the wire and on screen. */
+export interface FighterEffect {
+  id: string;
+  name: string;
+  kind: FighterEffectKind;
+  /** Turns left, the current one included; null when it does not wear off by itself. */
+  remainingTurns: number | null;
 }
 
 export interface Combatant {
@@ -84,6 +88,7 @@ export interface Combatant {
   defense: number;
   speed: number;
   isDefending: boolean;
+  effects: FighterEffect[];
   isKnockedOut: boolean;
   abilities: Ability[];
   items: CombatItem[];
@@ -129,7 +134,6 @@ export interface FightResponse {
   round: number;
   turn: number;
   activeCombatantId: string | null;
-  canFlee: boolean;
   /** Rest of the current round, active combatant first. */
   upcomingTurns: string[];
   heroes: Combatant[];
@@ -161,8 +165,7 @@ export interface CombatSnapshotWire {
   encounterId: string;
   trigger: "collision" | "boss";
   status: "active" | "finished";
-  result: "victory" | "defeat" | "fled" | null;
-  canFlee: boolean;
+  result: "victory" | "defeat" | null;
   floor: number;
   turn: {
     number: number;
@@ -191,6 +194,9 @@ export interface CombatFighterWire {
   speed: number;
   state: "active" | "outOfCombat";
   isDefending: boolean;
+  items?: CombatItem[];
+  /** Absent from a Combat service older than this field. */
+  effects?: FighterEffect[];
   abilities: {
     code: string;
     name: string;
