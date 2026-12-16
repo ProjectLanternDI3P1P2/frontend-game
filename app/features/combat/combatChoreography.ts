@@ -169,6 +169,11 @@ async function drink(beat: Beat, context: ChoreographyContext): Promise<void> {
   stage.rest(head.actorId);
 }
 
+function damageKind(isCritical: boolean, heavy: boolean): "crit" | "heavy" | "damage" {
+  if (isCritical) return "crit";
+  return heavy ? "heavy" : "damage";
+}
+
 /**
  * The targets take the blow: pose, numbers, gauges, a shake on a heavy hit. Returns the
  * fighters knocked out, who fall once the attacker has left.
@@ -188,7 +193,7 @@ function react(
         stage.pop(
           effect.targetId,
           effect.isCritical ? `${effect.amount}!` : String(effect.amount),
-          effect.isCritical ? "crit" : heavy ? "heavy" : "damage",
+          damageKind(effect.isCritical, heavy),
         );
         if (heavy || effect.isCritical) stage.shakeBoard();
         if (target?.side === "Hero" && (heavy || effect.isCritical))
