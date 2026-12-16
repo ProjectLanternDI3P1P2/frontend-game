@@ -51,6 +51,8 @@ import { loadFloor, prefetchFloor } from "./useDungeonFloor";
 
 /** Moves typed ahead of the server. Beyond it, key repeats are ignored. */
 const MAX_PENDING_MOVES = 4;
+/** Past this, a chest opening is given up and the modal offers Retry (Dungeon makes it idempotent). */
+export const CHEST_REQUEST_TIMEOUT_MS = 15_000;
 
 /**
  * How long the hero's look may hold back the first frame. It is cosmetic: past this, the run
@@ -103,6 +105,8 @@ export function useDungeonExplorer(
   const errorMessage = ref<string | null>(null);
   const announcement = ref("");
   /** Reward owns the presentation state; Dungeon owns when the interaction may start. */
+  // Opening changes the sprite. Only Reward can confirm that no claim remains.
+  const unavailableChests = ref(new Set<string | number>());
   const chestLoot = shallowRef<ChestLootInteraction | null>(null);
   /** Changes identity on every refused key, so the view can replay its bump. */
   const bump = shallowRef<{ direction: Direction; id: number } | null>(null);
@@ -185,15 +189,18 @@ export function useDungeonExplorer(
     const state = run.value;
     const current = floor.value;
     if (state?.status !== "active" || !current) return null;
-    const opened = new Set(state.openedChestElementIds);
+    const nearby = current.elements.filter(
+      (element) =>
+        element.type === "item" &&
+        !unavailableChests.value.has(element.id) &&
+        Math.abs(element.x - hero.value.x) <= 1 &&
+        Math.abs(element.y - hero.value.y) <= 1,
+    );
+    // Prefer a new chest if both are in reach. A replay after a reload is safe.
     return (
-      current.elements.find(
-        (element) =>
-          element.type === "item" &&
-          !opened.has(element.id) &&
-          Math.abs(element.x - hero.value.x) <= 1 &&
-          Math.abs(element.y - hero.value.y) <= 1,
-      ) ?? null
+      nearby.find((chest) => !state.openedChestElementIds.includes(chest.id)) ??
+      nearby[0] ??
+      null
     );
   });
   const canOpenChest = computed(() => openableChest.value !== null);
@@ -486,13 +493,14 @@ export function useDungeonExplorer(
     chestLoot.value = interaction;
     const openGeneration = generation;
     queue = queue.then(async () => {
-      if (
-        disposed ||
-        openGeneration !== generation ||
-        chestLoot.value !== interaction ||
-        run.value?.status !== "active"
-      )
+      if (chestLoot.value !== interaction) return;
+      if (disposed || openGeneration !== generation || run.value?.status !== "active") {
+        // An earlier move was refused (the run was re-read) or the run ended: the chest
+        // request is dropped, so the "Generating loot…" modal must not stay up forever
+        // and freeze every move behind it.
+        chestLoot.value = null;
         return;
+      }
       await requestChestLoot(interaction);
     });
   }
@@ -503,6 +511,13 @@ export function useDungeonExplorer(
     chestAbortController?.abort();
     const controller = new AbortController();
     chestAbortController = controller;
+    // Never wait forever on Dungeon → Reward: past the limit the modal offers Retry,
+    // which Dungeon makes idempotent, instead of holding every later move in the queue.
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, CHEST_REQUEST_TIMEOUT_MS);
     try {
       const response = await requestOpenChest(
         runId,
@@ -510,6 +525,14 @@ export function useDungeonExplorer(
         controller.signal,
       );
       if (!isCurrentChestRequest(interaction, requestGeneration)) return;
+      if (
+        response.loot.alreadyClaimed ||
+        response.loot.reservedForAnotherHero ||
+        !response.loot.openerHeroId ||
+        response.loot.items.length === 0
+      ) {
+        unavailableChests.value.add(interaction.chestElementId);
+      }
       run.value = response.run;
       errorMessage.value = null;
       chestLoot.value = {
@@ -527,10 +550,14 @@ export function useDungeonExplorer(
         ...interaction,
         status: "error",
         result: null,
-        errorMessage: describe(error),
+        errorMessage: timedOut
+          ? "The chest took too long to open. Try again."
+          : describe(error),
       };
-      await refreshRunAfterChestFailure();
+      // A stalled hub refresh must not hold up the movement queue.
+      void refreshRunAfterChestFailure(requestGeneration);
     } finally {
+      clearTimeout(timeout);
       if (requestGeneration === chestRequestGeneration) chestAbortController = null;
     }
   }
@@ -558,6 +585,10 @@ export function useDungeonExplorer(
     };
     chestLoot.value = loading;
     void requestChestLoot(loading);
+  }
+
+  function markChestClaimed(elementId: string | number): void {
+    unavailableChests.value.add(elementId);
   }
 
   function closeChestLoot(): void {
@@ -633,10 +664,10 @@ export function useDungeonExplorer(
   }
 
   /** Re-reads the authoritative chest state while keeping Reward's error modal visible. */
-  async function refreshRunAfterChestFailure(): Promise<void> {
+  async function refreshRunAfterChestFailure(requestGeneration: number): Promise<void> {
     try {
       const authoritative = await joinDungeon(runId);
-      if (disposed) return;
+      if (disposed || requestGeneration !== chestRequestGeneration) return;
       if (authoritative.currentFloor !== run.value?.currentFloor) {
         await enterFloor(authoritative);
       } else {
@@ -712,6 +743,7 @@ export function useDungeonExplorer(
     refresh,
     fightBoss,
     openChest,
+    markChestClaimed,
     retryChestLoot,
     closeChestLoot,
     dispose,

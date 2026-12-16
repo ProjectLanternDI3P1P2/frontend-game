@@ -1,0 +1,206 @@
+/**
+ * Hero inventory — pure presentation rules (ADR-FE-012): no framework, no I/O.
+ *
+ * They only decide what the screen OFFERS. Whether an action is allowed is
+ * always decided by the Reward service (ADR-FE-008); a refused action is shown
+ * with the reason the service returned.
+ */
+import {
+  FeedbackTone,
+  InventoryAction,
+  type CapacityUsage,
+  type InventoryFeedback,
+  type InventoryItem,
+  type InventoryItemStat,
+  type InventorySlot,
+} from "./types";
+import { ItemRarity, ProgressTone } from "~/shared/ui/ui.types";
+import { GatewayError } from "~/shared/utils/gateway";
+
+/** Machine-readable code returned by Reward when the bag is full. */
+export const CAPACITY_ERROR_CODE = "INVENTORY_CAPACITY_INSUFFICIENT";
+
+const RARITY_TONES: Record<string, ItemRarity> = {
+  common: ItemRarity.COMMON,
+  uncommon: ItemRarity.MAGIC,
+  magic: ItemRarity.MAGIC,
+  rare: ItemRarity.RARE,
+  epic: ItemRarity.LEGENDARY,
+  legendary: ItemRarity.LEGENDARY,
+  mythic: ItemRarity.MYTHIC,
+};
+
+/** Maps a catalogue rarity label to a design-system tone; unknown labels stay neutral. */
+export function rarityTone(rarity: string): ItemRarity {
+  return RARITY_TONES[rarity.trim().toLowerCase()] ?? ItemRarity.COMMON;
+}
+
+/** Human label for an item state, derived from the explicit flags first. */
+export function itemStateLabel(item: InventoryItem): string {
+  if (item.isReserved) return "Reserved";
+  if (item.isEquipped) return "Equipped";
+  return "In bag";
+}
+
+/** Turns `RIGHT_HAND` or `JEWELRY_1` into `Right hand` / `Jewelry 1`. */
+export function slotLabel(slotName: string): string {
+  const words = slotName.toLowerCase().split("_").filter(Boolean);
+  if (words.length === 0) return slotName;
+  const sentence = words.join(" ");
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1);
+}
+
+/** Actions the screen offers for one item. A reserved item offers none. */
+export function availableActions(
+  item: InventoryItem,
+  isConsumable: boolean,
+): InventoryAction[] {
+  if (item.isReserved) return [];
+  if (isConsumable) {
+    return item.quantity > 0
+      ? [InventoryAction.CONSUME, InventoryAction.REMOVE]
+      : [InventoryAction.REMOVE];
+  }
+  if (item.isEquipped) return [InventoryAction.UNEQUIP];
+  const actions: InventoryAction[] = [];
+  if ((item.compatibleSlots ?? []).length > 0) actions.push(InventoryAction.EQUIP);
+  actions.push(InventoryAction.REMOVE);
+  return actions;
+}
+
+/**
+ * The slot proposed first when equipping: a free compatible slot when there is
+ * one (so equipping a second ring does not replace the first), else the first.
+ */
+export function defaultSlot(
+  item: InventoryItem,
+  allItems: readonly InventoryItem[],
+): InventorySlot | null {
+  const compatible = item.compatibleSlots ?? [];
+  if (compatible.length === 0) return null;
+  const occupied = new Set(
+    allItems.flatMap((other) => (other.equippedSlots ?? []).map((slot) => slot.id)),
+  );
+  return compatible.find((slot) => !occupied.has(slot.id)) ?? compatible[0]!;
+}
+
+/** A full bag is shown in danger, a nearly full one (≥ 80 %) as a warning. */
+export function capacityTone(usage: CapacityUsage): ProgressTone {
+  if (usage.limit <= 0 || usage.used >= usage.limit) return ProgressTone.DANGER;
+  return usage.used / usage.limit >= 0.8 ? ProgressTone.ARCANE : ProgressTone.SUCCESS;
+}
+
+export function isFull(usage: CapacityUsage): boolean {
+  return usage.used >= usage.limit;
+}
+
+const SUCCESS_MESSAGES: Record<InventoryAction, (name: string) => string> = {
+  [InventoryAction.EQUIP]: (name) => `${name} is now equipped.`,
+  [InventoryAction.UNEQUIP]: (name) => `${name} is back in the bag.`,
+  [InventoryAction.REMOVE]: (name) => `${name} was removed from the inventory.`,
+  [InventoryAction.CONSUME]: (name) => `${name} was used.`,
+};
+
+export function successFeedback(
+  action: InventoryAction,
+  itemName: string,
+): InventoryFeedback {
+  return { tone: FeedbackTone.SUCCESS, message: SUCCESS_MESSAGES[action](itemName) };
+}
+
+function problemCode(error: GatewayError): string | undefined {
+  const details = error.details as { code?: unknown } | undefined;
+  return typeof details?.code === "string" ? details.code : error.code;
+}
+
+/**
+ * Explains a failed action. An uncertain outcome (network, timeout, 5xx) is
+ * never presented as a failure: the inventory is re-read and the player is told
+ * to check it (ADR-FE-008).
+ */
+export function describeActionError(error: unknown): InventoryFeedback {
+  if (!(error instanceof GatewayError)) {
+    return {
+      tone: FeedbackTone.DANGER,
+      message: "Something went wrong. Please try again.",
+    };
+  }
+  if (error.isOutcomeUncertain) {
+    return {
+      tone: FeedbackTone.WARNING,
+      message:
+        "We could not confirm the result. Check the refreshed inventory before trying again.",
+    };
+  }
+  if (problemCode(error) === CAPACITY_ERROR_CODE) {
+    return {
+      tone: FeedbackTone.DANGER,
+      message: "Your inventory is full. Remove an item to make room, then try again.",
+    };
+  }
+  if (error.status === 404) {
+    return {
+      tone: FeedbackTone.WARNING,
+      message: "This item is no longer available. Check the inventory.",
+    };
+  }
+  if (error.status === 403) {
+    return {
+      tone: FeedbackTone.DANGER,
+      message: "You cannot manage this hero's inventory.",
+    };
+  }
+  return { tone: FeedbackTone.DANGER, message: error.message };
+}
+
+/** Message for a failed initial load. */
+export function describeLoadError(error: unknown): string {
+  if (error instanceof GatewayError) {
+    if (error.status === 404) return "This inventory is unavailable.";
+    if (error.status === 401 || error.status === 403) {
+      return "You are not allowed to see this inventory.";
+    }
+    if (error.isOutcomeUncertain) {
+      return "The inventory service is not reachable right now. Try again in a moment.";
+    }
+    return error.message;
+  }
+  return "The inventory could not be loaded.";
+}
+
+/* ------------------------------------------------------------------ */
+/* Item stats (Reward ItemStatRules: the stats Combat fights with)      */
+/* ------------------------------------------------------------------ */
+
+const STAT_LABELS: Record<string, string> = {
+  ATTACK: "Attack",
+  DEFENSE: "Defense",
+  MAX_HP: "HP",
+  MAX_MANA: "Mana",
+  SPEED: "Speed",
+};
+
+/** "Attack +6", "Speed −1", "Defense +10%". Unknown stats keep a readable code. */
+export function statLabel(stat: InventoryItemStat): string {
+  const name =
+    STAT_LABELS[stat.stat] ??
+    stat.stat.charAt(0) + stat.stat.slice(1).toLowerCase().replaceAll("_", " ");
+  const sign = stat.value < 0 ? "−" : "+";
+  const unit = stat.type === "PERCENT" ? "%" : "";
+  return `${name} ${sign}${Math.abs(stat.value)}${unit}`;
+}
+
+/** Explains why the loot of a chest could not be put in the hero's bag. */
+export function describeClaimError(error: unknown): string {
+  if (error instanceof GatewayError) {
+    if (problemCode(error) === CAPACITY_ERROR_CODE)
+      return "Your inventory is full: make room, then take the loot again.";
+    if (error.status === 404) return "This chest is unavailable for this hero.";
+    if (error.status === 401 || error.status === 403)
+      return "This hero's bag cannot be filled from this account.";
+    if (error.isOutcomeUncertain)
+      return "We could not confirm the loot was taken. Check the inventory, or try again: it is never given twice.";
+    return error.message;
+  }
+  return "The loot could not be taken.";
+}

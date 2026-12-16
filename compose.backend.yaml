@@ -251,6 +251,7 @@ services:
       <<: [*api-environment, *grpc-environment]
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=reward;Username=reward;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
       OTEL_SERVICE_NAME: rewards
+      Grpc__Player__UseDevelopmentMock: "false"
       RabbitMq__ExchangeName: rewards.events
       RabbitMq__ConsumeCombatXp: "true"
       RabbitMq__CombatResolvedQueueName: reward.combat-resolved

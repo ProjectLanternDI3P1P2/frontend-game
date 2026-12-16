@@ -20,6 +20,7 @@ services:
       additional_contexts:
         dungeon-contracts: ../dungeon-backend
         leaderboard-contracts: ../leaderboard-backend
+        reward-contracts: ../reward-backend
   combat:
     extends: { file: compose.backend.yaml, service: combat }
     build:

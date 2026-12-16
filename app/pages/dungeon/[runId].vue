@@ -205,6 +205,20 @@ onMounted(async () => {
   board.value?.focus();
 });
 
+/**
+ * The arrow keys are heard on the board only. The chest modal takes the focus and, once
+ * closed, leaves it on <body>: without this the hero no longer answers the keyboard and
+ * the game looks frozen after every chest.
+ */
+watch(
+  () => chestLoot.value === null,
+  async (closed, wasClosed) => {
+    if (!closed || wasClosed) return;
+    await nextTick();
+    board.value?.focus();
+  },
+);
+
 watch(
   () => String(route.params.runId),
   (nextRunId, previousRunId) => {
@@ -452,6 +466,7 @@ async function copyShareLink() {
       <ChestLootModal
         v-if="chestLoot"
         :interaction="chestLoot"
+        @claimed="explorer.markChestClaimed"
         @retry="explorer.retryChestLoot"
         @close="explorer.closeChestLoot"
       />

@@ -130,7 +130,7 @@ export function buildGatewayUrl(
   const isRelativeBase = normalisedBase === "" || normalisedBase.startsWith("/");
   const [service, ...servicePath] = normalisedPath.split("/");
   const apiPath =
-    service === "player"
+    service === "player" || service === "rewards"
       ? `/api/${service}/${apiVersion}/${servicePath.join("/")}`
       : `/api/${apiVersion}/${normalisedPath}`;
   const url = new URL(`${normalisedBase}${apiPath}`, "https://local-gateway.invalid");
@@ -224,7 +224,8 @@ function toErrorBody(
 ): GatewayErrorBody {
   const fallback = `Request ${method} ${path} failed (${status}).`;
   if (isErrorBody(payload)) return payload;
-  if (!isProblemDetails(payload)) return { code: "UNEXPECTED_ERROR", message: fallback };
+  if (!isProblemDetails(payload))
+    return { code: "UNEXPECTED_ERROR", message: fallback };
   return {
     code: status === 422 ? "VALIDATION_ERROR" : "REQUEST_REJECTED",
     // A field error says what to fix; ASP.NET's detail only says something is wrong.
