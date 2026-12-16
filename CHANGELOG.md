@@ -1,5 +1,86 @@
 # Changelog
 
+## [0.10.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.9.0...v0.10.0) (2026-12-16)
+
+
+### Added
+
+* **dungeon:** draw the hero exactly as the fights do ([5c04a63](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/5c04a63668b2b397dc5df72a55eb40b2a7096485))
+* **dungeon:** draw the hero exactly as the fights do ([ea0eec5](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/ea0eec5c6aee360371370e27ff746d55696e5070))
+* **player:** abandon a run ([91365a0](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/91365a069dc7c1c7dd3b8fdad367df65efa2586c))
+* **player:** show victory, defeat and failure endings on the lobby page ([e42060b](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/e42060b9be7cdf5222a6dcc989e1d4ab2a840eda))
+* **player:** type the full session lifecycle and its dates ([79e65fc](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/79e65fcc186c37a61555e8f37baaa65fcb9d091d))
+* **player:** type the full session lifecycle and show session endings ([57df801](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/57df801c5332b2103a6676379fd36478f0e6f9b0))
+
+
+### Fixed
+
+* **a11y:** bind tabindex on the dungeon board application region ([549ae8e](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/549ae8e66c461850d8eeeef3265c372356c623c9))
+* **a11y:** label lobby asides ([a083b04](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/a083b04a779b024ac7a12016bd0b57396ab2935a))
+* **a11y:** label output status elements ([de20f7c](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/de20f7cc5300f55c0eae24610bce0c514e2b2270))
+* **a11y:** replace status role on dungeon encounter message ([a10fad5](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/a10fad5b1573782398ce56646f9f5257aa0dbd55))
+* **a11y:** replace status role on hero creation limit notice ([bfb3ba7](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/bfb3ba7254420ff1202d25cbf3869ec0f64f601c))
+* **a11y:** replace status role on hero roster limit notice ([bc740b9](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/bc740b99d7977af7c9e0c8592081371e9f9ecb69))
+* **a11y:** replace status role on hero session notice ([2e21452](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/2e21452efa1c06f550785e59ceee4196fabf62ed))
+* **a11y:** use dialog element for combat outcome ([3429c55](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/3429c554ca08b5a8d99e4dd2a1bd9a8314e55a0e))
+* **a11y:** use native radio input in hero class card ([5e2d270](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/5e2d270ea10c63b2d30cfff4b53877705895aa79))
+* **a11y:** use output element for chest loot status ([4547d7f](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/4547d7f2f1a8232af7581dd8be99544d91234552))
+* **a11y:** use output element for rewards loading status ([f995b8e](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/f995b8e9fc16486635dcf20bb3ac05bbe4029b29))
+* **audio:** trim base url slashes without backtracking regex ([30ff299](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/30ff2995653c160a5b9bfe583531a62992d26481))
+* **combat:** rename hash parameters to avoid swapped-argument ambiguity ([ab58b3f](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/ab58b3f66cf5ba90f6e8457e22902998daf58f64))
+* **combat:** respect prefers-reduced-motion in atmosphere ([9258602](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/925860242c82a3d715213d0c3963283902a7e447))
+* **combat:** sort a copy of the hero sprite layers ([7a9aa75](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/7a9aa75aa94f1d06e9c8354daefb1f7a584b5d85))
+* **compose:** provide Player gRPC and contracts to Leaderboard ([c9fe610](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/c9fe6104e717ee321965d8f20fb43710a160e33b))
+* **compose:** provide Player gRPC and contracts to Leaderboard ([786922d](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/786922db06a261e7e98b46e9d1eaece14736a346))
+* correct dodge transforms, enable keyboard tile selection and use an HTTPS URL base ([65dda60](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/65dda60f6d1d8e8e054c67a4399c0ecd08c274b2))
+* **dungeon:** merge duplicate mage selector ([481035f](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/481035fa33399662f8030633681d4ab57e5093ff))
+* **dungeon:** stop chest opening from freezing the game, add hero inventory ([7b78240](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/7b782408bf378f976a3b58d2849f6c25f87a488d))
+* **gateway:** trim slashes without backtracking regex ([d64c961](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/d64c961cc7790a5960bdb348c8aa6a13a2034785))
+* **inventory:** let the opener reclaim loot and show current hero equipment ([22a2d4a](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/22a2d4a751a79765d0340a531b40561c7881e125))
+* **keycloak:** simplify required-marker regex ([29f1961](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/29f1961609264aec61558482912380dae09c1038))
+* **player:** keep lobby errors visible when starting a game fails ([b265008](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/b2650089fa38e2966399ec0f5ff009078f6d1c48))
+* **player:** keep lobby errors visible when starting a game fails ([2aaffc0](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/2aaffc0ddb0f7880bdd0334ad2a203b940f5f860))
+* **player:** keep pending and paused sessions engaged for hero deletion ([2c7714a](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/2c7714a020f7f255b0486f6b3ffc83c78f8400b5))
+* resolve SonarCloud findings in combat, dungeon and gateway code ([bc7ca00](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/bc7ca00db9ae05dd0cb606cd2b6eade08788fa3d))
+* resolve SonarCloud new-code issues ([ebbaea3](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/ebbaea3be54d9532bc9091474868983d97a5c182))
+* **reward:** use the shared idempotency key for consumables ([5b43dc9](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/5b43dc9b6e048ce8fd87ed8ac819e21e24c5a4c2))
+* **server:** split log redaction regex into simpler patterns ([c5c568e](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/c5c568ed4005a15658d27c7954ddc7608d3b1034))
+
+
+### Changed
+
+* **api:** avoid nested template literal in signalRHubUrl ([5782520](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/57825205f3659f8dfa9c5e905f418ec0c2764195))
+* **api:** drop async from disconnect without await ([6a516e2](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/6a516e2ff838cc1578c1278d10509cc1b1f7b9a7))
+* **api:** extract hub message dispatch to reduce complexity ([0502aad](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/0502aad42fbb9605a64935f90413590632cb0649))
+* **audio:** use nullish assignment for supported extension ([3aaea53](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/3aaea537762d4a0ddf0eb40e05faf98f10a2231c))
+* **combat:** extract damage pop kind from nested ternary ([e6d24ce](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/e6d24ce04f50dfd117fea59d802927416d60b61c))
+* **combat:** extract damage reaction to reduce complexity ([4e1069c](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/4e1069c91c72207d3dd6cc42c78eb9bd142b7ad3))
+* **combat:** flatten nested ternary for hero pose ([b029c6c](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/b029c6c2006794209f00fdc9338470083cc5fe0b))
+* **combat:** flatten nested ternary in useCombat back ([39542a5](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/39542a5044a1a2508542a9234b07db3ad132d5cb))
+* **combat:** move toRequest to module scope ([26a3498](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/26a3498497c7ee81c8d6ba12690f7ae141e52d31))
+* **combat:** replace single-case switch with a conditional ([a3fab23](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/a3fab237fffdc8546cea1af561f492c0a82d0443))
+* **dungeon:** build element class names without nested templates ([be04aaa](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/be04aaa45d77f41d94c055d98d96fe9e6edacaeb))
+* **dungeon:** extract ground and pillar sprite choice from floorLayers ([2e17b47](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/2e17b477b5f4bb18a4d99a22cf1a1ba8d292b210))
+* **dungeon:** extract refused step handling from move ([b232b78](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/b232b78b698392bc3de8d2d679e8e43e6b563ff2))
+* **dungeon:** flatten nested ternary for tomb sprite ([78ff4bf](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/78ff4bff38a3a59bdfaa7978a0061b42f7036a4b))
+* **dungeon:** merge identical decoration cases ([e4accf0](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/e4accf04a35f565c28ff284ec5a39f785cdb859f))
+* **dungeon:** remove nested template in encounter message ([0949882](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/0949882c7d362cbaeebb340ac5f1eb2db43f5a62))
+* **dungeon:** remove nested template literal in encounter message ([7693942](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/7693942436e9d7a1b5131016d81b03af230a4993))
+* **dungeon:** replace nested ternary with lookup in formatSeed ([038ff9c](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/038ff9c2194b6ed3ba38c34fecb9f54b121e21cc))
+* **dungeon:** split planDecorations to reduce complexity ([2040506](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/2040506a6a630ed404e2aaaffbb99f868bd784dd))
+* **dungeon:** use codePointAt in fog-of-war bitmap ([65f5b24](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/65f5b24b5fb4cf0bd51ea24e17d137e2a27d9bf7))
+* **dungeon:** use codePointAt in sprite hash ([3ef3f49](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/3ef3f49dd03d0e76113ee2f09448537bb6b88d4f))
+* **dungeon:** use codePointAt in stableAnimationDelay ([63212ea](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/63212ea4bf60a25b1e6c6dacc15f9d85c08728ef))
+* **dungeon:** use optional chain in diffRunCues ([495a0ac](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/495a0ac05b941ae5a968127d33c12182d79986ee))
+* **dungeon:** use optional chain in retryChestLoot ([5ab817c](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/5ab817c7b34d4356c62f0873e33b5e80a78a1d39))
+* **gateway:** detect an explicit token with the in operator ([d9890b6](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/d9890b697d8816dbebbfc1a42f86f0130aeadebd))
+* **gateway:** extract error body mapping to reduce complexity ([0aa852d](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/0aa852d43b4af45a5509e1bb767b5e6d029393eb))
+* **gateway:** name the query value union type ([3804eef](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/3804eef396f6815c647c690839a8d3b6149e841e))
+* **gateway:** use conditional for explicit token without nullish assignment ([2a41b92](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/2a41b9261aac7f7cbdef7573c69282acec67e637))
+* **player:** simplify navigate return type in hero deletion ([65c44ff](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/65c44ff95306d2bcbc254d5a0c0db7df08e20ac5))
+* **player:** simplify navigate return type in session resume ([a5cb7e3](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/a5cb7e34a94efc94310fc99c7edb5fb58fa3906b))
+* **rewards:** flatten nested ternary in recipient owner ([5c95645](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/5c956453f485e829a9b2b0c4a3bbe3b216a11c47))
+
 ## [0.9.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.8.0...v0.9.0) (2026-12-15)
 
 
