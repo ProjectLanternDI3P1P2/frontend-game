@@ -230,7 +230,7 @@ onBeforeUnmount(() => {
             </article>
           </div>
           <div class="lobby-page__side">
-            <aside class="lobby-page__hero">
+            <aside class="lobby-page__hero" aria-label="Your hero">
               <p class="lobby-page__eyebrow">Your hero</p>
               <HeroPortraitPlaceholder
                 :class-code="session.members[0]?.classCode ?? 'mage'"
@@ -249,7 +249,7 @@ onBeforeUnmount(() => {
                 >Change hero</UiButton
               >
             </aside>
-            <aside class="lobby-page__actions">
+            <aside class="lobby-page__actions" aria-label="Start the run">
               <p class="lobby-page__eyebrow">Start</p>
               <h2>
                 {{
