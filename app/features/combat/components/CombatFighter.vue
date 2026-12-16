@@ -589,17 +589,14 @@ const style = computed(() => {
 }
 
 @keyframes fighter-dodge {
-  0% {
+  0%,
+  100% {
     translate: 0 0;
-    skew: 0deg;
+    transform: skewX(0deg);
   }
   40% {
     translate: calc(-9 * var(--u) * var(--forward)) calc(-3 * var(--u));
-    skew: calc(-12deg * var(--forward));
-  }
-  100% {
-    translate: 0 0;
-    skew: 0deg;
+    transform: skewX(calc(-12deg * var(--forward)));
   }
 }
 
