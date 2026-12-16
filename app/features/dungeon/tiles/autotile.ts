@@ -628,6 +628,20 @@ function planFloorBlocks(floor: DecodedFloor, base: number): Map<number, SpriteR
   return blocks;
 }
 
+function groundSprite(code: CellCode, hash: number, block: SpriteRect | undefined): SpriteRect {
+  if (block) return block;
+  if (code !== Cell.Door && roll(hash, 3) < CHANCE.crackedFloor) return pick(FLOORS.cracked, hash >>> 5);
+  return pick(FLOORS.plain, hash >>> 5);
+}
+
+function pillarSprite(plan: WallPlan, x: number, y: number, hash: number): SpriteRect {
+  // In a colonnade, columns stand a couple of tiles apart: short ones, all of them
+  // seen. Elsewhere, mostly whole columns; now and then a cracked, short or broken one.
+  const inColonnade = [-3, -2, -1, 1, 2, 3].some((dy) => plan.code(x, y + dy) === Cell.Pillar);
+  if (inColonnade) return roll(hash, 4) < 800 ? SHORT_PILLARS[0]! : pick(SHORT_PILLARS, hash >>> 9);
+  return roll(hash, 4) < 650 ? PILLARS[0]! : pick(PILLARS, hash >>> 9);
+}
+
 function floorLayers(
   plan: WallPlan,
   code: CellCode,
@@ -639,12 +653,7 @@ function floorLayers(
   if (code === Cell.Grate) return [atlas(GRATE)];
   if (code === Cell.Water || code === Cell.Lava) return liquidLayers(plan, code, x, y);
 
-  let ground: SpriteRect;
-  if (block) ground = block;
-  else if (code !== Cell.Door && roll(hash, 3) < CHANCE.crackedFloor) ground = pick(FLOORS.cracked, hash >>> 5);
-  else ground = pick(FLOORS.plain, hash >>> 5);
-
-  const layers = [atlas(ground)];
+  const layers = [atlas(groundSprite(code, hash, block))];
   const roomType = plan.roomType(x, y);
 
   switch (code) {
@@ -654,13 +663,7 @@ function floorLayers(
       break;
     }
     case Cell.Pillar: {
-      // In a colonnade, columns stand a couple of tiles apart: short ones, all of them
-      // seen. Elsewhere, mostly whole columns; now and then a cracked, short or broken one.
-      const inColonnade = [-3, -2, -1, 1, 2, 3].some((dy) => plan.code(x, y + dy) === Cell.Pillar);
-      let pillar: SpriteRect;
-      if (inColonnade) pillar = roll(hash, 4) < 800 ? SHORT_PILLARS[0]! : pick(SHORT_PILLARS, hash >>> 9);
-      else pillar = roll(hash, 4) < 650 ? PILLARS[0]! : pick(PILLARS, hash >>> 9);
-      layers.push(standing("atlas", pillar));
+      layers.push(standing("atlas", pillarSprite(plan, x, y, hash)));
       break;
     }
     case Cell.Fence:
