@@ -1849,7 +1849,7 @@ sequenceDiagram
         var radios = document.querySelectorAll('input[name="adr-app"]');
         function apply(value) {
           rows.forEach(function (row) {
-            var app = row.getAttribute("data-app");
+            var app = row.dataset.app;
             row.hidden = !(value === "all" || app === "both" || app === value);
           });
         }
