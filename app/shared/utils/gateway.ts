@@ -9,6 +9,8 @@
  * without a browser journey (ADR-FE-012).
  */
 
+type QueryValue = string | number | boolean | undefined;
+
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /** Error envelope documented by the Gateway. */
@@ -52,7 +54,7 @@ export class GatewayError extends Error {
 export interface GatewayRequest {
   path: string;
   method?: HttpMethod;
-  query?: Record<string, string | number | boolean | undefined>;
+  query?: Record<string, QueryValue>;
   body?: unknown;
   signal?: AbortSignal;
   /** Overrides the client-level token for a single call. */
