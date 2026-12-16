@@ -86,7 +86,7 @@ const OPENED_CHESTS: readonly AnimatedSprite[] = [64, 96, 128].map((y) => ({
 function stableIndex(id: string | number, length: number): number {
   if (typeof id === "number") return Math.abs(id) % length;
   let hash = 0;
-  for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  for (const character of id) hash = (hash * 31 + character.codePointAt(0)!) >>> 0;
   return hash % length;
 }
 
