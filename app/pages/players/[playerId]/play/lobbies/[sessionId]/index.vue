@@ -16,7 +16,7 @@ import {
   endedSessionSummary,
   formatEndedAt,
   isEndedSession,
-  joinGamePath,
+  JOIN_GAME_PATH,
 } from "~/features/player/lobbyClosure";
 import { createIdempotencyKey } from "~/shared/utils/idempotency";
 
@@ -69,7 +69,7 @@ watch(isClosed, (closed) => {
     if (redirectIn.value > 0) return;
     clearInterval(redirectTimer);
     redirectTimer = undefined;
-    void router.replace(joinGamePath(playerId.value));
+    void router.replace(JOIN_GAME_PATH);
   }, 1000);
 });
 
@@ -162,11 +162,7 @@ onBeforeUnmount(() => {
 <template>
   <div>
     <main id="main" class="lobby-page">
-      <NuxtLink
-        :to="`/players/${encodeURIComponent(playerId)}/play`"
-        class="lobby-page__back"
-        >← Join a game</NuxtLink
-      >
+      <NuxtLink :to="JOIN_GAME_PATH" class="lobby-page__back">← Join a game</NuxtLink>
       <ActiveSessionNotice
         v-if="activeSessionId"
         class="lobby-page__resume"
@@ -194,7 +190,7 @@ onBeforeUnmount(() => {
         <p class="lobby-page__hint" aria-live="polite">
           Back to “Join a game” in {{ redirectIn }} s.
         </p>
-        <NuxtLink :to="joinGamePath(playerId)">
+        <NuxtLink :to="JOIN_GAME_PATH">
           <UiButton :size="ButtonSize.SM" :variant="ButtonVariant.PRIMARY"
             >Join a game now</UiButton
           >
@@ -282,6 +278,7 @@ onBeforeUnmount(() => {
                 :size="ButtonSize.SM"
                 :variant="ButtonVariant.PRIMARY"
                 :busy="starting"
+                data-cy="start-game"
                 :disabled="!isCreator || session.state !== 'Lobby'"
                 @click="start"
                 >{{ starting ? "Starting…" : "Start game" }}</UiButton

@@ -15,6 +15,7 @@ import {
   directionForKey,
 } from "~/features/dungeon/dungeonRules";
 import { SANDBOX_SEED } from "~/features/dungeon/seed";
+import { JOIN_GAME_PATH } from "~/features/player/lobbyClosure";
 import type { Direction, EnemyKindName, Position } from "~/features/dungeon/types";
 import ChestLootModal from "~/features/reward/components/ChestLootModal.vue";
 import AudioMuteToggle from "~/shared/audio/AudioMuteToggle.vue";
@@ -193,7 +194,7 @@ async function copyShareLink() {
   if (!run.value) return;
   // Resolved by the router, so that the link carries the base path of the game.
   const { href } = router.resolve({
-    path: "/players/play",
+    path: JOIN_GAME_PATH,
     query: { seed: run.value.seed },
   });
   const url = `${window.location.origin}${href}`;
@@ -223,6 +224,7 @@ async function copyShareLink() {
         class="dungeon-page__board"
         role="application"
         aria-label="Dungeon"
+        data-cy="dungeon-view"
         aria-describedby="dungeon-help"
         :tabindex="0"
         @keydown="onKeydown"
