@@ -9,6 +9,8 @@
  * without a browser journey (ADR-FE-012).
  */
 
+type QueryValue = string | number | boolean | undefined;
+
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /** Error envelope documented by the Gateway. */
@@ -52,7 +54,7 @@ export class GatewayError extends Error {
 export interface GatewayRequest {
   path: string;
   method?: HttpMethod;
-  query?: Record<string, string | number | boolean | undefined>;
+  query?: Record<string, QueryValue>;
   body?: unknown;
   signal?: AbortSignal;
   /** Overrides the client-level token for a single call. */
@@ -107,6 +109,15 @@ function defaultCorrelationId(): string {
   return `cid-${Date.now()}`;
 }
 
+/** Strips the slashes at one end of a string (a loop: a regex would backtrack). */
+function trimSlashes(value: string, end: "start" | "end"): string {
+  let from = 0;
+  let to = value.length;
+  if (end === "start") while (from < to && value[from] === "/") from++;
+  else while (to > from && value[to - 1] === "/") to--;
+  return value.slice(from, to);
+}
+
 /** Builds `/api/v1/<path>` or `/api/<service>/v1/<path>` without undefined query parameters. */
 export function buildGatewayUrl(
   baseUrl: string,
@@ -114,8 +125,8 @@ export function buildGatewayUrl(
   path: string,
   query?: GatewayRequest["query"],
 ): string {
-  const normalisedBase = baseUrl.replace(/\/+$/, "");
-  const normalisedPath = path.replace(/^\/+/, "");
+  const normalisedBase = trimSlashes(baseUrl, "end");
+  const normalisedPath = trimSlashes(path, "start");
   const isRelativeBase = normalisedBase === "" || normalisedBase.startsWith("/");
   const [service, ...servicePath] = normalisedPath.split("/");
   const apiPath =
@@ -140,7 +151,8 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
   ): Promise<TResponse> {
     const method = req.method ?? "GET";
     const correlationId = newCorrelationId();
-    const token = req.token !== undefined ? req.token : (options.getToken?.() ?? null);
+    // An explicit `null` sends no token, even when the factory has one.
+    const token = "token" in req ? req.token : (options.getToken?.() ?? null);
 
     const headers: Record<string, string> = {
       Accept: "application/json",
@@ -184,23 +196,7 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
           return request<TResponse>(req, true);
         }
       }
-      const body: GatewayErrorBody = isErrorBody(payload)
-        ? payload
-        : isProblemDetails(payload)
-          ? {
-              code: response.status === 422 ? "VALIDATION_ERROR" : "REQUEST_REJECTED",
-              // A field error says what to fix; ASP.NET's detail only says something is wrong.
-              message:
-                Object.values(payload.errors ?? {}).flat()[0] ??
-                payload.detail ??
-                payload.title ??
-                `Request ${method} ${req.path} failed (${response.status}).`,
-              details: payload,
-            }
-          : {
-              code: "UNEXPECTED_ERROR",
-              message: `Request ${method} ${req.path} failed (${response.status}).`,
-            };
+      const body = toErrorBody(payload, response.status, method, req.path);
       throw new GatewayError(
         response.status,
         body,
@@ -217,6 +213,28 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
     post: (path, body, req) => request({ ...req, path, method: "POST", body }),
     put: (path, body, req) => request({ ...req, path, method: "PUT", body }),
     delete: (path, req) => request({ ...req, path, method: "DELETE" }),
+  };
+}
+
+function toErrorBody(
+  payload: unknown,
+  status: number,
+  method: string,
+  path: string,
+): GatewayErrorBody {
+  const fallback = `Request ${method} ${path} failed (${status}).`;
+  if (isErrorBody(payload)) return payload;
+  if (!isProblemDetails(payload))
+    return { code: "UNEXPECTED_ERROR", message: fallback };
+  return {
+    code: status === 422 ? "VALIDATION_ERROR" : "REQUEST_REJECTED",
+    // A field error says what to fix; ASP.NET's detail only says something is wrong.
+    message:
+      Object.values(payload.errors ?? {}).flat()[0] ??
+      payload.detail ??
+      payload.title ??
+      fallback,
+    details: payload,
   };
 }
 

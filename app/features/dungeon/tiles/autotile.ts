@@ -241,10 +241,8 @@ function tombLayers(
   let length = 1;
   while (plan.code(x + length, y) === Cell.Tomb) length++;
   const bloodied = roomType === "boss" || roll(hash, 11) < 250;
-  const sprite =
-    length >= 3
-      ? bloodied ? TOMBS.longBloodied : TOMBS.long
-      : bloodied ? TOMBS.shortBloodied : TOMBS.short;
+  let sprite = bloodied ? TOMBS.shortBloodied : TOMBS.short;
+  if (length >= 3) sprite = bloodied ? TOMBS.longBloodied : TOMBS.long;
   return [{ ...standing("props", sprite), dx: Math.floor((length * TILE_SIZE - sprite.w) / 2) }];
 }
 
@@ -419,8 +417,12 @@ class WallPlan {
   }
 
   private planDecorations(): void {
-    const { width, height } = this.floor;
+    this.planGateTorches();
+    for (let y = 0; y < this.floor.height; y++) this.planRowDecorations(y);
+  }
 
+  private planGateTorches(): void {
+    const { width } = this.floor;
     // Torches frame the gate down.
     for (let index = 0; index < this.floor.cells.length; index++) {
       if (this.floor.cells[index] !== Cell.Gate) continue;
@@ -434,28 +436,36 @@ class WallPlan {
         if (torchX !== undefined) this.decorations.set(y * width + torchX, { kind: "torch" });
       }
     }
+  }
 
-    for (let y = 0; y < height; y++) {
-      // Banners are wider than a tile: keep two tiles between decorations.
-      let lastDecorated = -3;
-      for (let x = 0; x < width; x++) {
-        const index = y * width + x;
-        if (this.decorations.has(index)) {
-          lastDecorated = x;
-          continue;
-        }
-        if (x - lastDecorated < 3 || !this.canDecorate(x, y)) continue;
-        if ([1, 2].some((dx) => this.decorations.has(index + dx))) continue;
-        const decoration = rollDecoration(tileHash(this.base, x, y));
-        if (!decoration) continue;
-        // Banners hang in the rooms only: a corridor is too narrow for them.
-        if (decoration.kind === "banner" && !this.roomType(x, y + 1)) continue;
-        // A wall one tile high, like a low inner wall, has nothing to hang them from.
-        if (!this.isUpperFace(x, y - 1)) continue;
-        this.decorations.set(index, decoration);
+  private planRowDecorations(y: number): void {
+    const { width } = this.floor;
+    // Banners are wider than a tile: keep two tiles between decorations.
+    let lastDecorated = -3;
+    for (let x = 0; x < width; x++) {
+      const index = y * width + x;
+      if (this.decorations.has(index)) {
         lastDecorated = x;
+        continue;
       }
+      if (x - lastDecorated < 3 || !this.canDecorate(x, y)) continue;
+      if ([1, 2].some((dx) => this.decorations.has(index + dx))) continue;
+      const decoration = this.rollHere(x, y);
+      if (!decoration) continue;
+      this.decorations.set(index, decoration);
+      lastDecorated = x;
     }
+  }
+
+  /** The decoration rolled for a tile, or null when its surroundings do not allow it. */
+  private rollHere(x: number, y: number): Decoration | null {
+    const decoration = rollDecoration(tileHash(this.base, x, y));
+    if (!decoration) return null;
+    // Banners hang in the rooms only: a corridor is too narrow for them.
+    if (decoration.kind === "banner" && !this.roomType(x, y + 1)) return null;
+    // A wall one tile high, like a low inner wall, has nothing to hang them from.
+    if (!this.isUpperFace(x, y - 1)) return null;
+    return decoration;
   }
 
   private inside(x: number, y: number): boolean {
@@ -581,10 +591,7 @@ function decorationLayer(decoration: Decoration, top: number): TileLayer {
     case "torch":
       // The flame rises over the top of the wall; the bracket sits on the bricks.
       return { sheet: "torch", sprite: TORCH, dx: -8, dy: top - 2 };
-    case "banner": {
-      const { sprite } = decoration;
-      return { sheet: "props", sprite, dx: Math.floor((TILE_SIZE - sprite.w) / 2), dy: top + 1 };
-    }
+    case "banner":
     case "detail": {
       const { sprite } = decoration;
       return { sheet: "props", sprite, dx: Math.floor((TILE_SIZE - sprite.w) / 2), dy: top + 1 };
@@ -621,6 +628,20 @@ function planFloorBlocks(floor: DecodedFloor, base: number): Map<number, SpriteR
   return blocks;
 }
 
+function groundSprite(code: CellCode, hash: number, block: SpriteRect | undefined): SpriteRect {
+  if (block) return block;
+  if (code !== Cell.Door && roll(hash, 3) < CHANCE.crackedFloor) return pick(FLOORS.cracked, hash >>> 5);
+  return pick(FLOORS.plain, hash >>> 5);
+}
+
+function pillarSprite(plan: WallPlan, x: number, y: number, hash: number): SpriteRect {
+  // In a colonnade, columns stand a couple of tiles apart: short ones, all of them
+  // seen. Elsewhere, mostly whole columns; now and then a cracked, short or broken one.
+  const inColonnade = [-3, -2, -1, 1, 2, 3].some((dy) => plan.code(x, y + dy) === Cell.Pillar);
+  if (inColonnade) return roll(hash, 4) < 800 ? SHORT_PILLARS[0]! : pick(SHORT_PILLARS, hash >>> 9);
+  return roll(hash, 4) < 650 ? PILLARS[0]! : pick(PILLARS, hash >>> 9);
+}
+
 function floorLayers(
   plan: WallPlan,
   code: CellCode,
@@ -632,12 +653,7 @@ function floorLayers(
   if (code === Cell.Grate) return [atlas(GRATE)];
   if (code === Cell.Water || code === Cell.Lava) return liquidLayers(plan, code, x, y);
 
-  let ground: SpriteRect;
-  if (block) ground = block;
-  else if (code !== Cell.Door && roll(hash, 3) < CHANCE.crackedFloor) ground = pick(FLOORS.cracked, hash >>> 5);
-  else ground = pick(FLOORS.plain, hash >>> 5);
-
-  const layers = [atlas(ground)];
+  const layers = [atlas(groundSprite(code, hash, block))];
   const roomType = plan.roomType(x, y);
 
   switch (code) {
@@ -647,13 +663,7 @@ function floorLayers(
       break;
     }
     case Cell.Pillar: {
-      // In a colonnade, columns stand a couple of tiles apart: short ones, all of them
-      // seen. Elsewhere, mostly whole columns; now and then a cracked, short or broken one.
-      const inColonnade = [-3, -2, -1, 1, 2, 3].some((dy) => plan.code(x, y + dy) === Cell.Pillar);
-      let pillar: SpriteRect;
-      if (inColonnade) pillar = roll(hash, 4) < 800 ? SHORT_PILLARS[0]! : pick(SHORT_PILLARS, hash >>> 9);
-      else pillar = roll(hash, 4) < 650 ? PILLARS[0]! : pick(PILLARS, hash >>> 9);
-      layers.push(standing("atlas", pillar));
+      layers.push(standing("atlas", pillarSprite(plan, x, y, hash)));
       break;
     }
     case Cell.Fence:

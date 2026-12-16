@@ -28,7 +28,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
+      # postinstall (nuxt prepare) is skipped with the rest of the lifecycle scripts.
+      - run: npx nuxt prepare
       # ADR-FE-015: the automated half of the accessibility criteria.
       - run: npm run lint
       - run: npm run typecheck

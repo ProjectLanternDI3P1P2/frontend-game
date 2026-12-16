@@ -41,7 +41,7 @@ import SandboxTilePicker from "./SandboxTilePicker.vue";
 
 function stableAnimationDelay(id: string): number {
   let hash = 0;
-  for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  for (const character of id) hash = (hash * 31 + character.codePointAt(0)!) >>> 0;
   return (hash / 0xffffffff) * 1.6;
 }
 
@@ -167,7 +167,16 @@ const visibleElements = computed<VisibleSprite[]>(() => {
       const sprite = isOpenedChest ? openedItemSprite(element.id) : spriteOf(element);
       return {
         key: `element-${element.id}`,
-        className: `dungeon-sprite dungeon-sprite--${sprite.sheet} dungeon-element dungeon-element--${element.type}${isOpenedChest ? " dungeon-element--opened" : ""}${element.kind ? ` dungeon-element--${element.kind}` : ""}`,
+        className: [
+          "dungeon-sprite",
+          `dungeon-sprite--${sprite.sheet}`,
+          "dungeon-element",
+          `dungeon-element--${element.type}`,
+          isOpenedChest && "dungeon-element--opened",
+          element.kind && `dungeon-element--${element.kind}`,
+        ]
+          .filter(Boolean)
+          .join(" "),
         // Mobs float out of step with one another.
         style: `${spriteStyle(sprite, element)};--delay:-${stableAnimationDelay(String(element.id)).toFixed(2)}s`,
       };
@@ -660,10 +669,6 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
   }
 }
 
-.dungeon-element--mage {
-  transition: none;
-}
-
 // The tile a mage announced: a bright violet glow, larger than its tile, drawn over the
 // mobs so that it reads at a glance.
 .dungeon-teleport {
@@ -819,6 +824,7 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
 
 .dungeon-element--mage {
   --mob-hue: 230deg;
+  transition: none;
 }
 
 .dungeon-element--goblin {

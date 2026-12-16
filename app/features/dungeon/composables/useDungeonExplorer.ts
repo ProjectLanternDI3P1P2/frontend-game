@@ -231,6 +231,39 @@ export function useDungeonExplorer(
     }
   }
 
+  /** Refuses a step into a wall, the locked gate or a mob; true when it did. */
+  function stepRefused(
+    current: NonNullable<typeof floor.value>,
+    target: Position,
+    direction: Direction,
+  ): boolean {
+    if (!isWalkableAt(current, target)) {
+      // Same rule as the backend: no request for a move it would refuse.
+      bump.value = { direction, id: ++bumpCount };
+      const isGate = cellAt(current, target.x, target.y) === Cell.Gate;
+      sound.play(isGate ? "gateLocked" : "bump");
+      announce(
+        isGate
+          ? "The gate is locked: defeat the boss of this floor first."
+          : "Blocked.",
+      );
+      return true;
+    }
+
+    // Same rule as the backend: a mob blocks the way; with Combat, the step is a contact.
+    if (mobs.value.some((mob) => samePosition(mob, target))) {
+      if (combatEnabled.value) {
+        sendContact(direction);
+        return true;
+      }
+      bump.value = { direction, id: ++bumpCount };
+      sound.play("bump");
+      announce("A mob blocks the way.");
+      return true;
+    }
+    return false;
+  }
+
   function move(direction: Direction): void {
     const current = floor.value;
     const state = run.value;
@@ -254,30 +287,7 @@ export function useDungeonExplorer(
       return;
     }
 
-    if (!isWalkableAt(current, target)) {
-      // Same rule as the backend: no request for a move it would refuse.
-      bump.value = { direction, id: ++bumpCount };
-      const isGate = cellAt(current, target.x, target.y) === Cell.Gate;
-      sound.play(isGate ? "gateLocked" : "bump");
-      announce(
-        isGate
-          ? "The gate is locked: defeat the boss of this floor first."
-          : "Blocked.",
-      );
-      return;
-    }
-
-    // Same rule as the backend: a mob blocks the way; with Combat, the step is a contact.
-    if (mobs.value.some((mob) => samePosition(mob, target))) {
-      if (combatEnabled.value) {
-        sendContact(direction);
-        return;
-      }
-      bump.value = { direction, id: ++bumpCount };
-      sound.play("bump");
-      announce("A mob blocks the way.");
-      return;
-    }
+    if (stepRefused(current, target, direction)) return;
 
     placeHero(target);
     sound.play("step");
@@ -515,7 +525,7 @@ export function useDungeonExplorer(
   /** A retry targets the same chest; Dungeon derives the same stable Reward command id. */
   function retryChestLoot(): void {
     const interaction = chestLoot.value;
-    if (!interaction || interaction.status !== "error") return;
+    if (interaction?.status !== "error") return;
     const loading: ChestLootInteraction = {
       ...interaction,
       status: "loading",
