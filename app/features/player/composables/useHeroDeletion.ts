@@ -16,7 +16,7 @@ export interface HeroDeletionDependencies {
   deleteHero(playerId: string, heroId: string): Promise<DeleteHeroResponse>;
   /** Reads the hero and its summary again (after a refusal). */
   refresh(): Promise<void>;
-  navigate(path: string): Promise<unknown> | unknown;
+  navigate(path: string): unknown;
   notifySuccess(message: string, title: string): void;
 }
 

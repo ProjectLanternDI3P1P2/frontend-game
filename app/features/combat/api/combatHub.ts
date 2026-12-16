@@ -128,12 +128,7 @@ export function toFight(
 
 function statusOf(snapshot: CombatSnapshotWire): FightStatus {
   if (snapshot.status === "active") return "Active";
-  switch (snapshot.result) {
-    case "victory":
-      return "Victory";
-    default:
-      return "Defeat";
-  }
+  return snapshot.result === "victory" ? "Victory" : "Defeat";
 }
 
 function toCombatant(fighter: CombatFighterWire): Combatant {

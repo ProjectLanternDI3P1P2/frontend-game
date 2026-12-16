@@ -1,13 +1,17 @@
 type Level = "debug" | "information" | "warning" | "error" | "fatal";
 type Origin = "server" | "browser";
 
-const secret =
-  /\b(?:bearer\s+\S+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|(?:api[_-]?key|token|password|secret)\s*[=:]\s*\S+|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})\b/gi;
+const secrets = [
+  /\bbearer\s+\S+\b/gi,
+  /\beyJ[a-z0-9_-]+\.[a-z0-9_-]+\.[a-z0-9_-]+\b/gi,
+  /\b(?:api[_-]?key|token|password|secret)\s*[=:]\s*\S+\b/gi,
+  /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi,
+];
 const allowedRouteRoots = new Set(["", "auth", "demo", "dungeon", "home", "players"]);
 
 function safeText(value: string): string {
-  return value
-    .replace(secret, "[redacted]")
+  return secrets
+    .reduce((text, secret) => text.replace(secret, "[redacted]"), value)
     .replace(/[\r\n]+/g, " ")
     .slice(0, 500);
 }

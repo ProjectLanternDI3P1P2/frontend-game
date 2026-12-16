@@ -22,6 +22,7 @@ describe("public shell", () => {
   it("has no detectable accessibility violation", () => {
     cy.visit("/");
     cy.injectAxe();
+    cy.get("main#main").should("exist");
     cy.checkA11y();
   });
 });

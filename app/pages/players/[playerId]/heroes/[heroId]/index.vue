@@ -155,7 +155,7 @@ onMounted(load);
       <section
         v-if="isInActiveSession"
         class="hero-detail__session-notice"
-        role="status"
+        aria-live="polite"
       >
         <div>
           <strong>{{ hero.name }} is engaged in an active session</strong>
