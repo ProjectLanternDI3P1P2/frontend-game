@@ -139,10 +139,10 @@ onMounted(() => combat.start());
         />
       </div>
 
-      <div
+      <dialog
         v-if="showOutcome"
+        open
         class="combat-page__outcome"
-        role="dialog"
         aria-modal="true"
         aria-labelledby="combat-outcome"
       >
@@ -159,7 +159,7 @@ onMounted(() => combat.start());
             Continue
           </NuxtLink>
         </div>
-      </div>
+      </dialog>
 
       <p class="visually-hidden" aria-live="polite">{{ announcement }}</p>
     </template>
@@ -254,6 +254,15 @@ onMounted(() => combat.start());
     inset: 0;
     display: grid;
     place-items: center;
+    box-sizing: border-box;
+    inline-size: 100%;
+    block-size: 100%;
+    max-inline-size: none;
+    max-block-size: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: inherit;
     background: rgb(0 0 0 / 55%);
   }
 

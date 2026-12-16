@@ -126,10 +126,9 @@ const encounterMessage = computed(() => {
   if (waitingForOutcome.value) return "The result of the fight is being recorded…";
   if (!current || current.status === "resolved" || current.status === "active")
     return null;
-  const foes =
-    current.trigger === "boss"
-      ? "the boss"
-      : `${current.mobIds.length} monster${current.mobIds.length > 1 ? "s" : ""}`;
+  const count = current.mobIds.length;
+  const plural = count > 1 ? "s" : "";
+  const foes = current.trigger === "boss" ? "the boss" : `${count} monster${plural}`;
   return current.status === "pending"
     ? `A fight against ${foes} is starting…`
     : `The fight against ${foes} could not start: the combat service is unavailable.`;
@@ -225,7 +224,7 @@ async function copyShareLink() {
         role="application"
         aria-label="Dungeon"
         aria-describedby="dungeon-help"
-        tabindex="0"
+        :tabindex="0"
         @keydown="onKeydown"
       >
         <!-- NOSONAR -->
@@ -328,7 +327,6 @@ async function copyShareLink() {
         <div
           v-if="encounterMessage"
           class="dungeon-page__panel dungeon-page__encounter"
-          role="status"
           aria-live="polite"
         >
           <p>{{ encounterMessage }}</p>
