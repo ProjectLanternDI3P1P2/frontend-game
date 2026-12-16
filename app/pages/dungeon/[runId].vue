@@ -225,7 +225,7 @@ async function copyShareLink() {
         role="application"
         aria-label="Dungeon"
         aria-describedby="dungeon-help"
-        tabindex="0"
+        :tabindex="0"
         @keydown="onKeydown"
       >
         <!-- NOSONAR -->
