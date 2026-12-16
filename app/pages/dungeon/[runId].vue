@@ -126,10 +126,8 @@ const encounterMessage = computed(() => {
   if (waitingForOutcome.value) return "The result of the fight is being recorded…";
   if (!current || current.status === "resolved" || current.status === "active")
     return null;
-  const foes =
-    current.trigger === "boss"
-      ? "the boss"
-      : `${current.mobIds.length} monster${current.mobIds.length > 1 ? "s" : ""}`;
+  const count = current.mobIds.length;
+  const foes = current.trigger === "boss" ? "the boss" : `${count} monster${count > 1 ? "s" : ""}`;
   return current.status === "pending"
     ? `A fight against ${foes} is starting…`
     : `The fight against ${foes} could not start: the combat service is unavailable.`;
