@@ -40,10 +40,11 @@ export class SignalRHubClient {
     });
   }
 
-  async disconnect(): Promise<void> {
+  disconnect(): Promise<void> {
     this.socket?.close();
     this.socket = null;
     this.connecting = null;
+    return Promise.resolve();
   }
 
   private async connect(): Promise<void> {
