@@ -13,8 +13,9 @@ import { useActiveSessionResume } from "~/features/player/composables/useActiveS
 import type { GameSessionSnapshot, HeroSummary } from "~/features/player/types";
 import {
   CLOSED_LOBBY_REDIRECT_SECONDS,
-  closedLobbyMessage,
-  isClosedLobby,
+  endedSessionSummary,
+  formatEndedAt,
+  isEndedSession,
   JOIN_GAME_PATH,
 } from "~/features/player/lobbyClosure";
 import { createIdempotencyKey } from "~/shared/utils/idempotency";
@@ -45,8 +46,13 @@ const { activeSessionId, resuming, resumeError, capture, clear, resume } =
     navigate: (path) => router.push(path),
   });
 
-/** Closed lobby (e.g. its hero was deleted): explain, then go back to "Join a game". */
-const isClosed = computed(() => isClosedLobby(session.value));
+/** Ended session (closed lobby, victory, defeat…): explain, then go back to "Join a game". */
+const isClosed = computed(() => isEndedSession(session.value));
+const endedSummary = computed(() =>
+  session.value && isClosed.value ? endedSessionSummary(session.value) : null,
+);
+const endedAt = computed(() => formatEndedAt(session.value?.endedAt ?? null));
+const isPaused = computed(() => session.value?.state === "Paused");
 const redirectIn = ref(CLOSED_LOBBY_REDIRECT_SECONDS);
 let redirectTimer: ReturnType<typeof setInterval> | undefined;
 watch(isClosed, (closed) => {
@@ -168,14 +174,19 @@ onBeforeUnmount(() => {
       <p v-if="loading" class="lobby-page__notice">Loading lobby…</p>
       <p v-else-if="error" class="lobby-page__notice" role="alert">{{ error }}</p>
       <section
-        v-else-if="session && isClosed"
+        v-else-if="session && endedSummary"
         class="lobby-page__closed"
+        :class="{ 'lobby-page__closed--victory': endedSummary.isVictory }"
         role="alert"
         aria-labelledby="lobby-closed-title"
       >
-        <p class="lobby-page__eyebrow">Lobby closed</p>
-        <h1 id="lobby-closed-title">This lobby is closed</h1>
-        <p>{{ closedLobbyMessage(session) }}</p>
+        <p class="lobby-page__eyebrow">{{ endedSummary.eyebrow }}</p>
+        <h1 id="lobby-closed-title">{{ endedSummary.title }}</h1>
+        <p>{{ endedSummary.message }}</p>
+        <p v-if="endedSummary.technicalReason" class="lobby-page__hint">
+          Reason: {{ endedSummary.technicalReason }}
+        </p>
+        <p v-if="endedAt" class="lobby-page__hint">Ended on {{ endedAt }}</p>
         <p class="lobby-page__hint" aria-live="polite">
           Back to “Join a game” in {{ redirectIn }} s.
         </p>
@@ -249,11 +260,18 @@ onBeforeUnmount(() => {
               <p class="lobby-page__eyebrow">Start</p>
               <h2>
                 {{
-                  session.state === "Lobby" ? "Ready for a solo run" : "Run launched"
+                  session.state === "Lobby"
+                    ? "Ready for a solo run"
+                    : isPaused
+                      ? "Game paused"
+                      : "Run launched"
                 }}
               </h2>
               <p v-if="session.state === 'Lobby'">
                 ✓ Your hero is ready<br />✓ Solo roster is complete
+              </p>
+              <p v-else-if="isPaused">
+                Your hero stays engaged until the game resumes.
               </p>
               <p v-else>The dungeon run is being prepared.</p>
               <UiButton
@@ -299,6 +317,9 @@ onBeforeUnmount(() => {
   border-left: var(--space-1) solid var(--color-danger);
   padding: var(--space-5);
   background: var(--color-surface-raised);
+}
+.lobby-page__closed--victory {
+  border-left-color: var(--color-success);
 }
 .lobby-page__closed h1,
 .lobby-page__closed p {

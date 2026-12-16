@@ -75,6 +75,19 @@ describe("useHeroDeletion", () => {
     expect(deletion.closesLobby.value).toBe(false);
   });
 
+  it.each(["Pending", "Paused"] as const)(
+    "blocks the deletion of a hero in a %s session, which is still open",
+    (state) => {
+      const { deletion } = setup({ id: "run-1", state });
+
+      deletion.start();
+
+      expect(deletion.step.value).toBe(HeroDeletionStep.BLOCKED);
+      expect(deletion.isInRunningSession.value).toBe(true);
+      expect(deletion.closesLobby.value).toBe(false);
+    },
+  );
+
   it("switches to the blocked state on a 409 and reads the hero again", async () => {
     const { deletion, dependencies } = setup({ id: "lobby-1", state: "Lobby" });
     dependencies.deleteHero.mockRejectedValueOnce(conflict());
