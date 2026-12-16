@@ -8,6 +8,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Nightly run on dev, the default branch: catches a backend that broke the E2E suite,
+  # and stores the caches every pull request can read (a pull request's own cache is private
+  # to it). Not on the hour: GitHub delays or drops runs scheduled then.
+  schedule:
+    - cron: "7 4 * * *"
+      timezone: Europe/Paris
 
 concurrency:
   group: ci-${{ github.ref }}
