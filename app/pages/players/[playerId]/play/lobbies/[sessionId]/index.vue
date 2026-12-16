@@ -9,7 +9,10 @@ import ActiveSessionNotice from "~/features/player/components/ActiveSessionNotic
 import HeroPortraitPlaceholder from "~/features/player/components/HeroPortraitPlaceholder.vue";
 import HeroSelectionModal from "~/features/player/components/HeroSelectionModal.vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
-import { useActiveSessionResume } from "~/features/player/composables/useActiveSessionResume";
+import {
+  runningDungeonPath,
+  useActiveSessionResume,
+} from "~/features/player/composables/useActiveSessionResume";
 import type { GameSessionSnapshot, HeroSummary } from "~/features/player/types";
 import {
   CLOSED_LOBBY_REDIRECT_SECONDS,
@@ -27,6 +30,9 @@ const config = useRuntimeConfig();
 const playerId = computed(() => String(route.params.playerId));
 const sessionId = computed(() => String(route.params.sessionId));
 const session = ref<GameSessionSnapshot | null>(null);
+const dungeonPath = computed(() =>
+  session.value ? runningDungeonPath(playerId.value, session.value) : null,
+);
 const loading = ref(true);
 const starting = ref(false);
 const selectingHero = ref(false);
@@ -270,11 +276,16 @@ onBeforeUnmount(() => {
               <p v-if="session.state === 'Lobby'">
                 ✓ Your hero is ready<br />✓ Solo roster is complete
               </p>
+              <p v-else-if="dungeonPath">
+                Resume the dungeon to keep playing or abandon the run.
+              </p>
               <p v-else-if="isPaused">
                 Your hero stays engaged until the game resumes.
               </p>
               <p v-else>The dungeon run is being prepared.</p>
+              <NuxtLink v-if="dungeonPath" :to="dungeonPath">Resume game →</NuxtLink>
               <UiButton
+                v-else
                 :size="ButtonSize.SM"
                 :variant="ButtonVariant.PRIMARY"
                 :busy="starting"
