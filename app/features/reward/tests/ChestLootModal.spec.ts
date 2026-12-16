@@ -1,7 +1,11 @@
-import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useInventoryApi } from "../api/inventoryApi";
 import ChestLootModal from "../components/ChestLootModal.vue";
 import type { ChestLootInteraction, ChestLootResult } from "../types";
+import { GatewayError } from "~/shared/utils/gateway";
+
+vi.mock("../api/inventoryApi", () => ({ useInventoryApi: vi.fn() }));
 
 const result: ChestLootResult = {
   rewardId: "reward-id",
@@ -74,5 +78,87 @@ describe("ChestLootModal", () => {
     expect(wrapper.text()).toContain("saved loot");
     await wrapper.get('[aria-label="Close dialog"]').trigger("click");
     expect(wrapper.emitted("close")).toHaveLength(1);
+  });
+});
+
+describe("ChestLootModal — taking the loot", () => {
+  const claimChest = vi.fn();
+
+  beforeEach(() => {
+    claimChest.mockReset();
+    vi.mocked(useInventoryApi).mockReturnValue({ claimChest } as never);
+  });
+
+  function mountWithHero(heroId: string | null) {
+    return mount(ChestLootModal, {
+      props: {
+        interaction: interaction({
+          status: "success",
+          result: { ...result, openerHeroId: heroId },
+        }),
+      },
+      global: {
+        stubs: {
+          UiModal: {
+            template:
+              '<section><slot/><footer><slot name="footer"/></footer></section>',
+          },
+          UiButton: {
+            emits: ["click"],
+            template: "<button @click=\"$emit('click', $event)\"><slot/></button>",
+          },
+        },
+      },
+    });
+  }
+
+  it("puts the loot in the hero's bag, then hides the action", async () => {
+    claimChest.mockResolvedValue({ alreadyEmpty: false, items: [] });
+    const wrapper = mountWithHero("hero-id");
+
+    const take = wrapper.findAll("button").find((b) => b.text() === "Take the loot")!;
+    await take.trigger("click");
+    await flushPromises();
+
+    expect(claimChest).toHaveBeenCalledWith("hero-id", "run-id", "chest-id");
+    expect(wrapper.emitted("claimed")).toEqual([[19]]);
+    expect(wrapper.text()).toContain("The loot is in your bag.");
+    expect(wrapper.text()).not.toContain("Take the loot");
+  });
+
+  it("shows why the loot could not be taken", async () => {
+    claimChest.mockRejectedValue(
+      new GatewayError(409, {
+        code: "INVENTORY_CAPACITY_INSUFFICIENT",
+        message: "Full.",
+      }),
+    );
+    const wrapper = mountWithHero("hero-id");
+
+    await wrapper
+      .findAll("button")
+      .find((b) => b.text() === "Take the loot")!
+      .trigger("click");
+    await flushPromises();
+
+    expect(wrapper.get('[role="alert"]').text()).toContain("inventory is full");
+  });
+
+  it.each([{ alreadyClaimed: true }, { reservedForAnotherHero: true }])(
+    "does not offer an unavailable chest %o",
+    (flags) => {
+      const wrapper = mountModal(
+        interaction({
+          status: "success",
+          result: { ...result, openerHeroId: "hero-id", ...flags },
+        }),
+      );
+      expect(wrapper.text()).not.toContain("Take the loot");
+      expect(wrapper.text()).not.toContain("Health Potion");
+    },
+  );
+
+  it("offers nothing to take without a hero", () => {
+    expect(mountWithHero(null).text()).not.toContain("Take the loot");
   });
 });

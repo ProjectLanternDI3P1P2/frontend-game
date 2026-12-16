@@ -4,6 +4,7 @@ import { NoticeTone } from "~/shared/ui/UiNotice.vue";
 import { useToast } from "~/shared/composables/useToast";
 import { GatewayError } from "~/shared/utils/gateway";
 import { usePlayerApi } from "~/features/player/api/playerApi";
+import HeroEquipmentPreview from "~/features/reward/components/HeroEquipmentPreview.vue";
 import HeroSprite from "~/features/player/components/HeroSprite.vue";
 import HeroDeletionModal from "~/features/player/components/HeroDeletionModal.vue";
 import { useHeroDeletion } from "~/features/player/composables/useHeroDeletion";
@@ -228,29 +229,12 @@ onMounted(load);
             </div>
           </section>
 
-          <section class="hero-detail__panel hero-detail__panel--equipment">
-            <div class="hero-detail__panel-heading">
-              <div>
-                <h2>Equipment</h2>
-                <p>Managed by the inventory squad · Preview not designed here</p>
-              </div>
-              <span>Read-only</span>
-            </div>
-            <div class="hero-detail__equipment-slots" aria-label="Equipment slots">
-              <div
-                v-for="slot in [
-                  'Right hand',
-                  'Body',
-                  'Left hand',
-                  'Jewellery',
-                  'Quick slot',
-                ]"
-                :key="slot"
-              >
-                <span aria-hidden="true" />
-                <small>{{ slot }}</small>
-              </div>
-            </div>
+          <section class="hero-detail__panel">
+            <h2>Equipment</h2>
+            <HeroEquipmentPreview :key="heroId" :hero-id="heroId" />
+            <NuxtLink :to="heroesPath + '/' + encodeURIComponent(heroId) + '/inventory'"
+              >Manage equipment in Inventory →</NuxtLink
+            >
           </section>
         </div>
       </div>
@@ -480,68 +464,11 @@ onMounted(load);
   &__abilities span {
     color: var(--color-text-highlight);
   }
-
-  &__panel--equipment {
-    border-style: dashed;
-  }
-
-  &__panel-heading {
-    display: flex;
-    align-items: start;
-    justify-content: space-between;
-    gap: var(--space-4);
-  }
-
-  &__panel-heading h2 {
-    margin-bottom: var(--space-1);
-  }
-
-  &__panel-heading p {
-    margin-bottom: 0;
-    font-size: 0.5625rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  &__panel-heading > span {
-    border: 1px solid var(--color-border-strong);
-    padding: var(--space-1) var(--space-2);
-    font-size: 0.5625rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  &__equipment-slots {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: var(--space-2);
-    margin-block: var(--space-4) var(--space-3);
-  }
-
-  &__equipment-slots > div {
-    display: grid;
-    gap: var(--space-1);
-    color: var(--color-text-muted);
-    font-size: 0.5625rem;
-    text-align: center;
-  }
-
-  &__equipment-slots span {
-    display: block;
-    aspect-ratio: 1;
-    border: 1px solid var(--color-border-subtle);
-    background: var(--color-surface-overlay);
-  }
-
-  &__equipment-slots small {
-    font-size: 0.5625rem;
-  }
 }
 
 @media (max-width: 48rem) {
   .hero-detail {
-    &__header,
-    &__panel-heading {
+    &__header {
       align-items: start;
       flex-direction: column;
     }
@@ -568,10 +495,6 @@ onMounted(load);
 
     &__identity {
       grid-template-columns: 1fr;
-    }
-
-    &__equipment-slots {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
 }

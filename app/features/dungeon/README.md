@@ -45,12 +45,11 @@ Player returns the created run. It is the only way to start a run.
 
 Press **E** or click **Open chest (E)** while standing on the chest or any of
 its eight neighbouring tiles (a 3 × 3 area). The compact prompt appears above
-the nearby unopened chest, with an entrance animation that respects reduced
+the nearby chest, with an entrance animation that respects reduced
 motion preferences.
 
 Opening is queued after earlier moves, which continue to use the Dungeon
-SignalR Hub. The chest action uses the REST endpoint listed above; the frontend
-never calls Reward directly. Dungeon returns `{ run, loot }` after Reward has
+SignalR Hub. The chest action uses the REST endpoint listed above; the separate **Take the loot** action calls Reward directly. Dungeon returns `{ run, loot }` after Reward has
 generated or replayed the contents. The sprite changes to the matching open
 asset only from the confirmed `run.openedChestElementIds` state. Reloading
 restores that state; a failed request refreshes the authoritative run instead
@@ -60,7 +59,9 @@ While the request and its loading/result/error modal are visible, movement is
 blocked. Dungeon owns the interaction rule and transport; the Reward feature
 owns `ChestLootModal` and the reward result types. Retrying calls the same
 Dungeon chest route, whose stable server-side identity replays the same loot.
-No item is added automatically to an inventory.
+Opening a chest and claiming its contents are separate actions. The original opener can
+reopen the chest until the claim succeeds. Reward confirms empty or reserved chests
+on replay after a page reload.
 
 ### How it stays fast without an engine or a canvas (ADR-FE-005, ADR-FE-006)
 

@@ -21,6 +21,12 @@ describe("buildGatewayUrl", () => {
     );
   });
 
+  it("routes Rewards requests through the service prefix", () => {
+    expect(buildGatewayUrl("/", "v1", "rewards/heroes/hero-id/inventory")).toBe(
+      "/api/rewards/v1/heroes/hero-id/inventory",
+    );
+  });
+
   it("keeps proxy prefixes and encoded queries relative to the current origin", () => {
     expect(buildGatewayUrl("/proxy/", "v1", "public/search", { q: "a & b" })).toBe(
       "/proxy/api/v1/public/search?q=a+%26+b",
