@@ -8,7 +8,7 @@ import type { Beat } from "./combatRules";
 import { abilityStyle, findCombatant, isHeavyHit } from "./combatRules";
 import type { BattleStage } from "./composables/useBattleStage";
 import { TIMING } from "./composables/useBattleStage";
-import type { FightEvent, FightResponse } from "./types";
+import type { Combatant, FightEvent, FightResponse } from "./types";
 
 export interface ChoreographyContext {
   /** The state after the action: names, sides and abilities of the fighters. */
@@ -174,6 +174,23 @@ function damageKind(isCritical: boolean, heavy: boolean): "crit" | "heavy" | "da
   return heavy ? "heavy" : "damage";
 }
 
+function reactToDamage(
+  effect: FightEvent,
+  target: Combatant | undefined,
+  { stage }: ChoreographyContext,
+): void {
+  const heavy = target ? isHeavyHit(effect.amount, target.maxHp) : false;
+  const strong = heavy || effect.isCritical;
+  stage.pose(effect.targetId, "hurt");
+  stage.pop(
+    effect.targetId,
+    effect.isCritical ? `${effect.amount}!` : String(effect.amount),
+    damageKind(effect.isCritical, heavy),
+  );
+  if (strong) stage.shakeBoard();
+  if (target?.side === "Hero" && strong) stage.flashScreen();
+}
+
 /**
  * The targets take the blow: pose, numbers, gauges, a shake on a heavy hit. Returns the
  * fighters knocked out, who fall once the attacker has left.
@@ -187,19 +204,9 @@ function react(
   for (const effect of effects) {
     const target = findCombatant(context.fight, effect.targetId);
     switch (effect.type) {
-      case "Damaged": {
-        const heavy = target ? isHeavyHit(effect.amount, target.maxHp) : false;
-        stage.pose(effect.targetId, "hurt");
-        stage.pop(
-          effect.targetId,
-          effect.isCritical ? `${effect.amount}!` : String(effect.amount),
-          damageKind(effect.isCritical, heavy),
-        );
-        if (heavy || effect.isCritical) stage.shakeBoard();
-        if (target?.side === "Hero" && (heavy || effect.isCritical))
-          stage.flashScreen();
+      case "Damaged":
+        reactToDamage(effect, target, context);
         break;
-      }
       case "Missed":
         stage.pose(effect.targetId, "dodge");
         stage.pop(effect.targetId, "Miss", "miss");
