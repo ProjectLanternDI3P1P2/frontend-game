@@ -80,8 +80,7 @@ watch(isClosed, (closed) => {
 });
 
 async function load(): Promise<void> {
-  loading.value = true;
-  error.value = "";
+  // After a refused command, refresh in place so the player can read the error and retry.
   try {
     hub ??= new PlayerHubClient(
       playerHubUrl(config.public.apiGatewayUrl),
@@ -96,7 +95,7 @@ async function load(): Promise<void> {
     session.value = snapshot;
     heroes.value = playerHeroes;
   } catch (cause) {
-    error.value =
+    error.value ||=
       cause instanceof PlayerHubError ? cause.message : "Unable to load the lobby.";
   } finally {
     loading.value = false;
@@ -121,10 +120,8 @@ async function changeHero(hero: HeroSummary): Promise<void> {
     }));
     heroPickerOpen.value = false;
   } catch (cause) {
-    if (capture(cause)) {
-      heroPickerOpen.value = false;
-      return;
-    }
+    heroPickerOpen.value = false;
+    if (capture(cause)) return;
     error.value =
       cause instanceof PlayerHubError
         ? cause.message
@@ -178,7 +175,9 @@ onBeforeUnmount(() => {
         @dismiss="clear"
       />
       <p v-if="loading" class="lobby-page__notice">Loading lobby…</p>
-      <p v-else-if="error" class="lobby-page__notice" role="alert">{{ error }}</p>
+      <p v-else-if="error && !session" class="lobby-page__notice" role="alert">
+        {{ error }}
+      </p>
       <section
         v-else-if="session && endedSummary"
         class="lobby-page__closed"
@@ -283,6 +282,7 @@ onBeforeUnmount(() => {
                 Your hero stays engaged until the game resumes.
               </p>
               <p v-else>The dungeon run is being prepared.</p>
+              <p v-if="error" role="alert">{{ error }}</p>
               <NuxtLink v-if="dungeonPath" :to="dungeonPath">Resume game →</NuxtLink>
               <UiButton
                 v-else
@@ -478,6 +478,9 @@ h1 {
 }
 .lobby-page__actions p {
   margin: 0;
+}
+.lobby-page__actions [role="alert"] {
+  color: var(--color-danger);
 }
 .lobby-page__resume {
   margin-top: var(--space-4);
