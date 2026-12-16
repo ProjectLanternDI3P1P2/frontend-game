@@ -660,10 +660,6 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
   }
 }
 
-.dungeon-element--mage {
-  transition: none;
-}
-
 // The tile a mage announced: a bright violet glow, larger than its tile, drawn over the
 // mobs so that it reads at a glance.
 .dungeon-teleport {
@@ -819,6 +815,7 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
 
 .dungeon-element--mage {
   --mob-hue: 230deg;
+  transition: none;
 }
 
 .dungeon-element--goblin {
