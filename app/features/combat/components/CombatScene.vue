@@ -86,7 +86,7 @@ interface Tile {
 const theme = computed(() => themeOf(props.fight.floor - 1));
 
 /** Deterministic dressing, so the room does not change between two renders. */
-const hash = (x: number, y: number) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
+const hash = (a: number, b: number) => ((a * 73856093) ^ (b * 19349663)) >>> 0;
 
 const tiles = computed<Tile[]>(() => {
   const result: Tile[] = [];
