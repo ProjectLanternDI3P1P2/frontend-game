@@ -188,14 +188,13 @@ function bodyOf(fighter: Fighter): { width: number; height: number } {
 }
 
 /**
- * Where a fighter's feet are now: at home, in front of the combatant it is striking, or
- * off the left edge when the party flees. Heroes come from the left, monsters from the right.
+ * Where a fighter's feet are now: at home, or in front of the combatant it is striking.
+ * Heroes come from the left, monsters from the right.
  */
 function standingPoint(fighter: Fighter): [number, number] {
   const placement = props.stage.placements.value[fighter.combatant.combatantId];
   const [homeX, homeY] = fighter.home;
   if (!placement) return [homeX, homeY];
-  if ("offScreen" in placement) return [-40, homeY];
   const target = byId.value.get(placement.near);
   if (!target) return [homeX, homeY];
   const [targetX, targetY] = target.home;

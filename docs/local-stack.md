@@ -205,28 +205,29 @@ Progression n'ont pas de dépendance gRPC sortante dans cette matrice.
 Les anciennes variables communes `Grpc__Player__Address` et les paramètres
 Placeholder ont été retirés du Compose.
 
-Les noms fonctionnels « Rewards » et « Progression » correspondent aux services
-Compose `reward` et `leaderboard`. Les noms existants des bases et volumes
-restent identiques. Les exchanges cibles sont `player.events`, `dungeon.events`,
-`combat.events`, `rewards.events` et `progression.events`.
+### XP de combat et progression du donjon
 
-Le hook RabbitMQ importe d'abord la
-[définition partagée avec k3s](../../platform-gitops/platform/rabbitmq/leaderboard-definitions.json),
+Le hook RabbitMQ importe la [définition partagée avec k3s](../../platform-gitops/platform/rabbitmq/leaderboard-definitions.json)
 puis les files et politiques locales de Player et Rewards depuis
-`deploy/rabbitmq/definitions.json`. La file quorum durable
-`leaderboard.raw-events` est reliée directement aux cinq exchanges producteurs.
-`leaderboard.raw-events.dead` reçoit les rejets.
+`deploy/rabbitmq/definitions.json`. Le fichier partagé est monté en lecture seule.
+Si `platform-gitops` est ailleurs, renseigner `LEADERBOARD_RABBITMQ_DEFINITIONS`
+dans `.env.compose` avec le chemin du fichier. Utiliser une version qui contient
+les trois [routes de progression](communications-configuration.md#rabbitmq-et-progression).
 
-Le fichier partagé est monté en lecture seule. Si `platform-gitops` est ailleurs,
-renseigner `LEADERBOARD_RABBITMQ_DEFINITIONS` dans `.env.compose` avec le chemin
-du fichier. RabbitMQ doit voir les deux files Leaderboard et les files Player
-et Rewards avant que Compose démarre les backends.
+Pour actualiser une stack existante avec cette topologie ou pour changer
+`LEADERBOARD_RABBITMQ_PASSWORD`, recréer le conteneur RabbitMQ avec
+`up -d --force-recreate rabbitmq` en conservant les mêmes options Compose.
+Le hook réimporte les définitions sur le volume existant et accorde au compte
+`lantern-leaderboard` la lecture des deux files de Leaderboard et l'écriture
+sur `progression.events`. Relancer ensuite la stack avec `up -d --build --wait`.
 
-Le hook configure `lantern-leaderboard` pour consommer uniquement
-`leaderboard.raw-events`. Pour appliquer une nouvelle valeur de
-`LEADERBOARD_RABBITMQ_PASSWORD`, recréer les services RabbitMQ et Leaderboard
-avec `up -d --force-recreate rabbitmq leaderboard`. Recréer RabbitMQ réimporte
-les définitions sur le volume existant.
+Pour vérifier le parcours, gagner un combat dans une session lancée par Player
+puis consulter le classement public `All time` après actualisation de la
+projection, avant de terminer le donjon. La vérification automatique des
+nouveaux événements a lieu toutes les minutes par défaut. Les gains sont
+conservés en cas de défaite ultérieure. Le quatrième boss donne son gain de
+combat et clôt le donjon. Seuls les héros encore présents et debout reçoivent
+la progression personnelle du donjon.
 
 ## Données et disponibilité
 
@@ -341,24 +342,29 @@ python3 scripts/e2e/e2e_parallel.py open
   ADR. Les adaptateurs gRPC, consommateurs, outbox et instrumentation encore
   absents ne sont pas implémentés par ce travail. Le démarrage de la stack
   n'est pas un test de bout en bout des parcours métier.
-- Chaque backend utilise désormais son propre Dockerfile. Leaderboard construit
-  ses contrats dans son dépôt et restaure depuis NuGet.org. Le build de
+- Chaque backend utilise son propre Dockerfile. Le build de
   `frontend-public` reste dans
   `deploy/frontend-public.Dockerfile`.
 
 ## Packages de contrats : local et GitHub
 
-La commande locale superpose `compose.backend.dev.yaml` à
-`compose.backend.yaml`. Elle utilise les `Dockerfile.dev` des cinq backends.
-Celui de Leaderboard utilise les contrats de son propre dépôt et ne dépend
-pas de `Combat.Contracts`. Cette variante ne demande pas
-`GITHUB_PACKAGES_CREDENTIALS`. Comme les autres `Dockerfile.dev`, il publie
-l'application pendant le build ; une modification de code nécessite un
-nouveau `docker compose ... up -d --build leaderboard` pour être visible.
+Pour essayer les contrats avant leur publication, utiliser les branches
+correspondantes des dépôts voisins et les `Dockerfile.dev`. Compose fournit à
+Player, Combat et Reward le contexte `dungeon-contracts` et à Leaderboard le
+contexte `reward-contracts`. Ces builds ne nécessitent pas
+`GITHUB_PACKAGES_CREDENTIALS`. Relancer la construction après un changement
+de code ou de contrat.
 
-Le build Docker standard des autres backends peut nécessiter les packages de
-contrats sur GitHub Packages. Les jetons sont transmis par secret BuildKit,
-jamais par ARG ni ENV persistant. Leaderboard n'en a pas besoin.
+```sh
+# Stack complète avec les contrats locaux
+docker compose -f compose.dev.yaml up -d --build --wait --wait-timeout 240
+
+# Variante sans les fronts
+docker compose -f compose.backend.dev.yaml up -d --build --wait --wait-timeout 240
+```
+
+Le build standard utilise les contrats publiés sur GitHub Packages via
+un secret BuildKit.
 
 Définir `GITHUB_PACKAGES_CREDENTIALS` dans
 le shell au format `Username=<login>;Password=<token>;ValidAuthenticationTypes=Basic`,
