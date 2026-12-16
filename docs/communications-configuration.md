@@ -12,20 +12,24 @@ gRPC, Hub, consommateur RabbitMQ, outbox ni SDK de télémétrie.
 
 ## Matrice gRPC cible
 
-| Appelant | Configuration            | Destination           | Opérations                                    |
-| -------- | ------------------------ | --------------------- | --------------------------------------------- |
-| Player   | `Grpc__Dungeon__Address` | `http://dungeon:8081` | CreateDungeonRun, AbandonDungeonRun           |
-| Dungeon  | `Grpc__Combat__Address`  | `http://combat:8081`  | CreateCombat                                  |
-| Dungeon  | `Grpc__Rewards__Address` | `http://reward:8081`  | GrantChestReward                              |
-| Combat   | `Grpc__Player__Address`  | `http://player:8081`  | GetCombatantSnapshot                          |
-| Combat   | `Grpc__Rewards__Address` | `http://reward:8081`  | GetCombatInventorySnapshot, GrantCombatReward |
-| Combat   | `Grpc__Dungeon__Address` | `http://dungeon:8081` | ReportCombatResult                            |
+| Appelant    | Configuration            | Destination           | Opérations                                    |
+| ----------- | ------------------------ | --------------------- | --------------------------------------------- |
+| Player      | `Grpc__Dungeon__Address` | `http://dungeon:8081` | CreateDungeonRun, AbandonDungeonRun           |
+| Dungeon     | `Grpc__Combat__Address`  | `http://combat:8081`  | CreateCombat                                  |
+| Dungeon     | `Grpc__Rewards__Address` | `http://reward:8081`  | GrantChestReward                              |
+| Combat      | `Grpc__Player__Address`  | `http://player:8081`  | GetCombatantSnapshot                          |
+| Combat      | `Grpc__Rewards__Address` | `http://reward:8081`  | GetCombatInventorySnapshot, GrantCombatReward |
+| Combat      | `Grpc__Dungeon__Address` | `http://dungeon:8081` | ReportCombatResult                            |
+| Leaderboard | `Grpc__Player__Address`  | `http://player:8081`  | ResolvePlayerId                               |
 
-Reward et Progression n'ont pas d'appel gRPC sortant dans la cible.
-Les adresses du tableau sont injectées uniquement chez les appelants concernés.
-Chaque dépendance possède `Grpc__<Service>__TimeoutSeconds` (5 secondes).
-Les six variables de surcharge sont dans `.env.compose.example`.
-Les noms des sections nouvelles prolongent la convention `Grpc:Player` existante.
+Leaderboard utilise `ResolvePlayerId` pour retrouver l'identifiant interne du
+joueur à partir du sujet Keycloak avant de calculer ses rangs personnels.
+Reward n'a pas d'appel gRPC sortant dans cette matrice.
+
+Compose partage les adresses et les délais via l'ancre `grpc-environment`.
+Chaque client lit les clés de sa dépendance. `GRPC_TIMEOUT_SECONDS` dans
+`.env.compose.example` fixe les valeurs de `Grpc__<Service>__TimeoutSeconds`
+à 5 secondes par défaut.
 
 Pour ces appelants, les clés nouvelles
 `Grpc__Resilience__Retry__MaxAttempts=1`,

@@ -198,12 +198,14 @@ interactives en HTML statique contenant une configuration obsolète. Une future
 route statique doit explicitement déclarer `prerender: true` et utiliser les
 valeurs portables par défaut : Gateway `/` et Keycloak `/auth`.
 
-La configuration suit les dépendances cibles : Player → Dungeon ; Dungeon →
-Combat et Rewards ; Combat → Player, Rewards et Dungeon. Chaque adresse gRPC
-utilise le port interne 8081 et possède un timeout configurable. Reward et
-Progression n'ont pas de dépendance gRPC sortante dans cette matrice.
-Les anciennes variables communes `Grpc__Player__Address` et les paramètres
-Placeholder ont été retirés du Compose.
+### Communications gRPC
+
+Les services utilisent le port interne 8081. La [matrice gRPC](communications-configuration.md#matrice-grpc-cible)
+détaille les appels entre services. Pour calculer les rangs personnels,
+Leaderboard appelle `PlayerIdentityService.ResolvePlayerId` sur
+`Grpc__Player__Address=http://player:8081`. Player traduit le sujet Keycloak en
+identifiant interne du joueur. Les profils des héros restent accessibles en
+HTTP via `PlayerApi__BaseAddress=http://player:8080`.
 
 ### XP de combat et progression du donjon
 
@@ -350,8 +352,10 @@ python3 scripts/e2e/e2e_parallel.py open
 
 Pour essayer les contrats avant leur publication, utiliser les branches
 correspondantes des dépôts voisins et les `Dockerfile.dev`. Compose fournit à
-Player, Combat et Reward le contexte `dungeon-contracts` et à Leaderboard le
-contexte `reward-contracts`. Ces builds ne nécessitent pas
+Player, Combat et Reward le contexte `dungeon-contracts`. Leaderboard utilise
+`reward-contracts` et `player-contracts`. Le dépôt voisin `../player-backend`
+doit fournir `Player.Contracts` 8.0.0 avec `ResolvePlayerId`.
+Ces builds ne nécessitent pas
 `GITHUB_PACKAGES_CREDENTIALS`. Relancer la construction après un changement
 de code ou de contrat.
 
