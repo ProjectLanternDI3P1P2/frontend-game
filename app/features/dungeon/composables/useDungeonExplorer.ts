@@ -502,7 +502,7 @@ export function useDungeonExplorer(
   /** A retry targets the same chest; Dungeon derives the same stable Reward command id. */
   function retryChestLoot(): void {
     const interaction = chestLoot.value;
-    if (!interaction || interaction.status !== "error") return;
+    if (interaction?.status !== "error") return;
     const loading: ChestLootInteraction = {
       ...interaction,
       status: "loading",
