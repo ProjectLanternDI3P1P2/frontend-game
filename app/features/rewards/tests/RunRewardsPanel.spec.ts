@@ -34,12 +34,12 @@ describe("RunRewardsPanel", () => {
 
     await wrapper.setProps({ runId: "run-1" });
     expect(getRunRewards).toHaveBeenCalledWith("run-1", expect.any(AbortSignal));
-    expect(wrapper.get('[role="status"]').text()).toBe("Loading rewards…");
+    expect(wrapper.get("output").text()).toBe("Loading rewards…");
 
     finish({ dungeonRunId: "run-1", viewerPlayerId: null, distributions: [] });
     await flushPromises();
     expect(wrapper.text()).toContain("No group rewards for this run.");
-    expect(wrapper.find('[role="status"]').exists()).toBe(false);
+    expect(wrapper.find("output").exists()).toBe(false);
   });
 
   it.each([401, 403, 404])("hides details and retry for HTTP %i", async (status) => {

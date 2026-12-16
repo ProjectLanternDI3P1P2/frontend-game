@@ -19,7 +19,7 @@ services:
   rabbitmq:
     extends: { file: compose.backend.dev.yaml, service: rabbitmq }
   mongo:
-    extends: { file: compose.backend.yaml, service: mongo }
+    extends: { file: compose.backend.dev.yaml, service: mongo }
   player:
     extends: { file: compose.backend.dev.yaml, service: player }
     build: *local-contracts

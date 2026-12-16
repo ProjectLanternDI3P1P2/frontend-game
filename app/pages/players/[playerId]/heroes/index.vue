@@ -117,7 +117,7 @@ onMounted(load);
     </section>
 
     <template v-else>
-      <section v-if="isAtHeroLimit" class="hero-roster__limit" role="status">
+      <section v-if="isAtHeroLimit" class="hero-roster__limit" aria-live="polite">
         <strong>Limit reached: {{ MAX_HEROES }} of {{ MAX_HEROES }} heroes</strong>
         <span>Your roster is full.</span>
       </section>

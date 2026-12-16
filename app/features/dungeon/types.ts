@@ -184,3 +184,31 @@ export interface DungeonRunResponse {
   /** A contact opens a real fight in Combat; false: the historical stand-in (contact kills). */
   combatEnabled?: boolean;
 }
+
+/**
+ * The look of a hero as Player's hero editor stores it, passed on by Dungeon untouched.
+ * Typed loosely on purpose: the codes belong to Player and the client checks them before
+ * drawing (`heroAppearanceFromPlayer`), so an unknown code falls back instead of breaking.
+ */
+export interface RunHeroAppearanceResponse {
+  skinTone: number;
+  hairStyle: string;
+  /** Absent for a bald hero. */
+  hairColor?: number | null;
+  /** The class gives the headwear and the gear; absent when Player could not describe the hero. */
+  classCode?: string | null;
+}
+
+export interface RunHeroResponse {
+  heroId: string;
+  appearance: RunHeroAppearanceResponse;
+  /** Player could not describe the hero: `appearance` is Dungeon's default look. */
+  isDefaultAppearance: boolean;
+}
+
+/** GET /api/v1/dungeon-runs/{runId}/heroes */
+export interface DungeonRunHeroesResponse {
+  runId: string;
+  /** The heroes of the party, in the order Player listed them; empty without Player. */
+  heroes: RunHeroResponse[];
+}

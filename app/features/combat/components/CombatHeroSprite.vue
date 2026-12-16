@@ -3,14 +3,13 @@
  * A hero on the combat board, drawn from the Player team's codes (class + appearance) on
  * the Mana Seed combat page (`pONE2`, the page the dungeon hero uses): facing the monsters
  * (east), on guard, or moving when it runs and strikes. The layers come from the Player
- * catalogue (`heroLayerPieces`, `heroSheetUrl`); this file only adds the class weapon and
- * plays the frames. No image is chosen by path here.
+ * catalogue (`heroCombatPieces`, `heroSheetUrl`), which the dungeon draws its hero from too;
+ * this file only plays the frames. No image is chosen by path here.
  */
 import {
-  heroLayerPieces,
+  heroCombatPieces,
   heroSheetUrl,
   type HeroAppearance,
-  type HeroPiece,
   type HeroSlot,
 } from "~/features/player/appearance";
 import type { HeroClassCode } from "~/features/player/types";
@@ -42,19 +41,6 @@ const EAST_ORDER: readonly HeroSlot[] = [
   "weapon",
 ];
 
-/** What each class fights with (combat look; the Player screens show the hero unarmed). */
-const CLASS_GEAR: Record<
-  HeroClassCode,
-  { weapon: HeroPiece; shield: HeroPiece | null }
-> = {
-  warrior: {
-    weapon: { style: "sw01", variant: 1 },
-    shield: { style: "sh01", variant: 1 },
-  },
-  shaman: { weapon: { style: "mc01", variant: 1 }, shield: null },
-  mage: { weapon: { style: "wand", variant: 1 }, shield: null },
-};
-
 /** Idle: the first four cells of the row; move: the last four. */
 const POSES = {
   idle: { column: 0, frameMs: 200 },
@@ -66,24 +52,16 @@ const FRAMES = 4;
 const canvas = ref<HTMLCanvasElement | null>(null);
 
 const sheets = computed(() => {
-  const gear = props.classCode ? CLASS_GEAR[props.classCode] : CLASS_GEAR.warrior;
-  const pieces: { slot: HeroSlot; piece: HeroPiece }[] = [
-    ...heroLayerPieces(props.classCode, props.appearance),
-    { slot: "weapon", piece: gear.weapon },
-    ...(gear.shield ? [{ slot: "shield" as const, piece: gear.shield }] : []),
-  ];
-  return pieces
+  return heroCombatPieces(props.classCode, props.appearance)
     .sort((a, b) => EAST_ORDER.indexOf(a.slot) - EAST_ORDER.indexOf(b.slot))
     .map(({ slot, piece }) => heroSheetUrl(PAGE, slot, piece));
 });
 
-const pose = computed(() =>
-  props.stance === "strike"
-    ? POSES.strike
-    : props.stance === "run" || props.stance === "dodge"
-      ? POSES.move
-      : POSES.idle,
-);
+const pose = computed(() => {
+  if (props.stance === "strike") return POSES.strike;
+  if (props.stance === "run" || props.stance === "dodge") return POSES.move;
+  return POSES.idle;
+});
 
 const cache = new Map<string, Promise<HTMLImageElement>>();
 function load(url: string): Promise<HTMLImageElement> {

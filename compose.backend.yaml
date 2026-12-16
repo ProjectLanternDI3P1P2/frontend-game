@@ -24,6 +24,20 @@ x-api-environment: &api-environment
   OTEL_TRACES_SAMPLER: ${OTEL_TRACES_SAMPLER:-parentbased_always_on}
   OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-deployment.environment.name=local,service.namespace=lantern}
 
+# Every gRPC client reads its own keys and ignores the rest: one timeout rules all calls.
+x-grpc-environment: &grpc-environment
+  Grpc__Player__Address: http://player:8081
+  Grpc__Player__TimeoutSeconds: &grpc-timeout ${GRPC_TIMEOUT_SECONDS:-5}
+  Grpc__Dungeon__Address: http://dungeon:8081
+  Grpc__Dungeon__TimeoutSeconds: *grpc-timeout
+  Grpc__Combat__Address: http://combat:8081
+  Grpc__Combat__TimeoutSeconds: *grpc-timeout
+  Grpc__Rewards__Address: http://reward:8081
+  Grpc__Rewards__TimeoutSeconds: *grpc-timeout
+  Grpc__Resilience__Retry__MaxAttempts: "1"
+  Grpc__Resilience__CircuitBreaker__FailureThreshold: ${GRPC_CIRCUIT_BREAKER_FAILURE_THRESHOLD:-5}
+  Grpc__Resilience__CircuitBreaker__BreakDurationSeconds: ${GRPC_CIRCUIT_BREAKER_BREAK_SECONDS:-30}
+
 x-api: &api
   restart: unless-stopped
   networks: [backend]
@@ -186,7 +200,7 @@ services:
       dockerfile: Dockerfile
       secrets: [github_packages_credentials]
     environment:
-      <<: *api-environment
+      <<: [*api-environment, *grpc-environment]
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=player;Username=player;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
       OTEL_SERVICE_NAME: player
       RabbitMq__ExchangeName: player.events
@@ -197,11 +211,6 @@ services:
       RabbitMq__DeadLetterQueueName: player.events.v1.dead
       RabbitMq__Subscriptions__0__ExchangeName: dungeon.events
       RabbitMq__Subscriptions__0__RoutingKey: dungeon.dungeon-run-ended.v1
-      Grpc__Dungeon__Address: http://dungeon:8081
-      Grpc__Dungeon__TimeoutSeconds: ${PLAYER_DUNGEON_GRPC_TIMEOUT_SECONDS:-5}
-      Grpc__Resilience__Retry__MaxAttempts: "1"
-      Grpc__Resilience__CircuitBreaker__FailureThreshold: ${GRPC_CIRCUIT_BREAKER_FAILURE_THRESHOLD:-5}
-      Grpc__Resilience__CircuitBreaker__BreakDurationSeconds: ${GRPC_CIRCUIT_BREAKER_BREAK_SECONDS:-30}
 
   dungeon:
     <<: *api
@@ -210,20 +219,13 @@ services:
       dockerfile: Dockerfile
       secrets: [github_packages_credentials]
     environment:
-      <<: *api-environment
+      <<: [*api-environment, *grpc-environment]
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=dungeon;Username=dungeon;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
       OTEL_SERVICE_NAME: dungeon
       RabbitMq__ExchangeName: dungeon.events
       RabbitMq__ProgressionExchangeName: dungeon.progression
-      Grpc__Combat__Address: http://combat:8081
-      Grpc__Combat__TimeoutSeconds: ${DUNGEON_COMBAT_GRPC_TIMEOUT_SECONDS:-5}
       # Stub is only for untracked exploration. Player-owned runs always use Combat.
       Dungeon__Encounter__Mode: ${DUNGEON_ENCOUNTER_MODE:-Combat}
-      Grpc__Rewards__Address: http://reward:8081
-      Grpc__Rewards__TimeoutSeconds: ${DUNGEON_REWARDS_GRPC_TIMEOUT_SECONDS:-5}
-      Grpc__Resilience__Retry__MaxAttempts: "1"
-      Grpc__Resilience__CircuitBreaker__FailureThreshold: ${GRPC_CIRCUIT_BREAKER_FAILURE_THRESHOLD:-5}
-      Grpc__Resilience__CircuitBreaker__BreakDurationSeconds: ${GRPC_CIRCUIT_BREAKER_BREAK_SECONDS:-30}
 
   combat:
     <<: *api
@@ -232,19 +234,10 @@ services:
       dockerfile: Dockerfile
       secrets: [github_packages_credentials]
     environment:
-      <<: *api-environment
+      <<: [*api-environment, *grpc-environment]
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=combat;Username=combat;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
       OTEL_SERVICE_NAME: combat
       RabbitMq__ExchangeName: combat.events
-      Grpc__Player__Address: http://player:8081
-      Grpc__Player__TimeoutSeconds: ${COMBAT_PLAYER_GRPC_TIMEOUT_SECONDS:-5}
-      Grpc__Rewards__Address: http://reward:8081
-      Grpc__Rewards__TimeoutSeconds: ${COMBAT_REWARDS_GRPC_TIMEOUT_SECONDS:-5}
-      Grpc__Dungeon__Address: http://dungeon:8081
-      Grpc__Dungeon__TimeoutSeconds: ${COMBAT_DUNGEON_GRPC_TIMEOUT_SECONDS:-5}
-      Grpc__Resilience__Retry__MaxAttempts: "1"
-      Grpc__Resilience__CircuitBreaker__FailureThreshold: ${GRPC_CIRCUIT_BREAKER_FAILURE_THRESHOLD:-5}
-      Grpc__Resilience__CircuitBreaker__BreakDurationSeconds: ${GRPC_CIRCUIT_BREAKER_BREAK_SECONDS:-30}
       ExternalServices__Player__IsMockFallbackEnabled: "false"
       ExternalServices__Rewards__IsMockFallbackEnabled: "false"
 
@@ -255,7 +248,7 @@ services:
       dockerfile: Dockerfile
       secrets: [github_packages_credentials]
     environment:
-      <<: *api-environment
+      <<: [*api-environment, *grpc-environment]
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=reward;Username=reward;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
       OTEL_SERVICE_NAME: rewards
       RabbitMq__ExchangeName: rewards.events
@@ -290,7 +283,7 @@ services:
       dockerfile: Dockerfile
       secrets: [github_packages_credentials]
     environment:
-      <<: *api-environment
+      <<: [*api-environment, *grpc-environment]
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=leaderboard;Username=leaderboard;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
       ConnectionStrings__Mongo: "mongodb://mongo:27017/?replicaSet=rs0&directConnection=true"
       PlayerApi__BaseAddress: http://player:8080

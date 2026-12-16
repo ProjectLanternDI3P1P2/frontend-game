@@ -5,19 +5,23 @@
  * decides its fighting style, hence the page of the art it is drawn from; every sheet of a
  * page has the same layout, so the layers play the same frames and move as one.
  *
- * Until the hero is received from the Player service, its look is drawn at random for each
- * run (`heroAppearanceOf`): a new dungeon, a new hero; the same run, the same hero on every
- * floor and after a reload. Data only: the viewport stacks the layers.
+ * It is the hero the fights draw (`heroAppearanceFromPlayer`): the look chosen in Player's
+ * hero editor and the gear of its class. Data only: the viewport stacks the layers.
  */
 import {
+  CLASS_GEAR,
   HERO_CATALOGUE,
   HERO_SLOTS,
+  heroCombatPieces,
   heroSheetUrl,
+  resolveAppearance,
+  type HeroAppearance as PlayerHeroAppearance,
   type HeroPage,
   type HeroPiece,
   type HeroSlot,
   type HeroStyles,
 } from "~/features/player/appearance";
+import type { HeroClassCode } from "~/features/player/types";
 import type { Direction } from "../types";
 import type { AnimatedSprite } from "./sprites";
 
@@ -32,12 +36,18 @@ export const HERO_SHEET = { width: 512, height: 512, cell: 64 } as const;
  * weapon in one hand and a shield, a bow and a quiver, or a polearm in both hands. Their
  * rows and cells are laid out alike (see `heroSprite`).
  */
-export const HERO_STANCES = ["pONE2", "pBOW2", "pPOL2"] as const satisfies readonly HeroPage[];
+export const HERO_STANCES = [
+  "pONE2",
+  "pBOW2",
+  "pPOL2",
+] as const satisfies readonly HeroPage[];
 
 export type HeroStance = (typeof HERO_STANCES)[number];
 
 /** Every slot but the off hand, which a polearm leaves empty. */
-type HeroWardrobe = Record<Exclude<HeroSlot, "shield">, HeroStyles> & { shield?: HeroStyles };
+type HeroWardrobe = Record<Exclude<HeroSlot, "shield">, HeroStyles> & {
+  shield?: HeroStyles;
+};
 
 /**
  * What a hero of each fighting style can wear: every piece its page has. Typed without a
@@ -54,62 +64,62 @@ export interface HeroAppearance {
   stance: HeroStance;
   body: HeroPiece;
   outfit: HeroPiece;
-  hair: HeroPiece;
+  /** Bald when null. */
+  hair: HeroPiece | null;
   /** Bare-headed when null. */
   hat: HeroPiece | null;
   weapon: HeroPiece;
-  /** A shield, or a quiver with a bow; null with a polearm, and with one wand in two. */
+  /** A shield, or a quiver with a bow; null when the off hand is free. */
   shield: HeroPiece | null;
 }
 
-/** One hero in two wears a hat. */
-const HAT_CHANCE = 0.5;
+/** The class and look of a hero as Dungeon passes them on: codes of another service, unchecked. */
+type ReceivedLook = Partial<Record<keyof PlayerHeroAppearance | "classCode", unknown>>;
 
-/** One wand in two is held without a shield: the other hand is free for the spells. */
-const WAND_SHIELD_CHANCE = 0.5;
-
-/** A hero drawn at random: a fighting style, then a piece and a colour for each slot. */
-export function randomHeroAppearance(
-  random: () => number = Math.random,
+/**
+ * The hero of a run as the fights draw it (`heroCombatPieces`): the skin and hair chosen in
+ * Player's hero editor, and the headwear, outfit, weapon and shield of its class.
+ *
+ * A missing look, or an unknown skin, hair style or colour, falls back field by field to
+ * Player's default look, and an unknown class to the warrior's gear: never a broken sprite.
+ */
+export function heroAppearanceFromPlayer(
+  chosen: ReceivedLook | null | undefined,
 ): HeroAppearance {
-  const stance = HERO_STANCES[Math.floor(random() * HERO_STANCES.length)]!;
-  const wardrobe = HERO_WARDROBES[stance];
-  const pick = (styles: HeroStyles): HeroPiece => {
-    const names = Object.keys(styles);
-    const style = names[Math.floor(random() * names.length)]!;
-    return { style, variant: 1 + Math.floor(random() * styles[style]!) };
+  const pieces = heroCombatPieces(
+    chosen?.classCode as HeroClassCode | undefined,
+    chosen as Partial<PlayerHeroAppearance> | null,
+  );
+  const pieceOf = (slot: HeroSlot) =>
+    pieces.find((layer) => layer.slot === slot)?.piece ?? null;
+  return {
+    stance: "pONE2",
+    // Every hero has a body, an outfit and a weapon.
+    body: pieceOf("body")!,
+    outfit: pieceOf("outfit")!,
+    hair: pieceOf("hair"),
+    hat: pieceOf("hat"),
+    weapon: pieceOf("weapon")!,
+    shield: pieceOf("shield"),
   };
-  const body = pick(wardrobe.body);
-  const outfit = pick(wardrobe.outfit);
-  const hair = pick(wardrobe.hair);
-  const hat = random() < HAT_CHANCE ? pick(wardrobe.hat) : null;
-  const weapon = pick(wardrobe.weapon);
-  const freeHand = weapon.style === "wand" && random() >= WAND_SHIELD_CHANCE;
-  const shield = wardrobe.shield && !freeHand ? pick(wardrobe.shield) : null;
-  return { stance, body, outfit, hair, hat, weapon, shield };
 }
 
 /**
- * The hero of a run, drawn from its id: different from one run to the next, the same on
- * every floor of a run and after a reload.
+ * The look Player sent can be drawn as it is: every code is one the client knows. When it is
+ * false, `heroAppearanceFromPlayer` falls back on part or all of the default look.
  */
-export function heroAppearanceOf(runId: string): HeroAppearance {
-  return randomHeroAppearance(seededRandom(runId));
-}
-
-/** Mulberry32, seeded with the 32-bit FNV-1a of a text. */
-function seededRandom(text: string): () => number {
-  let state = 0x811c9dc5;
-  for (const character of text) {
-    state = Math.imul(state ^ character.codePointAt(0)!, 0x01000193);
-  }
-  return () => {
-    // Wrapped to 32 bits, unsigned: the same draws as the reference's `| 0`.
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
+export function isKnownPlayerAppearance(
+  chosen: ReceivedLook | null | undefined,
+): boolean {
+  if (!chosen) return false;
+  const look = resolveAppearance(chosen as Partial<PlayerHeroAppearance>);
+  return (
+    Object.keys(CLASS_GEAR).includes(String(chosen.classCode)) &&
+    look.skinTone === chosen.skinTone &&
+    look.hairStyle === chosen.hairStyle &&
+    // A bald hero has no hair colour to check.
+    (look.hairStyle === "bald" || look.hairColor === chosen.hairColor)
+  );
 }
 
 /** The rows of the sheets. */

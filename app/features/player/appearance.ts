@@ -206,6 +206,18 @@ export const CLASS_HEADWEAR: Readonly<Record<HeroClassCode, HeroPiece | null>> =
   mage: { style: "pnty", variant: 1 },
 };
 
+/** What each class fights with, in a fight and in the dungeon alike. */
+export const CLASS_GEAR: Readonly<
+  Record<HeroClassCode, { weapon: HeroPiece; shield: HeroPiece | null }>
+> = {
+  warrior: {
+    weapon: { style: "sw01", variant: 1 },
+    shield: { style: "sh01", variant: 1 },
+  },
+  shaman: { weapon: { style: "mc01", variant: 1 }, shield: null },
+  mage: { weapon: { style: "wand", variant: 1 }, shield: null },
+};
+
 /** The starting outfit of every hero. */
 const UNDERWEAR: HeroPiece = { style: "undi", variant: 1 };
 
@@ -257,6 +269,25 @@ export function heroLayerPieces(
     });
   }
   return layers;
+}
+
+/**
+ * The pieces of an armed hero: `heroLayerPieces` plus the gear of its class (a warrior's when
+ * the class is missing or unknown). The combat board and the dungeon both draw the hero from
+ * this list, so it looks the same in both: change what a hero wears or holds here only.
+ * Every piece is on the page `pONE2`.
+ */
+export function heroCombatPieces(
+  classCode: HeroClassCode | null | undefined,
+  appearance: Partial<HeroAppearance> | null | undefined,
+): { slot: HeroSlot; piece: HeroPiece }[] {
+  const { weapon, shield } =
+    (classCode ? CLASS_GEAR[classCode] : null) ?? CLASS_GEAR.warrior;
+  return [
+    ...heroLayerPieces(classCode, appearance),
+    { slot: "weapon", piece: weapon },
+    ...(shield ? [{ slot: "shield" as const, piece: shield }] : []),
+  ];
 }
 
 /** Sheet URLs of a hero, back to front (page `p1`). */

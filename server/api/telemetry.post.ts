@@ -1,19 +1,11 @@
-import { safeRoute, writeApplicationLog } from "../utils/application-log";
+import { writeApplicationLog } from "../utils/application-log";
+import { toTelemetryLogEntry } from "../utils/telemetry-entry";
 
 const MAX_BODY_BYTES = 16_384;
 const MAX_EVENTS = 20;
-const VITAL_NAMES = new Set(["LCP", "INP", "CLS"]);
-const ERROR_NAMES = new Set(["window.error", "unhandledrejection", "vue.errorHandler"]);
-const RATINGS = new Set(["good", "needs-improvement", "poor"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function safeVersion(value: unknown): string | undefined {
-  return typeof value === "string" && /^[a-zA-Z0-9._-]{1,32}$/.test(value)
-    ? value
-    : undefined;
 }
 
 export default defineEventHandler(async (event) => {
@@ -54,44 +46,8 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: "Invalid telemetry" });
   }
 
-  const entries = body.events.map((value: unknown) => {
-    if (!isRecord(value)) return undefined;
-    const route = safeRoute(value.route);
-    const version = safeVersion(value.version);
-    if (!route || !version || typeof value.name !== "string") return undefined;
-
-    if (value.type === "browser-error" && ERROR_NAMES.has(value.name)) {
-      return {
-        level: "error" as const,
-        message: "Browser error reported",
-        properties: { eventType: "browser-error", name: value.name, route, version },
-      };
-    }
-    if (
-      value.type === "web-vital" &&
-      VITAL_NAMES.has(value.name) &&
-      typeof value.value === "number" &&
-      Number.isFinite(value.value) &&
-      value.value >= 0 &&
-      value.value <= 1_000_000 &&
-      typeof value.rating === "string" &&
-      RATINGS.has(value.rating)
-    ) {
-      return {
-        level: "information" as const,
-        message: "Web Vital measured",
-        properties: {
-          eventType: "web-vital",
-          name: value.name,
-          value: value.value,
-          rating: value.rating,
-          route,
-          version,
-        },
-      };
-    }
-    return undefined;
-  });
+  // ADR-FE-013: allowlisted events only (`toTelemetryLogEntry`).
+  const entries = body.events.map(toTelemetryLogEntry);
 
   if (entries.some((entry) => !entry)) {
     throw createError({ statusCode: 400, statusMessage: "Invalid telemetry" });
