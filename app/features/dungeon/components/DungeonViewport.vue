@@ -167,7 +167,16 @@ const visibleElements = computed<VisibleSprite[]>(() => {
       const sprite = isOpenedChest ? openedItemSprite(element.id) : spriteOf(element);
       return {
         key: `element-${element.id}`,
-        className: `dungeon-sprite dungeon-sprite--${sprite.sheet} dungeon-element dungeon-element--${element.type}${isOpenedChest ? " dungeon-element--opened" : ""}${element.kind ? ` dungeon-element--${element.kind}` : ""}`,
+        className: [
+          "dungeon-sprite",
+          `dungeon-sprite--${sprite.sheet}`,
+          "dungeon-element",
+          `dungeon-element--${element.type}`,
+          isOpenedChest && "dungeon-element--opened",
+          element.kind && `dungeon-element--${element.kind}`,
+        ]
+          .filter(Boolean)
+          .join(" "),
         // Mobs float out of step with one another.
         style: `${spriteStyle(sprite, element)};--delay:-${stableAnimationDelay(String(element.id)).toFixed(2)}s`,
       };
