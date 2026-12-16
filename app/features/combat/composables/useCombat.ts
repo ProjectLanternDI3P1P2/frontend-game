@@ -138,12 +138,11 @@ export function useCombat(fightId: string) {
   }
 
   function back(): void {
-    step.value =
-      step.value.kind === "target" && step.value.action.type === "Item"
-        ? { kind: "items" }
-        : step.value.kind === "target"
-          ? { kind: "fight" }
-          : { kind: "root" };
+    if (step.value.kind !== "target") {
+      step.value = { kind: "root" };
+    } else {
+      step.value = step.value.action.type === "Item" ? { kind: "items" } : { kind: "fight" };
+    }
   }
 
   function attack(): void {
