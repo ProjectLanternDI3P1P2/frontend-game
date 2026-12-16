@@ -19,14 +19,14 @@ const title = computed(() =>
 
 <template>
   <UiModal :model-value="true" :title="title" @close="$emit('close')">
-    <p
+    <output
       v-if="interaction.status === 'loading'"
       class="chest-loot__status"
-      role="status"
+      aria-label="Chest loot status"
       aria-live="polite"
     >
       Generating loot…
-    </p>
+    </output>
 
     <div
       v-else-if="interaction.status === 'error'"
@@ -76,6 +76,10 @@ const title = computed(() =>
 .chest-loot__error p,
 .chest-loot__recalled {
   margin: 0;
+}
+
+.chest-loot__status {
+  display: block;
 }
 
 .chest-loot__status,

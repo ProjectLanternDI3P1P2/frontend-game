@@ -37,15 +37,17 @@ import {
 } from "../tiles/sprites";
 import { SHEETS, themeOf } from "../tiles/tileset";
 import type { Direction, DungeonElement, MobState, Position } from "../types";
+import SandboxTilePicker from "./SandboxTilePicker.vue";
 
 function stableAnimationDelay(id: string): number {
   let hash = 0;
-  for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  for (const character of id) hash = (hash * 31 + character.codePointAt(0)!) >>> 0;
   return (hash / 0xffffffff) * 1.6;
 }
 
 const props = defineProps<{
   loaded: LoadedFloor;
+  sandbox?: boolean;
   hero: Position;
   /** Where the hero last tried to go: it faces that way. */
   facing: Direction;
@@ -71,7 +73,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openChest: [];
-  /** A click on the board, as the tile under the pointer (debug sandbox). */
+  /** A tile selected in the debug sandbox. */
   tile: [position: Position];
 }>();
 
@@ -165,7 +167,16 @@ const visibleElements = computed<VisibleSprite[]>(() => {
       const sprite = isOpenedChest ? openedItemSprite(element.id) : spriteOf(element);
       return {
         key: `element-${element.id}`,
-        className: `dungeon-sprite dungeon-sprite--${sprite.sheet} dungeon-element dungeon-element--${element.type}${isOpenedChest ? " dungeon-element--opened" : ""}${element.kind ? ` dungeon-element--${element.kind}` : ""}`,
+        className: [
+          "dungeon-sprite",
+          `dungeon-sprite--${sprite.sheet}`,
+          "dungeon-element",
+          `dungeon-element--${element.type}`,
+          isOpenedChest && "dungeon-element--opened",
+          element.kind && `dungeon-element--${element.kind}`,
+        ]
+          .filter(Boolean)
+          .join(" "),
         // Mobs float out of step with one another.
         style: `${spriteStyle(sprite, element)};--delay:-${stableAnimationDelay(String(element.id)).toFixed(2)}s`,
       };
@@ -272,26 +283,26 @@ const worldStyle = computed(
 );
 
 const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
-
-function pickTile(event: MouseEvent) {
-  const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  const { tile } = props.viewport;
-  emit("tile", {
-    x: camera.value.x + Math.floor((event.clientX - box.left) / tile),
-    y: camera.value.y + Math.floor((event.clientY - box.top) / tile),
-  });
-}
 </script>
 
 <template>
-  <!-- Mouse picking is a development-only sandbox interaction; gameplay uses the board keyboard. -->
-  <!-- eslint-disable-next-line vuejs-accessibility/click-events-have-key-events, vuejs-accessibility/no-static-element-interactions -->
   <div
     :class="['dungeon-viewport', `dungeon-viewport--${theme}`]"
     :style="viewportStyle"
-    @click="pickTile"
   >
-    <div class="dungeon-viewport__world" :style="worldStyle">
+    <SandboxTilePicker
+      v-if="sandbox"
+      :camera="camera"
+      :hero="hero"
+      :viewport="viewport"
+      :floor="loaded.floor"
+      @tile="emit('tile', $event)"
+    />
+    <div
+      class="dungeon-viewport__world"
+      :class="{ 'dungeon-viewport__world--sandbox': sandbox }"
+      :style="worldStyle"
+    >
       <div
         v-for="layer in visibleLayers"
         :key="layer.key"
@@ -395,6 +406,15 @@ function pickTile(event: MouseEvent) {
   // One look per floor (see `themeOf`): the atlases share one layout.
   &--stone {
     --atlas: url("@/assets/dongeon/atlas-stone.png");
+  }
+
+  // In the sandbox, let pointer clicks through the scenery to the picker.
+  &__world--sandbox {
+    pointer-events: none;
+
+    .dungeon-chest-prompt {
+      pointer-events: auto;
+    }
   }
 
   &__world {
@@ -649,10 +669,6 @@ function pickTile(event: MouseEvent) {
   }
 }
 
-.dungeon-element--mage {
-  transition: none;
-}
-
 // The tile a mage announced: a bright violet glow, larger than its tile, drawn over the
 // mobs so that it reads at a glance.
 .dungeon-teleport {
@@ -808,6 +824,7 @@ function pickTile(event: MouseEvent) {
 
 .dungeon-element--mage {
   --mob-hue: 230deg;
+  transition: none;
 }
 
 .dungeon-element--goblin {

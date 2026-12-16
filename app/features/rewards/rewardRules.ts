@@ -21,12 +21,9 @@ export function describeRecipient(
   heroNames: ReadonlyMap<string, string>,
   viewerPlayerId: string | null,
 ): RecipientView {
-  const owner: RecipientOwner =
-    viewerPlayerId === null || recipient.playerId === null
-      ? "unknown"
-      : recipient.playerId === viewerPlayerId
-        ? "you"
-        : "teammate";
+  let owner: RecipientOwner = "teammate";
+  if (viewerPlayerId === null || recipient.playerId === null) owner = "unknown";
+  else if (recipient.playerId === viewerPlayerId) owner = "you";
   return {
     heroId: recipient.heroId,
     heroName: heroNames.get(recipient.heroId) ?? "Unknown hero",

@@ -16,9 +16,10 @@ import {
 import type { GameSessionSnapshot, HeroSummary } from "~/features/player/types";
 import {
   CLOSED_LOBBY_REDIRECT_SECONDS,
-  closedLobbyMessage,
-  isClosedLobby,
-  joinGamePath,
+  endedSessionSummary,
+  formatEndedAt,
+  isEndedSession,
+  JOIN_GAME_PATH,
 } from "~/features/player/lobbyClosure";
 import { createIdempotencyKey } from "~/shared/utils/idempotency";
 
@@ -51,8 +52,13 @@ const { activeSessionId, resuming, resumeError, capture, clear, resume } =
     navigate: (path) => router.push(path),
   });
 
-/** Closed lobby (e.g. its hero was deleted): explain, then go back to "Join a game". */
-const isClosed = computed(() => isClosedLobby(session.value));
+/** Ended session (closed lobby, victory, defeat…): explain, then go back to "Join a game". */
+const isClosed = computed(() => isEndedSession(session.value));
+const endedSummary = computed(() =>
+  session.value && isClosed.value ? endedSessionSummary(session.value) : null,
+);
+const endedAt = computed(() => formatEndedAt(session.value?.endedAt ?? null));
+const isPaused = computed(() => session.value?.state === "Paused");
 const redirectIn = ref(CLOSED_LOBBY_REDIRECT_SECONDS);
 let redirectTimer: ReturnType<typeof setInterval> | undefined;
 watch(isClosed, (closed) => {
@@ -69,7 +75,7 @@ watch(isClosed, (closed) => {
     if (redirectIn.value > 0) return;
     clearInterval(redirectTimer);
     redirectTimer = undefined;
-    void router.replace(joinGamePath(playerId.value));
+    void router.replace(JOIN_GAME_PATH);
   }, 1000);
 });
 
@@ -162,11 +168,7 @@ onBeforeUnmount(() => {
 <template>
   <div>
     <main id="main" class="lobby-page">
-      <NuxtLink
-        :to="`/players/${encodeURIComponent(playerId)}/play`"
-        class="lobby-page__back"
-        >← Join a game</NuxtLink
-      >
+      <NuxtLink :to="JOIN_GAME_PATH" class="lobby-page__back">← Join a game</NuxtLink>
       <ActiveSessionNotice
         v-if="activeSessionId"
         class="lobby-page__resume"
@@ -178,18 +180,23 @@ onBeforeUnmount(() => {
       <p v-if="loading" class="lobby-page__notice">Loading lobby…</p>
       <p v-else-if="error" class="lobby-page__notice" role="alert">{{ error }}</p>
       <section
-        v-else-if="session && isClosed"
+        v-else-if="session && endedSummary"
         class="lobby-page__closed"
+        :class="{ 'lobby-page__closed--victory': endedSummary.isVictory }"
         role="alert"
         aria-labelledby="lobby-closed-title"
       >
-        <p class="lobby-page__eyebrow">Lobby closed</p>
-        <h1 id="lobby-closed-title">This lobby is closed</h1>
-        <p>{{ closedLobbyMessage(session) }}</p>
+        <p class="lobby-page__eyebrow">{{ endedSummary.eyebrow }}</p>
+        <h1 id="lobby-closed-title">{{ endedSummary.title }}</h1>
+        <p>{{ endedSummary.message }}</p>
+        <p v-if="endedSummary.technicalReason" class="lobby-page__hint">
+          Reason: {{ endedSummary.technicalReason }}
+        </p>
+        <p v-if="endedAt" class="lobby-page__hint">Ended on {{ endedAt }}</p>
         <p class="lobby-page__hint" aria-live="polite">
           Back to “Join a game” in {{ redirectIn }} s.
         </p>
-        <NuxtLink :to="joinGamePath(playerId)">
+        <NuxtLink :to="JOIN_GAME_PATH">
           <UiButton :size="ButtonSize.SM" :variant="ButtonVariant.PRIMARY"
             >Join a game now</UiButton
           >
@@ -236,7 +243,7 @@ onBeforeUnmount(() => {
             </article>
           </div>
           <div class="lobby-page__side">
-            <aside class="lobby-page__hero">
+            <aside class="lobby-page__hero" aria-label="Your hero">
               <p class="lobby-page__eyebrow">Your hero</p>
               <HeroPortraitPlaceholder
                 :class-code="session.members[0]?.classCode ?? 'mage'"
@@ -255,11 +262,15 @@ onBeforeUnmount(() => {
                 >Change hero</UiButton
               >
             </aside>
-            <aside class="lobby-page__actions">
+            <aside class="lobby-page__actions" aria-label="Start the run">
               <p class="lobby-page__eyebrow">Start</p>
               <h2>
                 {{
-                  session.state === "Lobby" ? "Ready for a solo run" : "Run launched"
+                  session.state === "Lobby"
+                    ? "Ready for a solo run"
+                    : isPaused
+                      ? "Game paused"
+                      : "Run launched"
                 }}
               </h2>
               <p v-if="session.state === 'Lobby'">
@@ -268,6 +279,9 @@ onBeforeUnmount(() => {
               <p v-else-if="dungeonPath">
                 Resume the dungeon to keep playing or abandon the run.
               </p>
+              <p v-else-if="isPaused">
+                Your hero stays engaged until the game resumes.
+              </p>
               <p v-else>The dungeon run is being prepared.</p>
               <NuxtLink v-if="dungeonPath" :to="dungeonPath">Resume game →</NuxtLink>
               <UiButton
@@ -275,6 +289,7 @@ onBeforeUnmount(() => {
                 :size="ButtonSize.SM"
                 :variant="ButtonVariant.PRIMARY"
                 :busy="starting"
+                data-cy="start-game"
                 :disabled="!isCreator || session.state !== 'Lobby'"
                 @click="start"
                 >{{ starting ? "Starting…" : "Start game" }}</UiButton
@@ -313,6 +328,9 @@ onBeforeUnmount(() => {
   border-left: var(--space-1) solid var(--color-danger);
   padding: var(--space-5);
   background: var(--color-surface-raised);
+}
+.lobby-page__closed--victory {
+  border-left-color: var(--color-success);
 }
 .lobby-page__closed h1,
 .lobby-page__closed p {

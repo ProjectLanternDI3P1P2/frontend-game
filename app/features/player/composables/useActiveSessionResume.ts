@@ -12,7 +12,7 @@ const COMMAND_CONFLICT = "COMMAND_CONFLICT";
 
 export interface ActiveSessionResumeDependencies {
   getSessionSnapshot(sessionId: string): Promise<GameSessionSnapshot>;
-  navigate(path: string): Promise<unknown> | unknown;
+  navigate(path: string): unknown;
 }
 
 export function runningDungeonPath(

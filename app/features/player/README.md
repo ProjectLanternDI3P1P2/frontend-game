@@ -38,12 +38,16 @@ into URLs; every view, the dungeon's included, goes through it.
 - Colours start at `v01`: `v00` is the artist's palette template.
 
 The hero list tells which open session holds a hero through `activeSession`
-(`{ id, state }`); `isEngagedInActiveSession` is derived from it. If deletion is
-blocked by a running dungeon, choose **View session**, then **Resume game** and
-**Leave → Abandon run** before retrying deletion. The deletion flow lives in
-`composables/useHeroDeletion.ts`. A closed lobby
-arrives on the lobby page as `Abandoned` (`failureReason: HeroDeleted`): the page
-explains it and goes back to "Join a game" (`lobbyClosure.ts`).
+(`{ id, state }`). The open states are `Lobby`, `Pending`, `Active` and `Paused`.
+Player derives `isEngagedInActiveSession` from this field. The deletion flow in
+`composables/useHeroDeletion.ts` closes a lobby and blocks deletion in the other
+open states. For an active or paused run, choose **View session**, then
+**Resume game** and **Leave → Abandon run** before retrying deletion.
+
+For a terminal state (`Completed`, `Defeated`, `Abandoned` or `Failed`, see
+`sessionState.ts`), the lobby page explains the ending using `failureReason`
+and `endedAt`, then returns to "Join a game" (`lobbyClosure.ts`). For example,
+`HeroDeleted` means that deleting a hero closed the lobby.
 
 A hero can only be in one open session. When `CreateSoloLobby` or `ChangeSessionHero` is refused with
 `COMMAND_CONFLICT` and an `activeSessionId`, `PlayerHubClient` throws a `PlayerCommandRejectedError`

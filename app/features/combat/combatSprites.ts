@@ -6,7 +6,7 @@
  * Monsters are drawn from the art team's sheets already in the repository: the slimes and
  * bats of `objects.png`, and `placeholder_mob.png`. Each monster type of the Combat
  * service (its `spriteKey`, from the seeded `ImageUrl`) picks one of them, a size and a
- * tint. TODO(art): give each monster type its own animated sheet — adding one is one entry
+ * tint. Art backlog: give each monster type its own animated sheet — adding one is one entry
  * in `MONSTER_LOOKS` and one line in `SHEETS`.
  *
  * Heroes are drawn from their Player look by `CombatHeroSprite.vue`: only their box is here.

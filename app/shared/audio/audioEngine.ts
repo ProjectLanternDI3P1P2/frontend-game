@@ -38,7 +38,9 @@ export const AUDIO_PREFERENCES_KEY = "lantern.audio";
  * a redirect.
  */
 export function audioBaseUrl(appBaseUrl: string): string {
-  return `${appBaseUrl.replace(/\/+$/, "")}/audio`;
+  let end = appBaseUrl.length;
+  while (end > 0 && appBaseUrl[end - 1] === "/") end--;
+  return `${appBaseUrl.slice(0, end)}/audio`;
 }
 
 /** The formats, in order of preference. */
@@ -266,11 +268,9 @@ export class AudioEngine {
   }
 
   private supportedExtension(): string | null {
-    if (this.extension === undefined) {
-      this.extension =
-        FORMATS.find((format) => this.deps.canPlayType(format.mime) !== "")
-          ?.extension ?? null;
-    }
+    this.extension ??=
+      FORMATS.find((format) => this.deps.canPlayType(format.mime) !== "")?.extension ??
+      null;
     return this.extension;
   }
 }

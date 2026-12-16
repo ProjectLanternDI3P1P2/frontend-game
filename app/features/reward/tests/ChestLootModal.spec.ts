@@ -52,7 +52,7 @@ describe("ChestLootModal", () => {
     expect(wrapper.get('[role="dialog"]').attributes("aria-label")).toBe(
       "Opening chest",
     );
-    expect(wrapper.get('[role="status"]').text()).toContain("Generating loot");
+    expect(wrapper.get("output").text()).toContain("Generating loot");
     expect(wrapper.text()).not.toContain("Réessayer");
 
     await wrapper.setProps({

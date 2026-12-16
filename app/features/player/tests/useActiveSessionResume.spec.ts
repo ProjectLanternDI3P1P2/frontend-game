@@ -19,6 +19,10 @@ const snapshot = (overrides: Partial<GameSessionSnapshot>): GameSessionSnapshot 
   dungeonRunId: null,
   dungeonSeed: null,
   failureReason: null,
+  createdAt: "2026-12-15T10:00:00Z",
+  startedAt: null,
+  lastActiveAt: null,
+  endedAt: null,
   alreadyExists: false,
   ...overrides,
 });
@@ -54,20 +58,25 @@ describe("resumePath", () => {
     );
   });
 
-  it("does not offer to resume an abandoned dungeon from the lobby", () => {
-    expect(
-      runningDungeonPath(
-        PLAYER,
-        snapshot({ state: "Abandoned", dungeonRunId: "run-1" }),
-      ),
-    ).toBeNull();
-  });
+  it.each(["Pending", "Completed", "Defeated", "Abandoned", "Failed"] as const)(
+    "keeps a %s session in the lobby even when it has a run ID",
+    (state) => {
+      const session = snapshot({ state, dungeonRunId: "run-1" });
+      expect(runningDungeonPath(PLAYER, session)).toBeNull();
+      expect(resumePath(PLAYER, session)).toBe(
+        "/players/player%201/play/lobbies/session-1",
+      );
+    },
+  );
 
-  it("falls back to the lobby page when the run is not known yet", () => {
-    expect(resumePath(PLAYER, snapshot({ state: "Active" }))).toBe(
-      "/players/player%201/play/lobbies/session-1",
-    );
-  });
+  it.each(["Active", "Paused"] as const)(
+    "falls back to the lobby when a %s session has no run ID",
+    (state) => {
+      expect(resumePath(PLAYER, snapshot({ state }))).toBe(
+        "/players/player%201/play/lobbies/session-1",
+      );
+    },
+  );
 });
 
 describe("useActiveSessionResume", () => {

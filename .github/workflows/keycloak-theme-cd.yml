@@ -168,6 +168,8 @@ jobs:
                 echo "Harbor scan did not succeed for ${digest}" >&2
                 exit 1
                 ;;
+              *)
+                ;;
             esac
             sleep 10
           done

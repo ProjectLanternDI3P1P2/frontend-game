@@ -36,9 +36,9 @@ services:
       dockerfile: Dockerfile.dev
       secrets: !reset []
       additional_contexts:
+        player-contracts: ../player-backend
         reward-contracts: ../reward-backend
         combat-contracts: ../combat-backend
-        player-contracts: ../player-backend
         leaderboard-contracts: ../leaderboard-backend
   reward:
     extends: { file: compose.backend.yaml, service: reward }

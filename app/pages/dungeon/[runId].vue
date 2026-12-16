@@ -15,6 +15,7 @@ import {
   directionForKey,
 } from "~/features/dungeon/dungeonRules";
 import { SANDBOX_SEED } from "~/features/dungeon/seed";
+import { JOIN_GAME_PATH } from "~/features/player/lobbyClosure";
 import type { Direction, EnemyKindName, Position } from "~/features/dungeon/types";
 import { PlayerHubClient, playerHubUrl } from "~/features/player/api/playerHub";
 import ChestLootModal from "~/features/reward/components/ChestLootModal.vue";
@@ -171,10 +172,9 @@ const encounterMessage = computed(() => {
   if (waitingForOutcome.value) return "The result of the fight is being recorded…";
   if (!current || current.status === "resolved" || current.status === "active")
     return null;
-  const foes =
-    current.trigger === "boss"
-      ? "the boss"
-      : `${current.mobIds.length} monster${current.mobIds.length > 1 ? "s" : ""}`;
+  const count = current.mobIds.length;
+  const plural = count > 1 ? "s" : "";
+  const foes = current.trigger === "boss" ? "the boss" : `${count} monster${plural}`;
   return current.status === "pending"
     ? `A fight against ${foes} is starting…`
     : `The fight against ${foes} could not start: the combat service is unavailable.`;
@@ -240,7 +240,7 @@ async function copyShareLink() {
   if (!run.value) return;
   // Resolved by the router, so that the link carries the base path of the game.
   const { href } = router.resolve({
-    path: "/players/play",
+    path: JOIN_GAME_PATH,
     query: { seed: run.value.seed },
   });
   const url = `${window.location.origin}${href}`;
@@ -270,13 +270,15 @@ async function copyShareLink() {
         class="dungeon-page__board"
         role="application"
         aria-label="Dungeon"
+        data-cy="dungeon-view"
         aria-describedby="dungeon-help"
-        tabindex="0"
+        :tabindex="0"
         @keydown="onKeydown"
       >
         <!-- NOSONAR -->
         <DungeonViewport
           :loaded="loaded"
+          :sandbox="isSandbox"
           :hero="hero"
           :facing="facing"
           :appearance="appearance"
@@ -295,7 +297,7 @@ async function copyShareLink() {
       </div>
 
       <fieldset v-if="isSandbox" class="dungeon-page__panel dungeon-page__sandbox">
-        <legend>Sandbox: click a tile to spawn</legend>
+        <legend>Sandbox: click a tile or use Tab, arrows and Enter</legend>
         <label v-for="kind in MOB_KINDS" :key="kind">
           <input
             v-model="spawnKind"
@@ -384,7 +386,6 @@ async function copyShareLink() {
         <div
           v-if="encounterMessage"
           class="dungeon-page__panel dungeon-page__encounter"
-          role="status"
           aria-live="polite"
         >
           <p>{{ encounterMessage }}</p>

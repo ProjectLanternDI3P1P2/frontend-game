@@ -35,7 +35,7 @@ export interface HeroSummary {
   activeSession?: HeroActiveSession | null;
 }
 
-/** The open session a hero is engaged in. */
+/** The open session a hero is engaged in (see `isOpenSessionState`). */
 export interface HeroActiveSession {
   id: string;
   state: GameSessionState;
@@ -106,16 +106,22 @@ export interface HeroSheet {
 }
 
 /**
- * `Abandoned`: the lobby was closed before its run started, for instance because one of its
- * heroes was deleted (US-PLAYER-10); `failureReason` then names the cause (`HeroDeleted`).
+ * Lifecycle of a game session, as returned by Player (`None` is never sent, so it is not typed).
+ * - Open (the heroes stay engaged): `Lobby`, `Pending` (run being created), `Active`, `Paused`.
+ *   Player does not produce `Pending` and `Paused` yet.
+ * - Terminal (no transition leaves them): `Completed` (dungeon won), `Defeated` (heroes
+ *   beaten), `Abandoned` (for instance a lobby closed because a hero was deleted, US-PLAYER-10)
+ *   and `Failed` (technical failure).
  */
 export type GameSessionState =
   | "Lobby"
+  | "Pending"
   | "Active"
   | "Paused"
-  | "Failed"
-  | "Pending"
-  | "Abandoned";
+  | "Completed"
+  | "Defeated"
+  | "Abandoned"
+  | "Failed";
 
 export interface SessionHero {
   id: string;
@@ -133,6 +139,16 @@ export interface GameSessionSnapshot {
   members: SessionHero[];
   dungeonRunId: string | null;
   dungeonSeed: string | null;
+  /**
+   * Why the session ended, whatever the terminal state (`Victory`, `Defeat`, `PlayerAbandoned`,
+   * a technical reason for `Failed`); null while it is open. Not always an error.
+   */
   failureReason: string | null;
+  /** ISO dates: `createdAt` is always set; the others are null until the matching event. */
+  createdAt: string;
+  startedAt: string | null;
+  lastActiveAt: string | null;
+  /** Set for a terminal state only. */
+  endedAt: string | null;
   alreadyExists: boolean;
 }
