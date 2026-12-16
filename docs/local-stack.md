@@ -198,12 +198,14 @@ interactives en HTML statique contenant une configuration obsolète. Une future
 route statique doit explicitement déclarer `prerender: true` et utiliser les
 valeurs portables par défaut : Gateway `/` et Keycloak `/auth`.
 
-La configuration suit les dépendances cibles : Player → Dungeon ; Dungeon →
-Combat et Rewards ; Combat → Player, Rewards et Dungeon. Chaque adresse gRPC
-utilise le port interne 8081 et possède un timeout configurable. Reward et
-Progression n'ont pas de dépendance gRPC sortante dans cette matrice.
-Les anciennes variables communes `Grpc__Player__Address` et les paramètres
-Placeholder ont été retirés du Compose.
+### Communications gRPC
+
+Les services utilisent le port interne 8081. La [matrice gRPC](communications-configuration.md#matrice-grpc-cible)
+détaille les appels entre services. Pour calculer les rangs personnels,
+Leaderboard appelle `PlayerIdentityService.ResolvePlayerId` sur
+`Grpc__Player__Address=http://player:8081`. Player traduit le sujet Keycloak en
+identifiant interne du joueur. Les profils des héros restent accessibles en
+HTTP via `PlayerApi__BaseAddress=http://player:8080`.
 
 ### XP de combat et progression du donjon
 
@@ -288,6 +290,46 @@ Sous Windows PowerShell, utiliser `curl.exe` pour ces commandes.
 En mode sans fronts, utiliser `http://localhost:8088` pour les vérifications
 API/SignalR ; les deux endpoints frontend `/healthz` ne sont pas disponibles.
 
+## Tests end-to-end
+
+La suite Cypress tourne contre la variante sans les fronts : Traefik, Keycloak,
+PostgreSQL, RabbitMQ, Player, Combat, Dungeon et Reward. Leaderboard n'est ni
+construit ni démarré. Le jeu est servi depuis son build Nuxt sur le port 3000.
+Les décisions sont dans [e2e/README.md](e2e/README.md).
+
+Depuis `frontend-game`, avec Python 3.12 (`py` sous Windows) :
+
+```sh
+docker compose -f compose.backend.dev.yaml build player combat dungeon reward
+npm run build
+python3 scripts/e2e/e2e_parallel.py backends
+python3 scripts/e2e/e2e_parallel.py tests --spec cypress/e2e/play-solo-run.cy.ts
+```
+
+Pour voir les tests tourner dans le navigateur, `open` remplace `tests` : il prépare
+la même stack puis ouvre l'application Cypress, où l'on choisit la spec à lancer.
+Il marque une pause d'1 s après chaque action (visit, click, type…) pour suivre le
+test à l'écran : `--slow-mo 500` la change, `--slow-mo 0` la retire. `tests` accepte
+la même option, sans pause par défaut.
+
+```sh
+python3 scripts/e2e/e2e_parallel.py backends
+python3 scripts/e2e/e2e_parallel.py open
+```
+
+- `backends` lance la stack en arrière-plan et rend la main tout de suite ;
+  `tests` attend que les huit services soient sains, active le password grant
+  sur le client `lantern-public` (stack E2E uniquement), démarre le front puis
+  Cypress.
+- Ports : front 3000 (jeu sous `/game/`), Traefik 8088, Keycloak 8081.
+- Chaque test crée son propre utilisateur Keycloak : aucune base n'est vidée.
+  Pour repartir de zéro : `docker compose -f compose.backend.dev.yaml down -v`.
+- Logs : `cypress/results/workers/worker-0/` (`backend.log`, `frontend.log`,
+  `cypress.log`) et captures dans `cypress/results/screenshots/`.
+- `tests` et `open` arrêtent le front en sortant. Si le port 3000 est déjà pris,
+  ils s'arrêtent tout de suite au lieu de tester un autre serveur.
+- Sans `--spec`, `tests` lance toutes les specs dans un même run.
+
 ## Portée et écarts actuels
 
 - ADR-GLOB-002, 003, 005 et 010 : RabbitMQ, entrée unique, bases possédées par
@@ -310,8 +352,10 @@ API/SignalR ; les deux endpoints frontend `/healthz` ne sont pas disponibles.
 
 Pour essayer les contrats avant leur publication, utiliser les branches
 correspondantes des dépôts voisins et les `Dockerfile.dev`. Compose fournit à
-Player, Combat et Reward le contexte `dungeon-contracts` et à Leaderboard le
-contexte `reward-contracts`. Ces builds ne nécessitent pas
+Player, Combat et Reward le contexte `dungeon-contracts`. Leaderboard utilise
+`reward-contracts` et `player-contracts`. Le dépôt voisin `../player-backend`
+doit fournir `Player.Contracts` 8.0.0 avec `ResolvePlayerId`.
+Ces builds ne nécessitent pas
 `GITHUB_PACKAGES_CREDENTIALS`. Relancer la construction après un changement
 de code ou de contrat.
 

@@ -63,6 +63,12 @@ export class PlayerHubClient {
     );
   }
 
+  async abandonSession(sessionId: string): Promise<GameSessionSnapshot> {
+    return this.accept(
+      await this.hub.invoke<SessionAcknowledgement>("AbandonSession", { sessionId }),
+    );
+  }
+
   async changeSessionHero(command: {
     commandId: string;
     sessionId: string;

@@ -20,6 +20,17 @@ const createLobby = () =>
 describe("PlayerHubClient refusals", () => {
   beforeEach(() => invoke.mockReset());
 
+  it("requests abandonment of the current session and propagates a refusal", async () => {
+    invoke.mockResolvedValue({
+      accepted: false,
+      error: { code: "COMMAND_FAILED", message: "Please retry." },
+    });
+    const hub = new PlayerHubClient("wss://gateway/hubs/player", vi.fn());
+
+    await expect(hub.abandonSession("session-1")).rejects.toThrow("Please retry.");
+    expect(invoke).toHaveBeenCalledWith("AbandonSession", { sessionId: "session-1" });
+  });
+
   it("carries the code and the active session of a conflict", async () => {
     invoke.mockResolvedValue({
       accepted: false,
