@@ -168,7 +168,7 @@ onMounted(load);
     <p v-else-if="loading" class="hero-creation__loading" aria-live="polite">
       Preparing your hero…
     </p>
-    <section v-else-if="isAtHeroLimit" class="hero-creation__limit" role="status">
+    <section v-else-if="isAtHeroLimit" class="hero-creation__limit" aria-live="polite">
       <p>Your roster already contains {{ MAX_HEROES }} heroes.</p>
       <NuxtLink :to="heroesPath">
         <UiButton>Back to my heroes</UiButton>
