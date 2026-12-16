@@ -266,11 +266,9 @@ export class AudioEngine {
   }
 
   private supportedExtension(): string | null {
-    if (this.extension === undefined) {
-      this.extension =
-        FORMATS.find((format) => this.deps.canPlayType(format.mime) !== "")
-          ?.extension ?? null;
-    }
+    this.extension ??=
+      FORMATS.find((format) => this.deps.canPlayType(format.mime) !== "")?.extension ??
+      null;
     return this.extension;
   }
 }
