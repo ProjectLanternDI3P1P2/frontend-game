@@ -25,7 +25,7 @@ done
 rabbitmqctl import_definitions "$leaderboard_definitions"
 rabbitmqctl import_definitions /etc/lantern-rabbitmq/definitions.json
 
-# Scope the collector to consumption. Refresh its password when the local environment changes.
+# Leaderboard consumes raw events and combat XP and can publish only to progression.events.
 : "${LEADERBOARD_RABBITMQ_PASSWORD:?Leaderboard RabbitMQ password is required}"
 users=$(rabbitmqctl -q list_users)
 if ! printf '%s\n' "$users" | cut -f1 | grep -Fxq "$leaderboard_user"; then
@@ -33,15 +33,33 @@ if ! printf '%s\n' "$users" | cut -f1 | grep -Fxq "$leaderboard_user"; then
 elif ! rabbitmqctl -q authenticate_user "$leaderboard_user" "$LEADERBOARD_RABBITMQ_PASSWORD" >/dev/null 2>&1; then
   rabbitmqctl -q change_password "$leaderboard_user" "$LEADERBOARD_RABBITMQ_PASSWORD"
 fi
-rabbitmqctl -q set_permissions -p / "$leaderboard_user" '^$' '^$' '^leaderboard[.]raw-events$'
+rabbitmqctl -q set_permissions -p / "$leaderboard_user" \
+  '^$' '^progression[.]events$' '^leaderboard[.](raw-events|combat-xp)$'
 
 # The import can complete asynchronously; do not release dependent APIs early.
 attempt=0
 while :; do
   queue_names=$(rabbitmqctl -q --timeout 5 list_queues name)
   all_ready=true
-  for queue in player.events.v1 player.events.v1.dead rewards.events.v1 rewards.events.v1.dead leaderboard.raw-events leaderboard.raw-events.dead; do
-    if ! printf '%s\n' "$queue_names" | grep -Fxq "$queue"; then
+  for queue in player.events.v1 rewards.events.v1 leaderboard.raw-events \
+    reward.combat-resolved leaderboard.combat-xp player.level-up; do
+    for name in "$queue" "$queue.dead"; do
+      if ! printf '%s\n' "$queue_names" | grep -Fxq "$name"; then
+        all_ready=false
+      fi
+    done
+  done
+
+  # A queue can exist before its binding. In particular a level-up also routes to
+  # raw-events, so a publisher confirmation alone cannot prove Player received it.
+  bindings=$(rabbitmqctl -q --timeout 5 list_bindings source_name destination_name routing_key)
+  routes=$(printf '%s\n' "$bindings" | awk 'NF == 3 { print $1, $2, $3 }')
+  for route in \
+    'dungeon.progression reward.combat-resolved dungeon.combat-resolved.v1' \
+    'rewards.progression leaderboard.combat-xp rewards.combat-xp.v1' \
+    'progression.events player.level-up progression.level-up.v1' \
+    'progression.events leaderboard.raw-events #'; do
+    if ! printf '%s\n' "$routes" | grep -Fxq "$route"; then
       all_ready=false
     fi
   done
@@ -50,7 +68,7 @@ while :; do
   fi
   attempt=$((attempt + 1))
   if [ "$attempt" -ge 60 ]; then
-    echo "RabbitMQ topology import did not finish" >&2
+    echo "Missing RabbitMQ queues or bindings. Check LEADERBOARD_RABBITMQ_DEFINITIONS for combat progression routes." >&2
     exit 1
   fi
   sleep 2

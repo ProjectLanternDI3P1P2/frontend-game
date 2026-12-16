@@ -155,15 +155,13 @@ export function useCombat(fightId: string) {
   }
 
   function useItem(item: CombatItem): void {
-    chooseTarget({ type: "Item", item });
+    const actor = hero.value;
+    if (actor)
+      void act({ type: "Item", itemId: item.itemId, targetId: actor.combatantId });
   }
 
   function defend(): Promise<void> {
     return act({ type: "Defend" });
-  }
-
-  function flee(): Promise<void> {
-    return act({ type: "Flee" });
   }
 
   function pass(): Promise<void> {
@@ -176,7 +174,7 @@ export function useCombat(fightId: string) {
     const candidates = targetsFor(fight.value, action);
     if (candidates === null) {
       void act(toRequest(action));
-    } else if (candidates.length === 1 && action.type !== "Item") {
+    } else if (candidates.length === 1) {
       void act(toRequest(action, candidates[0]));
     } else {
       step.value = { kind: "target", action };
@@ -310,7 +308,6 @@ export function useCombat(fightId: string) {
     useAbility,
     useItem,
     defend,
-    flee,
     pickTarget,
   };
 }

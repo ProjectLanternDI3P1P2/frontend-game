@@ -9,7 +9,6 @@ const snapshot = (overrides: Partial<CombatSnapshotWire> = {}): CombatSnapshotWi
   trigger: "collision",
   status: "active",
   result: null,
-  canFlee: true,
   floor: 2,
   turn: {
     number: 3,
@@ -35,6 +34,9 @@ const snapshot = (overrides: Partial<CombatSnapshotWire> = {}): CombatSnapshotWi
       speed: 9,
       state: "active",
       isDefending: false,
+      items: [
+        { itemId: "run-stack", name: "Potion", category: "Consumable", quantity: 2 },
+      ],
       abilities: [
         {
           code: "warrior-strike",
@@ -87,6 +89,10 @@ describe("toFight", () => {
 
     expect(fight.fightId).toBe("combat-1");
     expect(fight.dungeonRunId).toBe("run-1");
+    expect(fight.heroes[0]?.items).toEqual([
+      { itemId: "run-stack", name: "Potion", category: "Consumable", quantity: 2 },
+    ]);
+    expect(fight.monsters[0]?.items).toEqual([]);
     expect(fight.floor).toBe(2);
     expect(fight.activeCombatantId).toBe("hero-f");
     expect(fight.deadlineUtc).toBe("2026-11-26T10:00:30Z");
@@ -112,7 +118,6 @@ describe("toFight", () => {
   it.each([
     ["victory", "Victory"],
     ["defeat", "Defeat"],
-    ["fled", "Fled"],
   ] as const)("maps a finished %s", (result, status) => {
     const fight = toFight(snapshot({ status: "finished", result, turn: null }), []);
 
@@ -121,10 +126,19 @@ describe("toFight", () => {
     expect(fight.deadlineUtc).toBeNull();
   });
 
+  it("maps the active effects, and none from a service that does not send them", () => {
+    const wire = snapshot();
+    const rage = { id: "e1", name: "Rage", kind: "Buff" as const, remainingTurns: 3 };
+    wire.fighters[0]!.effects = [rage];
+
+    const fight = toFight(wire, []);
+
+    expect(fight.heroes[0]?.effects).toEqual([rage]);
+    expect(fight.monsters[0]?.effects).toEqual([]);
+  });
+
   it("maps a boss fight", () => {
-    expect(toFight(snapshot({ trigger: "boss", canFlee: false }), []).encounter).toBe(
-      "Boss",
-    );
+    expect(toFight(snapshot({ trigger: "boss" }), []).encounter).toBe("Boss");
   });
 
   it("turns camelCase event types into the screen's event types", () => {

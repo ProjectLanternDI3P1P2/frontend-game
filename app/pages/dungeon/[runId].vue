@@ -245,6 +245,7 @@ async function copyShareLink() {
         <!-- NOSONAR -->
         <DungeonViewport
           :loaded="loaded"
+          :sandbox="isSandbox"
           :hero="hero"
           :facing="facing"
           :appearance="appearance"
@@ -263,7 +264,7 @@ async function copyShareLink() {
       </div>
 
       <fieldset v-if="isSandbox" class="dungeon-page__panel dungeon-page__sandbox">
-        <legend>Sandbox: click a tile to spawn</legend>
+        <legend>Sandbox: click a tile or use Tab, arrows and Enter</legend>
         <label v-for="kind in MOB_KINDS" :key="kind">
           <input
             v-model="spawnKind"

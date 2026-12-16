@@ -122,7 +122,7 @@ export function buildGatewayUrl(
     service === "player" || service === "rewards"
       ? `/api/${service}/${apiVersion}/${servicePath.join("/")}`
       : `/api/${apiVersion}/${normalisedPath}`;
-  const url = new URL(`${normalisedBase}${apiPath}`, "http://local-gateway.invalid");
+  const url = new URL(`${normalisedBase}${apiPath}`, "https://local-gateway.invalid");
 
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined) url.searchParams.set(key, String(value));

@@ -27,6 +27,12 @@ describe("buildGatewayUrl", () => {
     );
   });
 
+  it("keeps proxy prefixes and encoded queries relative to the current origin", () => {
+    expect(buildGatewayUrl("/proxy/", "v1", "public/search", { q: "a & b" })).toBe(
+      "/proxy/api/v1/public/search?q=a+%26+b",
+    );
+  });
+
   it("builds a versioned route", () => {
     expect(buildGatewayUrl("http://gw.test", "v1", "public/universe")).toBe(
       "http://gw.test/api/v1/public/universe",

@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.9.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.8.0...v0.9.0) (2026-12-15)
+
+
+### Added
+
+* **dev:** wire combat XP and dungeon progression in local Compose ([9051890](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/90518904980f3c68c9805e7578697211688340c8))
+
+## [0.8.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.7.0...v0.8.0) (2026-12-15)
+
+
+### Added
+
+* **combat:** display run inventory and use potions on the active hero (US1.2) ([c499c69](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/c499c6908dcebc912c59cec3e9eda097eb40b805))
+* **combat:** show the active buffs and debuffs of the heroes ([6130946](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/61309467b1b75ab6a839991d0934ee39dce52722))
+* **combat:** show the active buffs and debuffs of the heroes (US3.3) ([5c30b43](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/5c30b4335d86d7b7c18d095a34d43d808829df58))
+
+
+### Fixed
+
+* **combat:** remove the way to flee a fight ([5ef1954](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/5ef1954c2f9a531752f7e7d57758bc3eeae741f4))
+* **combat:** remove the way to flee a fight (AB[#732](https://github.com/ProjectLanternDI3P1P2/frontend-game/issues/732)) ([0dc0eb5](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/0dc0eb528efa1c289d87bc53bef9c53781a8e1b4))
+
+## [0.7.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.6.2...v0.7.0) (2026-12-15)
+
+
+### Added
+
+* **dungeon:** remove the temporary launcher page ([65ee594](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/65ee594b92054aaef659ddc5046c6104b755b713))
+* **dungeon:** remove the temporary launcher page ([024328f](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/024328fecf1b01955de13e812fee6dbc0e111b92))
+
+
+### Fixed
+
+* **dungeon:** share a link that opens the lobby ([aa3c8b1](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/aa3c8b13b0d7d00015bc8c70c9940d8d411ac00c))
+
 ## [0.6.2](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.6.1...v0.6.2) (2026-12-14)
 
 
