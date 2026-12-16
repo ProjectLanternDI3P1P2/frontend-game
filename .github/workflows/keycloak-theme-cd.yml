@@ -66,6 +66,7 @@ jobs:
     runs-on: lantern-k3s-builders
     outputs:
       deploy_tag: ${{ steps.image.outputs.deploy_tag }}
+      digest: ${{ steps.artifact.outputs.digest }}
     steps:
       - name: Compute immutable tags
         id: image
@@ -223,6 +224,7 @@ jobs:
               client_payload: {
                 image: process.env.IMAGE,
                 tag: '${{ needs.publish.outputs.deploy_tag }}',
+                digest: '${{ needs.publish.outputs.digest }}',
                 source_repository: context.repo.owner + '/' + context.repo.repo,
                 source_revision: context.sha
               }
