@@ -15,7 +15,7 @@ const { state, load } = useRunRewards(() => props.runId);
 <template>
   <section v-if="state.status !== 'idle'" :aria-labelledby="titleId">
     <h2 :id="titleId">Group rewards</h2>
-    <output v-if="state.status === 'loading'">Loading rewards…</output>
+    <output v-if="state.status === 'loading'" aria-label="Rewards status">Loading rewards…</output>
     <p v-else-if="state.status === 'unavailable'" role="alert">
       Récompenses indisponibles
     </p>

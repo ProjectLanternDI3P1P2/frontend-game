@@ -22,6 +22,7 @@ const title = computed(() =>
     <output
       v-if="interaction.status === 'loading'"
       class="chest-loot__status"
+      aria-label="Chest loot status"
       aria-live="polite"
     >
       Generating loot…
