@@ -79,6 +79,8 @@ export const TIMING = {
   cast: 380,
   knockOut: 650,
   pause: 160,
+  /** The player discovers the scene before faster monsters strike first. */
+  opening: 700,
   /** The freeze of a critical hit, before the target reacts. */
   hitStop: 110,
 } as const;
