@@ -75,6 +75,10 @@ spell gathers a magic circle under its caster, then a fireball flies across the 
 a ring of frost bursts over every monster. Heavy hits shake the board, knocked-out
 monsters flicker and melt into smoke, the party cheers on a victory.
 
+Monsters faster than every hero play before the first command: the service resolves
+their blows when it creates the fight, and the screen stages them on arrival
+(`openingGauges`) as long as no hero has acted.
+
 Animations follow `prefers-reduced-motion` by default (ADR-FE-015), and the
 "Animations" switch in the HUD lets the player choose: many systems turn reduced motion
 on without the player knowing. Reduced, the same beats play four times faster, without
