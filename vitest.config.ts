@@ -10,7 +10,8 @@ import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
-  plugins: [vue()],
+  // Public files (`/media/...`) stay plain URLs: importing them fails on Windows.
+  plugins: [vue({ template: { transformAssetUrls: { includeAbsolute: false } } })],
   resolve: {
     alias: {
       "~": fileURLToPath(new URL("./app", import.meta.url)),
