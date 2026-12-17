@@ -58,6 +58,7 @@ export function createInventoryApi(client: GatewayClient) {
         {
           idempotencyKey,
         },
+        { idempotent: true },
       );
     },
 

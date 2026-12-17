@@ -34,9 +34,11 @@ describe("Inventory API", () => {
       `${base}/items/item%201/equipment`,
     );
     expect(gateway.delete).toHaveBeenNthCalledWith(2, `${base}/items/item%201`);
-    expect(gateway.post).toHaveBeenCalledWith(`${base}/items/item%201/consume`, {
-      idempotencyKey: "key-1",
-    });
+    expect(gateway.post).toHaveBeenCalledWith(
+      `${base}/items/item%201/consume`,
+      { idempotencyKey: "key-1" },
+      { idempotent: true },
+    );
   });
 });
 
