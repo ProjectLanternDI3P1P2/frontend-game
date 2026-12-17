@@ -50,7 +50,7 @@ again and the server passes the expired turn. The hero is drawn with the Player 
 | `types.ts`                           | Hand-written mirror of the Combat contract (ADR-FE-011).     |
 | `api/combatApi.ts`                   | API boundary of the feature (delegates to the Hub client).   |
 | `api/combatHub.ts`                   | Combat Hub client and wire-to-screen mapping.                |
-| `combatRules.ts`                     | Targets, gauges replay, log sentences. Pure.                 |
+| `combatRules.ts`                     | Targets, gauges replay, item and log texts. Pure.            |
 | `combatSprites.ts`                   | Animated sprites of the heroes and of each monster type.     |
 | `composables/useCombat.ts`           | Fight state, command steps, replay beat by beat, resync.     |
 | `composables/useBattleStage.ts`      | The stage: stances, placements, effects, shakes, timings.    |
@@ -58,7 +58,7 @@ again and the server passes the expired turn. The hero is drawn with the Player 
 | `combatChoreography.ts`              | How each beat is staged: run in, strike, react, run back.    |
 | `components/CombatEffect.vue`        | Slash, claws, fireball, frost, heal, shield, smoke (CSS).    |
 | `components/CombatScene.vue`         | The room (dungeon tiles) and the fighters in their slots.    |
-| `components/CombatFighter.vue`       | One fighter: sprite, pose, HP gauge, floating numbers.       |
+| `components/CombatFighter.vue`       | One fighter: sprite, name, level, HP/mana gauges, numbers.   |
 | `components/CombatCommandPanel.vue`  | The parchment: party gauges, commands, last log line.        |
 | `components/CombatEffects.vue`       | The active buffs and debuffs of a hero, with the turns left. |
 
@@ -83,6 +83,19 @@ Animations follow `prefers-reduced-motion` by default (ADR-FE-015), and the
 "Animations" switch in the HUD lets the player choose: many systems turn reduced motion
 on without the player knowing. Reduced, the same beats play four times faster, without
 runs or shakes.
+
+### Reading the fight
+
+- **Gauges:** HP and mana over every hero, HP alone over the monsters, none once knocked
+  out. The HP bar is green above 50 %, yellow above 20 %, then red (`hpTone`), on the
+  board and in the party list alike. They follow the replayed `gauges`, not the snapshot.
+- **Name and level:** over every fighter still standing, e.g. `Cave Goblin Lv 3`.
+- **Items:** "Object" lists everything the hero carries, with what each item gives to this
+  hero (`describeItem`, e.g. `+25 HP`).
+- **Blocked items:** greyed out beside a red cross, with the reason in words
+  (`itemBlockReason`): `None left`, `No usable effect`, `HP already full` or
+  `Mana already full`. They are `aria-disabled`, not `disabled`: the keyboard and screen
+  readers still reach the reason, and a click does nothing. The service has the last word.
 
 ### Light and "shaders" (CSS and SVG only)
 
@@ -116,6 +129,7 @@ Giving a type its own animated sheet is one entry there.
 
 ### Test coverage
 
-| Level | File                        | What it proves                                      |
-| ----- | --------------------------- | --------------------------------------------------- |
-| Unit  | `tests/combatRules.spec.ts` | Active hero, targets per action, gauge replay, log. |
+| Level     | File                               | What it proves                                                                              |
+| --------- | ---------------------------------- | ------------------------------------------------------------------------------------------- |
+| Unit      | `tests/combatRules.spec.ts`        | Active hero, targets per action, gauge replay, HP tones, item texts and block reasons, log. |
+| Component | `tests/CombatCommandPanel.spec.ts` | Commands, party gauges, item list, a blocked item deaf to clicks.                           |

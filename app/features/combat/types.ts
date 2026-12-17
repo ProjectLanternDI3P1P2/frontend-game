@@ -16,7 +16,26 @@ export type FightActionType = "Attack" | "Ability" | "Item" | "Defend" | "Pass";
 
 export type AbilityTarget = "SingleEnemy" | "AllEnemies" | "SingleAlly" | "Self";
 
-export type ItemEffect = "RestoreHealth" | "RestoreMana";
+/** In the order of the service's enum: the Hub sends the index, not the name. */
+export const ITEM_EFFECT_KINDS = [
+  "Unsupported",
+  "RestoreHp",
+  "RestoreMana",
+  "RegenHp",
+  "BuffAttack",
+  "BuffDefense",
+] as const;
+
+export type ItemEffectKind = (typeof ITEM_EFFECT_KINDS)[number];
+
+export interface ItemEffect {
+  kind: ItemEffectKind;
+  /** `value` is a percentage of the hero's maximum (or stat) rather than points. */
+  percent: boolean;
+  value: number;
+  /** How long it lasts; 0 for an immediate effect. */
+  turns: number;
+}
 
 /**
  * Every event the Combat service sends. The list is also the whitelist of the Hub client:
@@ -55,9 +74,8 @@ export interface CombatItem {
   itemId: string;
   name: string;
   category?: string;
-  effect?: ItemEffect;
-  amount?: number;
   quantity: number;
+  effects: ItemEffect[];
 }
 
 export type FighterEffectKind = "Buff" | "Debuff" | "StatusEffect";
@@ -194,7 +212,7 @@ export interface CombatFighterWire {
   speed: number;
   state: "active" | "outOfCombat";
   isDefending: boolean;
-  items?: CombatItem[];
+  items?: CombatItemWire[];
   /** Absent from a Combat service older than this field. */
   effects?: FighterEffect[];
   abilities: {
@@ -217,6 +235,11 @@ export interface CombatFighterWire {
     spriteKey: string | null;
     isBoss: boolean;
   };
+}
+
+export interface CombatItemWire extends Omit<CombatItem, "effects"> {
+  /** Absent from a Combat service older than this field; `kind` indexes `ITEM_EFFECT_KINDS`. */
+  effects?: (Omit<ItemEffect, "kind"> & { kind: number })[];
 }
 
 export interface CombatEventWire {
