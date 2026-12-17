@@ -31,29 +31,15 @@ export type EnemyKindName = "zombie" | "mage" | "goblin" | "bat";
 
 /** What a decoration of an easter-egg room shows. */
 export type DecorationKindName =
-  | "ship"
-  | "campfire"
-  | "strawberry"
-  | "grassBlock"
-  | "bluePortal"
-  | "orangePortal";
+  "ship" | "campfire" | "strawberry" | "grassBlock" | "bluePortal" | "orangePortal";
 
 /** `secret`: a legendary easter-egg room, decorations only. */
 export type RoomTypeName =
-  | "start"
-  | "combat"
-  | "treasure"
-  | "empty"
-  | "boss"
-  | "secret";
+  "start" | "combat" | "treasure" | "empty" | "boss" | "secret";
 
 /** Which tribute a secret room pays: one game per room. */
 export type EasterEggName =
-  | "outerWildsShip"
-  | "outerWildsCampfire"
-  | "celeste"
-  | "minecraft"
-  | "portal";
+  "outerWildsShip" | "outerWildsCampfire" | "celeste" | "minecraft" | "portal";
 
 export type DungeonRunStatus = "active" | "won" | "lost" | "abandoned";
 
@@ -149,6 +135,20 @@ export interface DungeonHeroState {
   currentMana: number | null;
 }
 
+/**
+ * Whether a member of the party is with the others: `connected`; `disconnected` for less
+ * than the reconnection delay (60 s); `absent` beyond it (the party goes on, they may come
+ * back); `notJoined` yet.
+ */
+export type DungeonPresence = "connected" | "disconnected" | "absent" | "notJoined";
+
+/** A member of the party (roster) and their presence on the Hub. */
+export interface DungeonPartyMember {
+  playerId: string;
+  heroId: string;
+  presence: DungeonPresence;
+}
+
 /** GET /api/v1/dungeon-runs/{runId}, also returned by every run action. */
 export interface DungeonRunResponse {
   id: string;
@@ -183,6 +183,8 @@ export interface DungeonRunResponse {
   heroes?: DungeonHeroState[];
   /** A contact opens a real fight in Combat; false: the historical stand-in (contact kills). */
   combatEnabled?: boolean;
+  /** The members of the party and their presence; empty for a run without a roster. */
+  party?: DungeonPartyMember[];
 }
 
 /**

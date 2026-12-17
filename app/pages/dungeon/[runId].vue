@@ -16,7 +16,12 @@ import {
 } from "~/features/dungeon/dungeonRules";
 import { SANDBOX_SEED } from "~/features/dungeon/seed";
 import { JOIN_GAME_PATH } from "~/features/player/lobbyClosure";
-import type { Direction, EnemyKindName, Position } from "~/features/dungeon/types";
+import type {
+  Direction,
+  DungeonPresence,
+  EnemyKindName,
+  Position,
+} from "~/features/dungeon/types";
 import { PlayerHubClient, playerHubUrl } from "~/features/player/api/playerHub";
 import ChestLootModal from "~/features/reward/components/ChestLootModal.vue";
 import AudioMuteToggle from "~/shared/audio/AudioMuteToggle.vue";
@@ -72,7 +77,20 @@ const {
   movementBlocked,
   chestLoot,
   encounter,
+  party,
+  notice,
 } = explorer;
+
+/** The player of this tab, when the lobby passed it (`?playerId=`): marked "you". */
+const selfPlayerId = computed(() =>
+  typeof route.query.playerId === "string" ? route.query.playerId : null,
+);
+const presenceLabels: Record<DungeonPresence, string> = {
+  connected: "here",
+  disconnected: "connection lost",
+  absent: "away — the party goes on",
+  notJoined: "not arrived yet",
+};
 
 const mustAbandon = computed(
   () => run.value?.status === "active" && Boolean(run.value.heroes?.length),
@@ -391,6 +409,39 @@ async function copyShareLink() {
         >
           Victory! The final boss is defeated.
         </output>
+        <section
+          v-if="party.length > 1"
+          class="dungeon-page__panel dungeon-page__party"
+          aria-label="Party"
+        >
+          <ul>
+            <li
+              v-for="(member, index) in party"
+              :key="member.playerId"
+              :class="`dungeon-page__member--${member.presence}`"
+            >
+              <span class="dungeon-page__presence-dot" aria-hidden="true" />
+              Member {{ index + 1
+              }}{{ member.playerId === selfPlayerId ? " (you)" : "" }}:
+              {{ presenceLabels[member.presence] }}
+            </li>
+          </ul>
+        </section>
+        <div
+          v-if="notice"
+          class="dungeon-page__panel dungeon-page__notice"
+          role="status"
+          aria-live="polite"
+        >
+          <p>{{ notice }}</p>
+          <button
+            type="button"
+            class="dungeon-page__retry"
+            @click="explorer.dismissNotice"
+          >
+            OK
+          </button>
+        </div>
         <p
           v-if="errorMessage"
           class="dungeon-page__panel dungeon-page__error"
@@ -560,7 +611,8 @@ async function copyShareLink() {
   font-size: var(--font-size-sm);
 }
 
-.dungeon-page__encounter {
+.dungeon-page__encounter,
+.dungeon-page__notice {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -568,6 +620,37 @@ async function copyShareLink() {
   p {
     margin: 0;
   }
+}
+
+.dungeon-page__party ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dungeon-page__presence-dot {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: var(--space-1);
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+// The colour only repeats the text label (ADR-FE-015).
+.dungeon-page__member--connected .dungeon-page__presence-dot {
+  background: var(--color-success);
+}
+
+.dungeon-page__member--disconnected .dungeon-page__presence-dot {
+  background: var(--color-accent);
+}
+
+.dungeon-page__member--absent .dungeon-page__presence-dot,
+.dungeon-page__member--notJoined .dungeon-page__presence-dot {
+  background: var(--color-text-muted);
 }
 
 .dungeon-page__retry {
