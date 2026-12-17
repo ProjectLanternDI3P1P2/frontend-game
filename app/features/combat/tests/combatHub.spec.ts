@@ -143,6 +143,26 @@ describe("toFight", () => {
     expect(fight.monsters[0]?.effects).toEqual([]);
   });
 
+  it("maps the odds, and none from a service that does not send them", () => {
+    const wire = snapshot();
+    Object.assign(wire.fighters[1]!, {
+      criticalChance: 15,
+      dodgeChance: 8,
+      heroDodgeChance: 6,
+    });
+    Object.assign(wire.fighters[2]!, {
+      criticalChance: 10,
+      dodgeChance: null,
+      heroDodgeChance: null,
+    });
+
+    expect(toFight(wire, []).monsters).toMatchObject([
+      { criticalChance: 15, dodgeChance: 8, heroDodgeChance: 6 },
+      { criticalChance: 10, dodgeChance: null, heroDodgeChance: null },
+      { criticalChance: null, dodgeChance: null, heroDodgeChance: null },
+    ]);
+  });
+
   it.each([
     [0, "Unsupported"],
     [1, "RestoreHp"],
