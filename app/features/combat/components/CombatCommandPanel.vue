@@ -9,8 +9,8 @@ import {
   canAfford,
   describeItem,
   hpTone,
+  itemBlockReason,
   partyTone,
-  usableItems,
 } from "../combatRules";
 import type { Ability, Combatant, CombatItem, FightResponse } from "../types";
 import CombatEffects from "./CombatEffects.vue";
@@ -39,8 +39,6 @@ defineEmits<{
   pass: [];
 }>();
 
-const hasItems = computed(() => props.hero && usableItems(props.hero).length > 0);
-
 const lastLine = computed(() => props.log.at(-1) ?? "");
 
 const prompt = computed(() => {
@@ -60,6 +58,16 @@ const gauge = (hero: Combatant) =>
   props.gauges[hero.combatantId] ?? { hp: hero.hp, mana: hero.mana };
 const percent = (value: number, max: number) =>
   max > 0 ? `${(value / max) * 100}%` : "0%";
+
+/** Every item of the hero, with the reason why it cannot be used now, if any. */
+const bag = computed(() => {
+  const { hero } = props;
+  if (!hero) return [];
+  return hero.items.map((item) => ({
+    item,
+    blocked: itemBlockReason(item, hero, gauge(hero)),
+  }));
+});
 </script>
 
 <template>
@@ -146,7 +154,7 @@ const percent = (value: number, max: number) =>
           Fight
         </button>
         <button
-          v-if="hasItems"
+          v-if="bag.length > 0"
           type="button"
           class="combat-panel__button"
           :disabled="!hero"
@@ -187,18 +195,20 @@ const percent = (value: number, max: number) =>
 
       <div v-else-if="step.kind === 'items' && hero" class="combat-panel__buttons">
         <button
-          v-for="item in usableItems(hero)"
+          v-for="{ item, blocked } in bag"
           :key="item.itemId"
           type="button"
           class="combat-panel__button"
-          @click="$emit('item', item)"
+          :aria-disabled="blocked !== null"
+          @click="blocked === null && $emit('item', item)"
         >
-          {{ item.name }}
-          <small>x{{ item.quantity }} {{ describeItem(item, hero) }}</small>
+          <span class="combat-panel__item">
+            {{ item.name }}
+            <small>x{{ item.quantity }} {{ describeItem(item, hero) }}</small>
+          </span>
+          <span v-if="blocked" class="combat-panel__blocked">{{ blocked }}</span>
         </button>
-        <p v-if="usableItems(hero).length === 0" class="combat-panel__empty">
-          The bag is empty.
-        </p>
+        <p v-if="bag.length === 0" class="combat-panel__empty">The bag is empty.</p>
         <button
           type="button"
           class="combat-panel__button combat-panel__button--back"
@@ -399,7 +409,7 @@ const percent = (value: number, max: number) =>
       opacity: 0.7;
     }
 
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled, [aria-disabled="true"]) {
       background: var(--palette-gold-400);
     }
 
@@ -413,10 +423,40 @@ const percent = (value: number, max: number) =>
       cursor: not-allowed;
     }
 
+    // An item that cannot be used: greyed out beside a red cross. Only the item fades, never
+    // the reason. Not `disabled`: the keyboard must still reach that reason.
+    &[aria-disabled="true"] {
+      --cross: var(--color-danger-strong) 44% 56%;
+
+      padding-inline-start: calc(var(--space-5) + var(--space-4));
+      border-style: dashed;
+      background:
+        linear-gradient(45deg, transparent 44%, var(--cross), transparent 56%),
+        linear-gradient(-45deg, transparent 44%, var(--cross), transparent 56%);
+      background-position: var(--space-2) center;
+      background-repeat: no-repeat;
+      background-size: var(--space-5) var(--space-5);
+      cursor: not-allowed;
+
+      .combat-panel__item {
+        opacity: 0.75;
+      }
+
+      small {
+        opacity: 1;
+      }
+    }
+
     &--back {
       min-inline-size: auto;
       background: transparent;
     }
+  }
+
+  &__blocked {
+    display: block;
+    font-size: var(--font-size-xs);
+    font-variant: normal;
   }
 
   &__empty {

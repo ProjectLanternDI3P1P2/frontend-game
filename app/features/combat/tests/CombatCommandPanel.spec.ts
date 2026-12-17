@@ -125,7 +125,7 @@ describe("CombatCommandPanel", () => {
     const panel = mount(CombatCommandPanel, {
       props: {
         fight: { ...fight("Ordinary"), heroes: [owner] },
-        gauges: {},
+        gauges: { [owner.combatantId]: { hp: 60, mana: 20 } },
         hero: owner,
         shownTurnId: owner.combatantId,
         step: { kind: "items" },
@@ -135,5 +135,64 @@ describe("CombatCommandPanel", () => {
     });
 
     expect(panel.get("button").text()).toBe("Health Potion x2 +25 HP");
+  });
+
+  describe("with a potion that would be wasted and a useful one", () => {
+    const potion = (kind: "RestoreHp" | "RestoreMana", name: string) => ({
+      itemId: name,
+      name,
+      quantity: 1,
+      effects: [{ kind, percent: true, value: 50, turns: 0 }],
+    });
+    const heal = potion("RestoreHp", "Health Potion");
+    const ether = potion("RestoreMana", "Ether");
+    const open = (items: Combatant["items"], step: "root" | "items") => {
+      const owner = { ...hero, items };
+      return mount(CombatCommandPanel, {
+        props: {
+          fight: { ...fight("Ordinary"), heroes: [owner] },
+          gauges: { [owner.combatantId]: { hp: 50, mana: 5 } },
+          hero: owner,
+          shownTurnId: owner.combatantId,
+          step: { kind: step },
+          busy: false,
+          log: [],
+        },
+      });
+    };
+
+    it("keeps the blocked one reachable with its reason, but deaf to clicks", async () => {
+      const panel = open([heal, ether], "items");
+      const blocked = panel.get("button");
+
+      expect(blocked.text()).toContain("HP already full");
+      expect(blocked.attributes("aria-disabled")).toBe("true");
+      expect(blocked.attributes("disabled")).toBeUndefined();
+
+      await blocked.trigger("click");
+      expect(panel.emitted("item")).toBeUndefined();
+    });
+
+    it("sends the useful one", async () => {
+      const panel = open([heal, ether], "items");
+      const usable = panel.findAll("button")[1]!;
+
+      expect(usable.attributes("aria-disabled")).toBe("false");
+
+      await usable.trigger("click");
+      expect(panel.emitted("item")).toEqual([[ether]]);
+    });
+
+    it("still offers the bag when nothing in it can be used", () => {
+      const commands = open([heal], "root").findAll("button");
+
+      expect(commands.map((button) => button.text())).toEqual(["Fight", "Object"]);
+    });
+
+    it("offers no bag to a hero who carries nothing", () => {
+      const commands = open([], "root").findAll("button");
+
+      expect(commands.map((button) => button.text())).toEqual(["Fight"]);
+    });
   });
 });

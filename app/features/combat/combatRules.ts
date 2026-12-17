@@ -10,6 +10,7 @@ import type {
   FightResponse,
   FightStatus,
   ItemEffect,
+  ItemEffectKind,
 } from "./types";
 
 /** What the player is choosing in the command panel. */
@@ -98,8 +99,23 @@ export function canAfford(hero: Combatant, ability: Ability): boolean {
   return hero.mana >= ability.manaCost;
 }
 
-export function usableItems(hero: Combatant): CombatItem[] {
-  return hero.items.filter((item) => item.quantity > 0);
+/**
+ * Why the hero cannot use an item now, to show on it; null when it can be used. Guidance
+ * only, from the gauges on screen: the service still decides.
+ */
+export function itemBlockReason(
+  item: CombatItem,
+  hero: Combatant,
+  gauges: Gauges,
+): string | null {
+  const only = (kind: ItemEffectKind) => item.effects.every((e) => e.kind === kind);
+  if (item.quantity <= 0) return "None left";
+  // The service refuses an item as soon as one of its effects is unsupported.
+  if (item.effects.length === 0 || item.effects.some((e) => e.kind === "Unsupported"))
+    return "No usable effect";
+  if (only("RestoreHp") && gauges.hp >= hero.maxHp) return "HP already full";
+  if (only("RestoreMana") && gauges.mana >= hero.maxMana) return "Mana already full";
+  return null;
 }
 
 /** What an item gives to this hero, e.g. "+25 HP"; empty when the screen knows no effect of it. */

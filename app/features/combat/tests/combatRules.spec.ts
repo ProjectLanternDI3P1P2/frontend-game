@@ -10,6 +10,7 @@ import {
   groupIntoBeats,
   hpTone,
   isHeavyHit,
+  itemBlockReason,
   nextRoundOrder,
   safeReturnPath,
   targetsFor,
@@ -264,6 +265,49 @@ describe("describeItem", () => {
     [54, "+14 HP"], // 13.5
   ])("rounds a half to the even number, as the service: 25%% of %i", (maxHp, text) => {
     expect(describeEffects([effect("RestoreHp", 25)], { ...hero, maxHp })).toBe(text);
+  });
+});
+
+describe("itemBlockReason", () => {
+  const hero = combatant("aldric", "Hero"); // 50 max HP, 20 max mana
+  const hurt = { hp: 49, mana: 19 };
+  const full = { hp: 50, mana: 20 };
+  const reason = (
+    kinds: ItemEffect["kind"][],
+    gauges: typeof full,
+    quantity = 1,
+  ): string | null =>
+    itemBlockReason(
+      {
+        itemId: "i",
+        name: "Potion",
+        quantity,
+        effects: kinds.map((kind) => ({ kind, percent: true, value: 25, turns: 0 })),
+      },
+      hero,
+      gauges,
+    );
+
+  it("lets a useful item through", () => {
+    expect(reason(["RestoreHp"], hurt)).toBeNull();
+    expect(reason(["RestoreMana"], hurt)).toBeNull();
+    expect(reason(["RegenHp"], full)).toBeNull();
+    expect(reason(["RestoreHp", "BuffAttack"], full)).toBeNull();
+    expect(reason(["RestoreHp", "RestoreMana"], full)).toBeNull();
+  });
+
+  it("blocks an item that ran out, before any other reason", () => {
+    expect(reason(["RestoreHp"], full, 0)).toBe("None left");
+  });
+
+  it("blocks an item without effect, or with one the service refuses", () => {
+    expect(reason([], full)).toBe("No usable effect");
+    expect(reason(["RestoreHp", "Unsupported"], hurt)).toBe("No usable effect");
+  });
+
+  it("blocks a heal on a full gauge, from the gauge on screen", () => {
+    expect(reason(["RestoreHp"], { hp: 50, mana: 0 })).toBe("HP already full");
+    expect(reason(["RestoreMana"], { hp: 1, mana: 20 })).toBe("Mana already full");
   });
 });
 
