@@ -6,6 +6,7 @@ import {
   describeActionError,
   describeClaimError,
   describeLoadError,
+  effectLabel,
   itemStateLabel,
   rarityTone,
   slotLabel,
@@ -92,14 +93,25 @@ describe("availableActions", () => {
     ]);
   });
 
-  it("offers use only while quantity is positive (US-INV-08)", () => {
+  it("never offers use outside a run: the HP are only kept in a run", () => {
     expect(availableActions(item({ quantity: 2 }), true)).toEqual([
-      InventoryAction.CONSUME,
       InventoryAction.REMOVE,
     ]);
-    expect(availableActions(item({ quantity: 0 }), true)).toEqual([
-      InventoryAction.REMOVE,
-    ]);
+  });
+
+  it("does not offer equip on an item this hero cannot equip", () => {
+    expect(
+      availableActions(
+        item({ compatibleSlots: [RIGHT], equipBlockReason: "Requires level 5" }),
+        false,
+      ),
+    ).toEqual([InventoryAction.REMOVE]);
+    expect(
+      availableActions(
+        item({ compatibleSlots: [RIGHT], equipBlockReason: null }),
+        false,
+      ),
+    ).toEqual([InventoryAction.EQUIP, InventoryAction.REMOVE]);
   });
 });
 
@@ -168,6 +180,27 @@ describe("statLabel", () => {
     expect(statLabel({ stat: "FIRE_RESIST", value: 2, type: "FLAT" })).toBe(
       "Fire resist +2",
     );
+  });
+});
+
+describe("effectLabel", () => {
+  const effect = (
+    code: string,
+    value: number,
+    durationTurns = 0,
+    valueType = "PERCENT",
+  ) => effectLabel({ effect: code, valueType, value, durationTurns });
+
+  it("says what a consumable gives, and for how long", () => {
+    expect(effect("RESTORE_HP", 25)).toBe("Restores 25% HP");
+    expect(effect("RESTORE_MANA", 30, 0, "FLAT")).toBe("Restores 30 MP");
+    expect(effect("REGEN_HP", 10, 3)).toBe("+10% HP per turn for 3 turns");
+    expect(effect("BUFF_ATTACK", 20, 3)).toBe("+20% attack for 3 turns");
+    expect(effect("BUFF_DEFENSE", 15, 1)).toBe("+15% defense for 1 turn");
+  });
+
+  it("says nothing of an effect it does not know", () => {
+    expect(effect("TELEPORT", 1)).toBeNull();
   });
 });
 

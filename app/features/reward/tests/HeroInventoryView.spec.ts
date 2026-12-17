@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useInventoryApi, type InventoryApi } from "../api/inventoryApi";
 import HeroInventoryView from "../components/HeroInventoryView.vue";
 import type { HeroInventory, InventoryItem } from "../types";
-import { GatewayError } from "~/shared/utils/gateway";
 
 vi.mock("../api/inventoryApi", () => ({ useInventoryApi: vi.fn() }));
 
@@ -43,7 +42,6 @@ const api = {
   getInventory: vi.fn(),
   equipItem: vi.fn(),
   unequipItem: vi.fn(),
-  consumeItem: vi.fn(),
 };
 
 async function mountView() {
@@ -90,25 +88,29 @@ describe("HeroInventoryView", () => {
     );
   });
 
-  it("uses a potion on a double click and shows its own effect on the hero", async () => {
+  it("does not use a potion outside a run, even on a double click", async () => {
     const view = await mountView();
     await view.get('button[title="Mana potion"]').trigger("dblclick");
     await flushPromises();
 
-    expect(api.consumeItem).toHaveBeenCalledWith("hero", "potion", expect.any(String));
-    expect(view.find(".hero-effect--mana").exists()).toBe(true);
+    expect(api.equipItem).not.toHaveBeenCalled();
+    expect(api.unequipItem).not.toHaveBeenCalled();
+    expect(view.find(".hero-effect").exists()).toBe(false);
   });
 
-  it("shows no effect when Reward refuses", async () => {
-    api.consumeItem.mockRejectedValue(
-      new GatewayError(409, { code: "REQUEST_REJECTED", message: "Refused." }),
-    );
+  it("crosses out in the bag an item this hero cannot equip, and says why", async () => {
+    api.getInventory.mockResolvedValue({
+      ...inventory,
+      items: [worn, { ...spare, equipBlockReason: "Not for your class" }],
+    });
     const view = await mountView();
-    await view.get('button[title="Mana potion"]').trigger("dblclick");
+    const blocked = view.get('button[title="Gold Sword: Not for your class"]');
+    await blocked.trigger("dblclick");
     await flushPromises();
 
-    expect(view.find(".hero-effect").exists()).toBe(false);
-    expect(view.text()).toContain("Refused.");
+    expect(blocked.classes()).toContain("item-slot--blocked");
+    expect(blocked.attributes("aria-label")).toContain("Not for your class");
+    expect(api.equipItem).not.toHaveBeenCalled();
   });
 
   it("equips on a double click, in the slot the item fits", async () => {
@@ -117,6 +119,6 @@ describe("HeroInventoryView", () => {
     await flushPromises();
 
     expect(api.equipItem).toHaveBeenCalledWith("hero", "spare", "right");
-    expect(view.find(".hero-effect--equip").exists()).toBe(true);
+    expect(view.find(".hero-effect").exists()).toBe(true);
   });
 });

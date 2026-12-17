@@ -33,11 +33,6 @@ function apiStub(overrides: Partial<InventoryApi> = {}): InventoryApi {
     equipItem: vi.fn().mockResolvedValue(undefined),
     unequipItem: vi.fn().mockResolvedValue(undefined),
     removeItem: vi.fn().mockResolvedValue(undefined),
-    consumeItem: vi.fn().mockResolvedValue({
-      itemInstanceId: "potion",
-      remainingQuantity: 1,
-      alreadyConsumed: false,
-    }),
     claimChest: vi.fn().mockResolvedValue({
       chestId: "chest",
       state: "EMPTY",
@@ -93,30 +88,6 @@ describe("useHeroInventory", () => {
 
     expect(state.status.value).toBe(InventoryLoadStatus.ERROR);
     expect(state.errorMessage.value).toContain("not reachable");
-  });
-
-  it("consumes with an idempotency key and re-reads the authoritative quantity", async () => {
-    const getInventory = vi
-      .fn()
-      .mockResolvedValueOnce(bag(2))
-      .mockResolvedValueOnce(bag(1));
-    const api = apiStub({ getInventory });
-    const state = useHeroInventory("hero", {
-      api,
-      immediate: false,
-      newIdempotencyKey: () => "key-1",
-    });
-    await state.load();
-
-    await state.consume(potion);
-
-    expect(api.consumeItem).toHaveBeenCalledWith("hero", "potion", "key-1");
-    expect(state.inventory.value?.consumables[0]?.quantity).toBe(1);
-    expect(state.feedback.value).toEqual({
-      tone: FeedbackTone.SUCCESS,
-      message: "Health Potion was used.",
-    });
-    expect(state.pendingItemId.value).toBeNull();
   });
 
   it("re-reads the inventory after an uncertain outcome instead of assuming failure", async () => {

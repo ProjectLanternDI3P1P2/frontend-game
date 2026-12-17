@@ -8,6 +8,7 @@ import { computed, ref, watch } from "vue";
 import {
   availableActions,
   defaultSlot,
+  effectLabel,
   itemStateLabel,
   rarityTone,
   slotLabel,
@@ -36,11 +37,18 @@ const emit = defineEmits<{
   equip: [slotId: string];
   unequip: [];
   remove: [];
-  consume: [];
 }>();
 
 const actions = computed(() => availableActions(props.item, props.isConsumable));
 const has = (action: InventoryAction) => actions.value.includes(action);
+/** Not written twice: a level block already says which level. */
+const showsLevel = computed(() => {
+  const level = props.item.levelRequired ?? 1;
+  return level > 1 && props.item.equipBlockReason !== `Requires level ${level}`;
+});
+const effects = computed(() =>
+  (props.item.effects ?? []).flatMap((effect) => effectLabel(effect) ?? []),
+);
 
 const slotOptions = computed(() =>
   (props.item.compatibleSlots ?? []).map((slot) => ({
@@ -86,7 +94,10 @@ function onConfirmRemoval() {
     :aria-label="item.name"
     :class="[
       `inventory-item--${rarityTone(item.rarity)}`,
-      { 'inventory-item--busy': busy },
+      {
+        'inventory-item--busy': busy,
+        'inventory-item--blocked': item.equipBlockReason,
+      },
     ]"
     :aria-busy="busy"
   >
@@ -98,6 +109,12 @@ function onConfirmRemoval() {
         · {{ item.type.toLowerCase().replaceAll("_", " ") }}
         <template v-if="isConsumable"> · ×{{ item.quantity }}</template>
       </span>
+      <p v-if="item.description" class="inventory-item__description">
+        {{ item.description }}
+      </p>
+      <span v-if="showsLevel" class="inventory-item__meta"
+        >Level {{ item.levelRequired }} required</span
+      >
       <ul
         v-if="item.stats?.length"
         class="inventory-item__stats"
@@ -107,6 +124,16 @@ function onConfirmRemoval() {
           {{ statLabel(stat) }}
         </li>
       </ul>
+      <ul
+        v-if="effects.length"
+        class="inventory-item__stats"
+        :aria-label="`Effects of ${item.name}`"
+      >
+        <li v-for="(effect, index) in effects" :key="index">{{ effect }}</li>
+      </ul>
+      <p v-if="item.equipBlockReason" class="inventory-item__blocked">
+        {{ item.equipBlockReason }}
+      </p>
     </div>
 
     <div class="inventory-item__state">
@@ -154,15 +181,6 @@ function onConfirmRemoval() {
         :disabled="disabled"
         @click="emit('unequip')"
         >Unequip</UiButton
-      >
-      <UiButton
-        v-if="has(InventoryAction.CONSUME)"
-        :size="ButtonSize.SM"
-        :variant="ButtonVariant.SUCCESS"
-        :busy="busy"
-        :disabled="disabled"
-        @click="emit('consume')"
-        >Use</UiButton
       >
       <template v-if="has(InventoryAction.REMOVE)">
         <template v-if="confirmingRemoval">
@@ -244,6 +262,12 @@ function onConfirmRemoval() {
     color: var(--rarity-color);
   }
 
+  &__description {
+    max-inline-size: 40ch;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
   &__stats {
     display: flex;
     flex-wrap: wrap;
@@ -253,6 +277,25 @@ function onConfirmRemoval() {
     color: var(--color-success);
     font-weight: var(--font-weight-medium);
     list-style: none;
+  }
+
+  // Same look as the blocked items of the fight panel: a red cross, the reason in words.
+  &__blocked {
+    --cross: var(--color-danger-strong) 44% 56%;
+
+    padding-inline-start: calc(var(--space-4) + var(--space-2));
+    background:
+      linear-gradient(45deg, transparent 44%, var(--cross), transparent 56%),
+      linear-gradient(-45deg, transparent 44%, var(--cross), transparent 56%);
+    background-position: left center;
+    background-repeat: no-repeat;
+    background-size: var(--space-4) var(--space-4);
+    font-size: var(--font-size-sm);
+  }
+
+  &--blocked &__icon {
+    filter: grayscale(1);
+    opacity: 0.5;
   }
 
   &__state {
