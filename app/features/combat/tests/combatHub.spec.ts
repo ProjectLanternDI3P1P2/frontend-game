@@ -49,7 +49,7 @@ const snapshot = (overrides: Partial<CombatSnapshotWire> = {}): CombatSnapshotWi
       visual: {
         kind: "hero",
         classCode: "warrior",
-        appearance: { skinTone: 3, hairStyle: "bob1", hairColor: 5 },
+        appearance: { gender: "male", skinTone: 3, hairStyle: "bob1", hairColor: 5 },
         spriteKey: null,
         isBoss: false,
       },
@@ -103,7 +103,7 @@ describe("toFight", () => {
     expect(fight.heroes[0]?.visual).toEqual({
       kind: "hero",
       classCode: "warrior",
-      appearance: { skinTone: 3, hairStyle: "bob1", hairColor: 5 },
+      appearance: { gender: "male", skinTone: 3, hairStyle: "bob1", hairColor: 5 },
       spriteKey: null,
       isBoss: false,
     });

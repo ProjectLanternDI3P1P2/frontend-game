@@ -69,7 +69,7 @@ export const HERO_CATALOGUE = {
   // Hero creation and the Player screens (portraits, preview): standing and walking, unarmed.
   p1: {
     body: { humn: 10 },
-    outfit: { undi: 1 },
+    outfit: { undi: 1, boxr: 1 },
     hair: { bob1: 13, dap1: 13 },
     hat: { pfht: 5, pnty: 5 },
   },
@@ -133,6 +133,9 @@ export function heroSheetUrl(page: HeroPage, slot: HeroSlot, piece: HeroPiece): 
 // helpers turn that look into pieces of the catalogue above (page `p1`).
 // ---------------------------------------------------------------------------------------
 
+/** The art has a single body: the gender only picks the underwear drawn on it. */
+export type HeroGender = "female" | "male";
+
 export type HeroHairStyle = "bald" | "bob1" | "dap1";
 
 /**
@@ -141,6 +144,7 @@ export type HeroHairStyle = "bald" | "bob1" | "dap1";
  * per slot. `hairColor` is null for a bald hero.
  */
 export interface HeroAppearance {
+  gender: HeroGender;
   skinTone: number;
   hairStyle: HeroHairStyle;
   hairColor: number | null;
@@ -153,16 +157,28 @@ export interface AppearanceSwatch {
   label: string;
 }
 
+export interface GenderOption {
+  value: HeroGender;
+  label: string;
+}
+
 export interface HairStyleOption {
   value: HeroHairStyle;
   label: string;
 }
 
 export const DEFAULT_HERO_APPEARANCE: Readonly<HeroAppearance> = Object.freeze({
+  // The look every hero had before the gender could be chosen.
+  gender: "female",
   skinTone: 1,
   hairStyle: "bob1",
   hairColor: 1,
 });
+
+export const GENDERS: readonly GenderOption[] = [
+  { value: "female", label: "Female" },
+  { value: "male", label: "Male" },
+];
 
 export const SKIN_TONES: readonly AppearanceSwatch[] = [
   { value: 1, color: "#d08860", label: "Peach" },
@@ -218,8 +234,11 @@ export const CLASS_GEAR: Readonly<
   mage: { weapon: { style: "wand", variant: 1 }, shield: null },
 };
 
-/** The starting outfit of every hero. */
-const UNDERWEAR: HeroPiece = { style: "undi", variant: 1 };
+/** The starting outfit of every hero, by gender: both exist on the pages of the fights too. */
+const UNDERWEAR: Readonly<Record<HeroGender, HeroPiece>> = {
+  female: { style: "undi", variant: 1 },
+  male: { style: "boxr", variant: 1 },
+};
 
 /** The page the Player screens draw from. */
 const PLAYER_PAGE = "p1" satisfies HeroPage;
@@ -232,17 +251,20 @@ export function isHairless(appearance: Pick<HeroAppearance, "hairStyle">): boole
 export function resolveAppearance(
   appearance: Partial<HeroAppearance> | null | undefined,
 ): HeroAppearance {
+  const gender = GENDERS.some((option) => option.value === appearance?.gender)
+    ? appearance!.gender!
+    : DEFAULT_HERO_APPEARANCE.gender;
   const skinTone = SKIN_TONES.some((tone) => tone.value === appearance?.skinTone)
     ? appearance!.skinTone!
     : DEFAULT_HERO_APPEARANCE.skinTone;
   const hairStyle = HAIR_STYLES.some((style) => style.value === appearance?.hairStyle)
     ? appearance!.hairStyle!
     : DEFAULT_HERO_APPEARANCE.hairStyle;
-  if (hairStyle === "bald") return { skinTone, hairStyle, hairColor: null };
+  if (hairStyle === "bald") return { gender, skinTone, hairStyle, hairColor: null };
   const hairColor = HAIR_COLORS.some((color) => color.value === appearance?.hairColor)
     ? appearance!.hairColor!
     : DEFAULT_HERO_APPEARANCE.hairColor;
-  return { skinTone, hairStyle, hairColor };
+  return { gender, skinTone, hairStyle, hairColor };
 }
 
 /**
@@ -258,7 +280,7 @@ export function heroLayerPieces(
   const resolved = resolveAppearance(appearance);
   const layers: { slot: HeroSlot; piece: HeroPiece }[] = [
     { slot: "body", piece: { style: "humn", variant: resolved.skinTone } },
-    { slot: "outfit", piece: UNDERWEAR },
+    { slot: "outfit", piece: UNDERWEAR[resolved.gender] },
   ];
   const headwear = classCode ? CLASS_HEADWEAR[classCode] : null;
   if (headwear) return [...layers, { slot: "hat", piece: headwear }];

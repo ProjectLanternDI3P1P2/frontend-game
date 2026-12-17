@@ -10,7 +10,11 @@ import {
   SignalRHubError,
   signalRHubUrl,
 } from "~/shared/api/signalRHubClient";
-import type { HeroAppearance, HeroHairStyle } from "~/features/player/appearance";
+import type {
+  HeroAppearance,
+  HeroGender,
+  HeroHairStyle,
+} from "~/features/player/appearance";
 import { FIGHT_EVENT_TYPES } from "../types";
 import type {
   CombatCommandResultWire,
@@ -135,8 +139,9 @@ function toCombatant(fighter: CombatFighterWire): Combatant {
   const isHero = fighter.side === "hero";
   const appearance: HeroAppearance | null = fighter.visual.appearance
     ? {
-        skinTone: fighter.visual.appearance.skinTone,
         // Codes from Player; HeroSprite resolves an unknown one to its default.
+        gender: fighter.visual.appearance.gender as HeroGender,
+        skinTone: fighter.visual.appearance.skinTone,
         hairStyle: fighter.visual.appearance.hairStyle as HeroHairStyle,
         hairColor: fighter.visual.appearance.hairColor,
       }

@@ -7,6 +7,7 @@ import {
   DEFAULT_HERO_APPEARANCE,
   HAIR_COLORS,
   SKIN_TONES,
+  heroCombatPieces,
   heroLayerPieces,
   heroLayerUrls,
   resolveAppearance,
@@ -112,6 +113,32 @@ describe("hero customization", () => {
     ]);
   });
 
+  it.each([
+    ["female", "undi"],
+    ["male", "boxr"],
+  ] as const)("dresses a %s hero in %s, on every screen", (gender, style) => {
+    const look = { gender, skinTone: 2, hairStyle: "bob1", hairColor: 3 } as const;
+    const outfit = { slot: "outfit", piece: { style, variant: 1 } };
+
+    for (const classCode of [null, "warrior", "shaman", "mage"] as const) {
+      const pieces = heroLayerPieces(classCode, look);
+      expect(pieces).toContainEqual(outfit);
+      expect(pieces.filter(({ slot }) => slot === "outfit")).toHaveLength(1);
+      expect(heroCombatPieces(classCode, look)).toContainEqual(outfit);
+      expect(() => heroLayerUrls(classCode, look)).not.toThrow();
+      for (const { slot, piece } of heroCombatPieces(classCode, look)) {
+        expect(() => heroSheetUrl("pONE2", slot, piece)).not.toThrow();
+      }
+    }
+  });
+
+  it("keeps the look of the heroes created before the gender could be chosen", () => {
+    expect(
+      resolveAppearance({ skinTone: 4, hairStyle: "bob1", hairColor: 6 }).gender,
+    ).toBe("female");
+    expect(resolveAppearance({ gender: "other" as never }).gender).toBe("female");
+  });
+
   it("falls back to the default look for missing or unknown values", () => {
     expect(resolveAppearance(undefined)).toEqual(DEFAULT_HERO_APPEARANCE);
     expect(
@@ -119,6 +146,7 @@ describe("hero customization", () => {
     ).toEqual(DEFAULT_HERO_APPEARANCE);
     expect(resolveAppearance({ skinTone: 4, hairStyle: "bald", hairColor: 6 })).toEqual(
       {
+        gender: "female",
         skinTone: 4,
         hairStyle: "bald",
         hairColor: null,
