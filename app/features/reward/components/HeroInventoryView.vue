@@ -1,18 +1,40 @@
 <script setup lang="ts">
 /**
- * Hero inventory screen (US-INV-01, 05, 06, 07, 08, 09).
+ * Hero inventory screen (US-INV-01, 05, 06, 07, 08, 09): the hero wearing its equipment,
+ * the bag as a grid of squares, and the item picked in it.
  * Data and actions come through `useHeroInventory`, which goes through `api/`.
  */
-import { computed } from "vue";
-import { useHeroInventory } from "../composables/useHeroInventory";
-import { InventoryLoadStatus, type InventoryItem } from "../types";
-import InventoryCapacityMeter from "./InventoryCapacityMeter.vue";
-import InventoryItemRow from "./InventoryItemRow.vue";
+import { computed, ref } from "vue";
+import DungeonHall from "~/components/DungeonHall.vue";
+import type { HeroSheet } from "~/features/player/types";
 import UiButton from "~/shared/ui/UiButton.vue";
 import UiNotice from "~/shared/ui/UiNotice.vue";
 import { ButtonVariant, NoticeTone } from "~/shared/ui/ui.types";
+import { useHeroInventory } from "../composables/useHeroInventory";
+import { availableActions, defaultSlot, isFull, slotLabel } from "../inventoryRules";
+import {
+  consumableEffect,
+  itemIcon,
+  type ConsumableEffect,
+  type IconCell,
+} from "../itemLooks";
+import {
+  FeedbackTone,
+  InventoryAction,
+  InventoryLoadStatus,
+  type InventoryItem,
+} from "../types";
+import EquippedHero from "./EquippedHero.vue";
+import HeroEffect from "./HeroEffect.vue";
+import InventoryItemDetail from "./InventoryItemDetail.vue";
+import ItemSlot from "./ItemSlot.vue";
 
-const props = defineProps<{ playerId: string; heroId: string }>();
+const props = defineProps<{
+  playerId: string;
+  heroId: string;
+  /** Who wears the equipment; drawn with the default look while it is unknown. */
+  hero?: Pick<HeroSheet, "name" | "classCode" | "appearance"> | null;
+}>();
 
 const {
   status,
@@ -26,13 +48,21 @@ const {
   unequip,
   remove,
   consume,
-  dismissFeedback,
 } = useHeroInventory(() => props.heroId);
 
 const heroPath = computed(
   () =>
     `/players/${encodeURIComponent(props.playerId)}/heroes/${encodeURIComponent(props.heroId)}`,
 );
+
+/** The slots Reward knows, with the drawing an empty one shows. */
+const EQUIPMENT_SLOTS: { name: string; ghost: IconCell }[] = [
+  { name: "RIGHT_HAND", ghost: { column: 0, row: 0 } },
+  { name: "LEFT_HAND", ghost: { column: 0, row: 5 } },
+  { name: "BODY", ghost: { column: 4, row: 9 } },
+  { name: "JEWELRY_1", ghost: { column: 0, row: 10 } },
+  { name: "JEWELRY_2", ghost: { column: 0, row: 11 } },
+];
 
 const items = computed(() => inventory.value?.items ?? []);
 const consumables = computed(() => inventory.value?.consumables ?? []);
@@ -46,17 +76,94 @@ const isEmpty = computed(
     (status.value === InventoryLoadStatus.READY && allItems.value.length === 0),
 );
 
-const noticeTone = computed(() => feedback.value?.tone as unknown as NoticeTone);
+const equipped = computed(() => items.value.filter((item) => item.isEquipped));
+const equipment = computed(() =>
+  EQUIPMENT_SLOTS.map((slot) => ({
+    ...slot,
+    label: slotLabel(slot.name),
+    item: equipped.value.find((item) =>
+      item.equippedSlots?.some(({ name }) => name === slot.name),
+    ),
+  })),
+);
+
+/**
+ * The two bags Reward counts apart: the potions, and everything else, vials included. What
+ * is worn has left its square but still takes it: it is drawn faint.
+ */
+const bags = computed(() => {
+  const inSlots = new Set(equipment.value.map(({ item }) => item?.id));
+  const isPotion = (item: InventoryItem) => item.type.toUpperCase() === "POTION";
+  const capacity = inventory.value?.capacity;
+  return [
+    {
+      id: "inventory-equipment",
+      title: "Equipment and items",
+      items: [
+        ...items.value.filter(({ id }) => !inSlots.has(id)),
+        ...consumables.value.filter((item) => !isPotion(item)),
+      ],
+      worn: items.value.filter(({ id }) => inSlots.has(id)),
+      usage: capacity?.items,
+      full: "The bag is full: remove an item before picking up new equipment.",
+    },
+    {
+      id: "inventory-potions",
+      title: "Potions",
+      items: consumables.value.filter(isPotion),
+      worn: [],
+      usage: capacity?.potions,
+      full: "The potion bag is full: use or remove a potion to make room.",
+    },
+  ].map((bag) => ({
+    ...bag,
+    free: bag.usage ? Math.max(bag.usage.limit - bag.usage.used, 0) : 0,
+  }));
+});
+
+// --- Picking and acting --------------------------------------------------------------------
+
+const pickedId = ref<string | null>(null);
+const picked = computed(
+  () => allItems.value.find(({ id }) => id === pickedId.value) ?? null,
+);
+const isConsumable = (item: InventoryItem) => consumables.value.includes(item);
+const isLocked = (item: InventoryItem) =>
+  stale.value || (pendingItemId.value !== null && pendingItemId.value !== item.id);
+
+/** The burst on the hero: a new `key` plays it again. */
+const effect = ref<{ kind: ConsumableEffect | "equip"; key: number } | null>(null);
+function play(kind: ConsumableEffect | "equip") {
+  if (feedback.value?.tone !== FeedbackTone.SUCCESS) return;
+  effect.value = { kind, key: (effect.value?.key ?? 0) + 1 };
+}
+
+async function onEquip(item: InventoryItem, slotId: string) {
+  await equip(item, slotId);
+  play("equip");
+}
+
+async function onConsume(item: InventoryItem) {
+  await consume(item);
+  play(consumableEffect(item));
+}
+
+/** Double click: the obvious thing to do with the item, never its removal. */
+function act(item: InventoryItem) {
+  if (pendingItemId.value || stale.value) return;
+  const actions = availableActions(item, isConsumable(item));
+  const slot = defaultSlot(item, allItems.value);
+  if (actions.includes(InventoryAction.CONSUME)) void onConsume(item);
+  else if (actions.includes(InventoryAction.UNEQUIP)) void unequip(item);
+  else if (actions.includes(InventoryAction.EQUIP) && slot) void onEquip(item, slot.id);
+}
 </script>
 
 <template>
-  <main id="main" class="hero-inventory">
+  <div class="hero-inventory">
     <header class="hero-inventory__header">
-      <div>
-        <p class="hero-inventory__eyebrow">Rewards</p>
-        <h1 class="hero-inventory__title">Inventory</h1>
-      </div>
-      <NuxtLink class="hero-inventory__back" :to="heroPath">← Back to hero</NuxtLink>
+      <h1 class="hero-inventory__title">Inventory</h1>
+      <NuxtLink class="hero-inventory__back" :to="heroPath">Back to hero</NuxtLink>
     </header>
 
     <p
@@ -78,16 +185,6 @@ const noticeTone = computed(() => feedback.value?.tone as unknown as NoticeTone)
     </UiNotice>
 
     <template v-else>
-      <div aria-live="polite">
-        <UiNotice
-          v-if="feedback"
-          :tone="noticeTone"
-          dismissible
-          @dismiss="dismissFeedback"
-          >{{ feedback.message }}</UiNotice
-        >
-      </div>
-
       <UiNotice
         v-if="stale"
         :tone="NoticeTone.WARNING"
@@ -99,62 +196,105 @@ const noticeTone = computed(() => feedback.value?.tone as unknown as NoticeTone)
         >
       </UiNotice>
 
-      <InventoryCapacityMeter
-        v-if="inventory?.capacity"
-        :capacity="inventory.capacity"
-      />
-
-      <p v-if="isEmpty" class="hero-inventory__status">
-        This bag is empty. Loot from chests and enemies will appear here.
-      </p>
-
-      <template v-else>
-        <section class="hero-inventory__section" aria-labelledby="inventory-equipment">
-          <h2 id="inventory-equipment">Equipment and items</h2>
-          <p v-if="items.length === 0" class="hero-inventory__status">
-            No equipment yet.
-          </p>
-          <ul v-else class="hero-inventory__list">
-            <InventoryItemRow
-              v-for="item in items"
-              :key="item.id"
-              :item="item"
-              :is-consumable="false"
-              :all-items="allItems"
-              :busy="pendingItemId === item.id"
-              :locked="stale || (pendingItemId !== null && pendingItemId !== item.id)"
-              @equip="(slotId) => equip(item, slotId)"
-              @unequip="unequip(item)"
-              @remove="remove(item)"
-            />
+      <div class="hero-inventory__layout">
+        <section class="hero-inventory__hero" aria-label="Worn equipment">
+          <DungeonHall class="hero-inventory__hall" torches>
+            <EquippedHero
+              :class-code="hero?.classCode"
+              :appearance="hero?.appearance"
+              :equipped="equipped"
+              :label="`${hero?.name ?? 'The hero'}, wearing the equipment below`"
+            >
+              <HeroEffect v-if="effect" :key="effect.key" :kind="effect.kind" />
+            </EquippedHero>
+          </DungeonHall>
+          <ul class="hero-inventory__worn" aria-label="Equipment slots">
+            <li v-for="slot in equipment" :key="slot.name">
+              <ItemSlot
+                :item="slot.item"
+                :ghost="slot.ghost"
+                :selected="slot.item?.id === picked?.id"
+                :busy="slot.item?.id === pendingItemId"
+                @select="pickedId = slot.item!.id"
+                @act="act(slot.item!)"
+              />
+              <span class="hero-inventory__slot-name">
+                {{ slot.label
+                }}<span v-if="!slot.item" class="visually-hidden">: empty</span>
+              </span>
+            </li>
           </ul>
         </section>
 
-        <section
-          class="hero-inventory__section"
-          aria-labelledby="inventory-consumables"
-        >
-          <h2 id="inventory-consumables">Consumables</h2>
-          <p v-if="consumables.length === 0" class="hero-inventory__status">
-            No potion or vial.
+        <div class="hero-inventory__bags">
+          <p v-if="isEmpty" class="hero-inventory__status">
+            This bag is empty. Loot from chests and enemies will appear here.
           </p>
-          <ul v-else class="hero-inventory__list">
-            <InventoryItemRow
-              v-for="item in consumables"
-              :key="item.id"
-              :item="item"
-              is-consumable
-              :all-items="allItems"
-              :busy="pendingItemId === item.id"
-              :locked="stale || (pendingItemId !== null && pendingItemId !== item.id)"
-              @consume="consume(item)"
-              @remove="remove(item)"
-            />
-          </ul>
-        </section>
-      </template>
+          <section v-for="bag in bags" :key="bag.id" :aria-labelledby="bag.id">
+            <header class="hero-inventory__bag-header">
+              <h2 :id="bag.id">{{ bag.title }}</h2>
+              <p
+                v-if="bag.usage"
+                :class="{ 'hero-inventory__count--full': isFull(bag.usage) }"
+              >
+                {{ bag.usage.used }} / {{ bag.usage.limit }}
+              </p>
+            </header>
+            <p
+              v-if="bag.usage && isFull(bag.usage)"
+              class="hero-inventory__full"
+              aria-live="polite"
+            >
+              {{ bag.full }}
+            </p>
+            <ul class="hero-inventory__grid">
+              <li v-for="item in bag.items" :key="item.id">
+                <ItemSlot
+                  :item="item"
+                  :selected="item.id === picked?.id"
+                  :busy="item.id === pendingItemId"
+                  @select="pickedId = item.id"
+                  @act="act(item)"
+                />
+              </li>
+              <li v-for="item in bag.worn" :key="item.id" aria-hidden="true">
+                <ItemSlot :ghost="itemIcon(item)" />
+              </li>
+              <li v-for="index in bag.free" :key="`free-${index}`" aria-hidden="true">
+                <ItemSlot />
+              </li>
+            </ul>
+          </section>
+        </div>
+
+        <div class="hero-inventory__detail">
+          <InventoryItemDetail
+            v-if="picked"
+            :key="picked.id"
+            :item="picked"
+            :is-consumable="isConsumable(picked)"
+            :all-items="allItems"
+            :busy="pendingItemId === picked.id"
+            :locked="isLocked(picked)"
+            @equip="(slotId) => onEquip(picked!, slotId)"
+            @unequip="unequip(picked!)"
+            @remove="remove(picked!)"
+            @consume="onConsume(picked!)"
+          />
+          <p v-else-if="!isEmpty" class="hero-inventory__status">
+            Pick an item to see what it does. A double click equips or uses it.
+          </p>
+          <p
+            class="hero-inventory__feedback"
+            :class="feedback && `hero-inventory__feedback--${feedback.tone}`"
+            aria-live="polite"
+          >
+            {{ feedback?.message }}
+          </p>
+        </div>
+      </div>
     </template>
-  </main>
+  </div>
 </template>
 
 <style scoped lang="scss">
@@ -165,43 +305,157 @@ const noticeTone = computed(() => feedback.value?.tone as unknown as NoticeTone)
   &__header {
     display: flex;
     flex-wrap: wrap;
-    align-items: end;
+    align-items: baseline;
     justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  &__eyebrow {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
+    gap: var(--space-2) var(--space-5);
   }
 
   &__title {
-    margin: 0;
+    font-size: var(--font-size-2xl);
   }
 
+  &__back,
   &__status {
-    margin: 0;
     color: var(--color-text-muted);
   }
 
-  &__section {
+  &__layout {
     display: grid;
-    gap: var(--space-3);
+    gap: var(--space-5);
 
-    h2 {
-      margin: 0;
+    @include bp.from("lg") {
+      grid-template: "hero bags" auto "detail bags" 1fr / 25rem minmax(0, 1fr);
+      gap: var(--space-5) var(--space-6);
     }
   }
 
-  &__list {
+  &__hero {
+    background: var(--color-surface-raised);
+    box-shadow: var(--frame-strong);
+
+    @include bp.from("lg") {
+      grid-area: hero;
+    }
+  }
+
+  &__hall {
+    block-size: 20rem;
+    padding-block-end: 2.5rem;
+  }
+
+  &__worn {
     display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: var(--space-2);
     margin: 0;
-    padding: 0;
+    padding: var(--space-4);
     list-style: none;
+
+    li {
+      display: grid;
+      align-content: start;
+      justify-items: center;
+      gap: var(--space-1);
+    }
+  }
+
+  &__slot-name {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  &__bags {
+    display: grid;
+    align-content: start;
+    gap: var(--space-5);
+
+    @include bp.from("lg") {
+      grid-area: bags;
+    }
+  }
+
+  &__bag-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-block-end: var(--space-3);
+
+    h2 {
+      font-size: var(--font-size-lg);
+    }
+
+    p {
+      color: var(--color-text-muted);
+      font-family: var(--font-family-display);
+      font-size: var(--font-size-lg);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hero-inventory__count--full {
+      color: var(--color-danger);
+    }
+  }
+
+  &__full {
+    margin-block-end: var(--space-3);
+    color: var(--color-danger);
+  }
+
+  // Squares that touch, in one stone frame.
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
+    gap: var(--pixel);
+    margin: var(--pixel);
+    padding: var(--space-2);
+    background: var(--color-surface-raised);
+    box-shadow: var(--frame-strong);
+    list-style: none;
+
+    @include bp.from("lg") {
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+    }
+  }
+
+  // On a phone the grid is long: what is picked stays at hand, under the thumb.
+  &__detail {
+    position: sticky;
+    z-index: calc(var(--z-content) + 1);
+    inset-block-end: var(--pixel);
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    margin: var(--pixel);
+    padding: var(--space-4);
+    background: var(--color-surface-raised);
+    box-shadow: var(--frame-subtle);
+
+    @include bp.from("lg") {
+      position: static;
+      grid-area: detail;
+      align-self: start;
+      margin: 0;
+      min-block-size: 14rem;
+    }
+  }
+
+  &__feedback {
+    &:empty {
+      display: none;
+    }
+
+    &--success {
+      color: var(--color-success);
+    }
+    &--warning {
+      color: var(--color-text-highlight);
+    }
+    &--danger {
+      color: var(--color-danger);
+    }
   }
 }
 </style>

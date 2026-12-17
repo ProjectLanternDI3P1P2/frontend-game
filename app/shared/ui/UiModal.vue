@@ -87,7 +87,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
         <div
           class="ui-modal__body"
           :class="[bodyClass, { 'ui-modal__body--fixed': !scrollBody }]"
-        ><slot /></div>
+        >
+          <slot />
+        </div>
         <footer v-if="$slots.footer" class="ui-modal__footer">
           <slot name="footer" />
         </footer>
@@ -104,7 +106,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
   display: grid;
   place-items: center;
   padding: var(--space-4);
-  background-color: rgb(0 0 0 / 65%);
+  background-color: rgb(16 13 20 / 78%);
 }
 .ui-modal__backdrop {
   position: absolute;
@@ -119,10 +121,11 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
   width: min(100%, 34rem);
   max-height: min(42rem, 100%);
   overflow: auto;
-  border: 1px solid var(--color-border-accent);
-  border-radius: var(--radius-sm);
+  border: 0;
+  padding: 0;
   background-color: var(--color-surface-raised);
-  box-shadow: var(--shadow-lg), var(--shadow-gold), var(--shadow-inset);
+  box-shadow: var(--frame-strong), var(--shadow-lg);
+  color: var(--color-text-primary);
 }
 .ui-modal__dialog--sm {
   max-width: 25rem;
@@ -145,16 +148,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
   padding: var(--space-4) var(--space-5);
 }
 .ui-modal__header {
-  border-bottom: 1px solid var(--color-border-accent);
+  padding-bottom: 0;
 }
 .ui-modal__footer {
   justify-content: flex-end;
-  border-top: 1px solid var(--color-border-accent);
+  padding-top: 0;
 }
 .ui-modal__title {
   margin: 0;
-  color: var(--color-text-highlight);
-  font-family: var(--font-family-display);
   font-size: var(--font-size-xl);
 }
 .ui-modal__body {

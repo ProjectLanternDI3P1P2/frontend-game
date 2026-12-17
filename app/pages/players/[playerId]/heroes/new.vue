@@ -148,19 +148,11 @@ onMounted(load);
 </script>
 
 <template>
-  <main id="main" class="hero-creation">
+  <div class="hero-creation">
     <header class="hero-creation__header">
-      <div>
-        <p class="hero-creation__eyebrow">Heroes · New</p>
-        <h1>Create a hero</h1>
-      </div>
+      <h1>Create a hero</h1>
       <p class="hero-creation__capacity">
-        <strong
-          >{{ heroes.length }}/{{ MAX_HEROES }} → {{ projectedHeroCount }}/{{
-            MAX_HEROES
-          }}</strong
-        >
-        <span>heroes</span>
+        Hero {{ projectedHeroCount }} of {{ MAX_HEROES }}
       </p>
     </header>
 
@@ -170,15 +162,13 @@ onMounted(load);
     </p>
     <section v-else-if="isAtHeroLimit" class="hero-creation__limit" aria-live="polite">
       <p>Your roster already contains {{ MAX_HEROES }} heroes.</p>
-      <NuxtLink :to="heroesPath">
-        <UiButton>Back to my heroes</UiButton>
-      </NuxtLink>
+      <UiButton :to="heroesPath">Back to my heroes</UiButton>
     </section>
 
     <div v-else class="hero-creation__grid">
       <form class="hero-creation__form" @submit.prevent="submit">
         <fieldset>
-          <legend>1 · Name</legend>
+          <legend>Name</legend>
           <PlayerValidatedInput
             id="hero-name"
             ref="nameField"
@@ -196,7 +186,7 @@ onMounted(load);
         </fieldset>
 
         <fieldset>
-          <legend>2 · Class</legend>
+          <legend>Class</legend>
           <div class="hero-creation__classes" role="radiogroup" aria-label="Hero class">
             <HeroClassSelectionCard
               v-for="heroClass in heroClasses"
@@ -210,7 +200,7 @@ onMounted(load);
         </fieldset>
 
         <fieldset>
-          <legend>3 · Appearance</legend>
+          <legend>Appearance</legend>
           <HeroAppearancePicker
             :model-value="appearance"
             :class-code="classCode"
@@ -231,157 +221,92 @@ onMounted(load);
         @confirm="submit"
       />
     </div>
-  </main>
+  </div>
 </template>
 
 <style scoped lang="scss">
 .hero-creation {
-  width: min(100% - (var(--layout-gutter) * 2), 90rem);
-  margin-inline: auto;
-  padding-block: var(--space-6) var(--space-8);
+  display: grid;
+  gap: var(--space-5);
 
   &__header {
     display: flex;
-    align-items: end;
+    flex-wrap: wrap;
+    align-items: baseline;
     justify-content: space-between;
-    gap: var(--space-5);
-    border-bottom: 1px solid var(--color-border-subtle);
-    padding-bottom: var(--space-4);
-  }
-
-  &__eyebrow {
-    margin: 0 0 var(--space-1);
-    color: var(--color-text-highlight);
-    font-size: 0.625rem;
-    font-weight: var(--font-weight-bold);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    gap: var(--space-2) var(--space-5);
   }
 
   h1 {
-    margin: 0;
-    color: var(--color-text-primary);
-    font-size: var(--font-size-xl);
-    text-transform: uppercase;
+    font-size: var(--font-size-2xl);
   }
 
   &__capacity {
-    display: grid;
-    justify-items: end;
-    margin: 0;
-    color: var(--color-text-highlight);
-    font-size: var(--font-size-xs);
-    line-height: 1;
-  }
-
-  &__capacity span {
     color: var(--color-text-muted);
-    font-size: 0.625rem;
-    text-transform: uppercase;
   }
 
   &__error,
-  &__loading {
-    margin: var(--space-4) 0 0;
-    border: 1px solid var(--color-border-subtle);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-surface-raised);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-  }
-
-  &__error {
-    border-left: var(--space-1) solid var(--color-danger);
-    color: var(--color-text-primary);
-  }
-
+  &__loading,
   &__limit {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    margin-top: var(--space-4);
-    border: 1px solid var(--color-border-subtle);
-    border-left: var(--space-1) solid var(--color-danger);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-surface-raised);
-    color: var(--color-text-primary);
-    font-size: var(--font-size-sm);
-  }
-
-  &__limit p {
-    margin: 0;
-  }
-
-  &__limit a {
-    text-decoration: none;
-  }
-
-  &__grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, 0.42fr);
-    gap: var(--space-4);
-    margin-top: var(--space-4);
-  }
-
-  &__form,
-  fieldset {
-    display: grid;
-    gap: var(--space-4);
-  }
-
-  &__form {
-    border: 1px solid var(--color-border-subtle);
     padding: var(--space-4);
     background: var(--color-surface-raised);
   }
 
+  &__loading {
+    color: var(--color-text-muted);
+  }
+
+  &__error {
+    box-shadow: var(--frame-danger);
+  }
+
+  &__limit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  &__grid {
+    display: grid;
+    gap: var(--space-6);
+
+    @include bp.from("lg") {
+      grid-template-columns: minmax(0, 1fr) 22rem;
+      align-items: start;
+    }
+  }
+
+  &__form {
+    display: grid;
+    gap: var(--space-6);
+  }
+
   fieldset {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-4);
+    margin: 0;
     border: 0;
     padding: 0;
   }
 
   legend {
     margin-bottom: var(--space-3);
-    color: var(--color-text-highlight);
-    font-size: 0.625rem;
-    font-weight: var(--font-weight-bold);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    padding: 0;
+    font-family: var(--font-family-display);
+    font-size: var(--font-size-xl);
+    line-height: 1.1;
   }
 
   &__classes {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
-  }
-}
+    gap: var(--space-4);
 
-@media (max-width: 48rem) {
-  .hero-creation {
-    &__header {
-      align-items: start;
-      flex-direction: column;
+    @include bp.from("md") {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-
-    &__capacity {
-      justify-items: start;
-    }
-
-    &__limit {
-      align-items: start;
-      flex-direction: column;
-    }
-
-    &__grid {
-      grid-template-columns: 1fr;
-    }
-  }
-}
-
-@media (max-width: 30rem) {
-  .hero-creation__classes {
-    grid-template-columns: 1fr;
   }
 }
 </style>

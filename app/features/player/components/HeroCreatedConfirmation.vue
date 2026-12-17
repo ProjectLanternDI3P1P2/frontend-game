@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
 import { HERO_ROSTER_CAPACITY, type HeroSheet } from "../types";
+import DungeonHall from "~/components/DungeonHall.vue";
 import HeroSprite from "./HeroSprite.vue";
 
 const props = defineProps<{
@@ -29,20 +30,20 @@ const canCreateAnotherHero = computed(() => props.heroCount < HERO_ROSTER_CAPACI
 </script>
 
 <template>
-  <main id="main" class="hero-created-confirmation">
+  <div class="hero-created-confirmation">
     <section class="hero-created-confirmation__content" aria-labelledby="created-title">
-      <div class="hero-created-confirmation__portrait">
+      <DungeonHall class="hero-created-confirmation__portrait" torches>
         <HeroSprite
           :class-code="hero.classCode"
           :appearance="hero.appearance"
-          :scale="4"
+          :scale="5"
+          animated
           :label="`${hero.name} portrait`"
         />
-      </div>
-      <p class="hero-created-confirmation__status">New hero</p>
+      </DungeonHall>
       <h1 id="created-title">{{ hero.name }} has joined your heroes</h1>
       <p class="hero-created-confirmation__metadata">
-        {{ heroClassLabel }} · created {{ formattedCreatedAt }} · {{ heroCount }} of
+        {{ heroClassLabel }}, created {{ formattedCreatedAt }}. {{ heroCount }} of
         {{ HERO_ROSTER_CAPACITY }} heroes
       </p>
 
@@ -57,11 +58,9 @@ const canCreateAnotherHero = computed(() => props.heroCount < HERO_ROSTER_CAPACI
           @click="$emit('select')"
           >Select this hero</UiButton
         >
-        <NuxtLink :to="heroesPath">
-          <UiButton :size="ButtonSize.MD" :variant="ButtonVariant.SECONDARY"
-            >View my heroes</UiButton
-          >
-        </NuxtLink>
+        <UiButton :to="heroesPath" :variant="ButtonVariant.SECONDARY"
+          >View my heroes</UiButton
+        >
       </div>
       <NuxtLink
         v-if="canCreateAnotherHero"
@@ -78,63 +77,38 @@ const canCreateAnotherHero = computed(() => props.heroCount < HERO_ROSTER_CAPACI
         >Create another hero</UiButton
       >
     </section>
-  </main>
+  </div>
 </template>
 
 <style scoped lang="scss">
 .hero-created-confirmation {
   display: grid;
-  min-height: calc(100vh - 4rem);
-  padding: var(--space-7) var(--layout-gutter);
-  place-items: center;
+  justify-items: center;
 
   &__content {
     display: grid;
-    width: min(100%, 42rem);
+    width: min(100%, 44rem);
     justify-items: center;
+    gap: var(--space-4);
     text-align: center;
   }
 
   &__portrait {
-    display: grid;
-    width: 12rem;
-    height: 12rem;
-    margin-bottom: var(--space-4);
-    place-items: center;
-    border: 2px solid var(--color-success);
-    border-radius: var(--radius-sm);
-    background: var(--color-surface-raised);
-  }
-
-  &__status {
-    margin: 0 0 var(--space-5);
-    border: 1px solid var(--color-success);
-    padding: var(--space-1) var(--space-2);
-    color: var(--color-success);
-    font-size: var(--font-size-xs);
-    font-weight: var(--font-weight-bold);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-
-  &__status::before {
-    content: "● ";
+    width: 100%;
+    height: 22rem;
+    margin-bottom: var(--space-2);
+    padding-bottom: 3rem;
+    box-shadow: var(--frame-success);
   }
 
   h1 {
     max-width: 100%;
-    margin: 0;
-    color: var(--color-text-primary);
-    font-size: clamp(var(--font-size-xl), 4vw, 2.5rem);
+    font-size: var(--font-size-2xl);
     overflow-wrap: anywhere;
-    text-transform: uppercase;
   }
 
   &__metadata {
-    margin: var(--space-4) 0 var(--space-5);
     color: var(--color-text-muted);
-    font-family: var(--font-family-display);
-    font-size: var(--font-size-md);
   }
 
   &__actions {
@@ -144,36 +118,8 @@ const canCreateAnotherHero = computed(() => props.heroCount < HERO_ROSTER_CAPACI
     gap: var(--space-3);
   }
 
-  &__actions a,
-  &__create-another {
-    text-decoration: none;
-  }
-
-  &__create-another {
-    margin-top: var(--space-5);
-    color: var(--color-text-highlight);
-    font-family: var(--font-family-display);
-  }
-
   &__error {
-    margin: 0 0 var(--space-4);
     color: var(--color-danger);
-    font-size: var(--font-size-sm);
-  }
-}
-
-@media (max-width: 36rem) {
-  .hero-created-confirmation {
-    &__portrait {
-      width: 10rem;
-      height: 10rem;
-    }
-
-    // Scale 3 (96×120): whole pixels keep the pixel art crisp.
-    &__portrait :deep(.hero-sprite) {
-      width: 6rem;
-      height: 7.5rem;
-    }
   }
 }
 </style>

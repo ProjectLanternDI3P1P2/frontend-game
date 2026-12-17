@@ -15,6 +15,8 @@ describe("Hero equipment preview", () => {
         items: [
           {
             id: "1",
+            type: "SWORD",
+            rarity: "Rare",
             name: "Iron Sword",
             isEquipped: true,
             equippedSlots: [{ id: "hand", name: "RIGHT_HAND" }],
@@ -39,5 +41,8 @@ describe("Hero equipment preview", () => {
     expect(wrapper.text()).toContain("Right hand");
     expect(wrapper.text()).toContain("Attack +6");
     expect(wrapper.text()).not.toContain("Spare Sword");
+    // The page dresses the hero with it.
+    const worn = wrapper.emitted("equipped")!.at(-1)![0] as { name: string }[];
+    expect(worn.map(({ name }) => name)).toEqual(["Iron Sword"]);
   });
 });

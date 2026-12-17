@@ -28,8 +28,7 @@ onBeforeUnmount(() => void hub?.disconnect());
 </script>
 
 <template>
-  <main id="main" class="run-placeholder">
-    <p class="run-placeholder__eyebrow">Dungeon run</p>
+  <div class="run-placeholder">
     <h1>Run started</h1>
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-else-if="session"
@@ -46,22 +45,13 @@ onBeforeUnmount(() => void hub?.disconnect());
       ></template
     >
     <p v-else>Loading run…</p>
-  </main>
+  </div>
 </template>
 
 <style scoped lang="scss">
 .run-placeholder {
-  width: min(100% - (var(--layout-gutter) * 2), 48rem);
-  margin: auto;
-  padding-block: var(--space-8);
+  max-width: 48rem;
   color: var(--color-text-primary);
-}
-.run-placeholder__eyebrow {
-  color: var(--color-text-highlight);
-  font-size: 0.625rem;
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 h1 {
   font-family: var(--font-family-display);

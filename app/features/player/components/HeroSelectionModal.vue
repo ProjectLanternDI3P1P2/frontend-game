@@ -74,16 +74,17 @@ function choose(hero: HeroSummary): void {
   display: grid;
   min-height: 0;
   flex: 1;
-  gap: var(--space-2);
+  align-content: start;
+  gap: var(--space-4);
   overflow-y: auto;
-  padding-right: var(--space-2);
+  padding: var(--pixel) var(--space-3) var(--pixel) var(--pixel);
 }
 .hero-selection-modal__hero {
   display: flex;
   align-items: center;
   width: 100%;
   gap: var(--space-3);
-  border: 1px solid var(--color-border-subtle);
+  border: 0;
   padding: var(--space-3);
   background: var(--color-surface-overlay);
   color: var(--color-text-primary);
@@ -92,8 +93,7 @@ function choose(hero: HeroSummary): void {
 }
 .hero-selection-modal__hero:hover:not(:disabled),
 .hero-selection-modal__hero--selected {
-  border-color: var(--color-accent);
-  box-shadow: var(--shadow-gold);
+  box-shadow: var(--frame-accent);
 }
 .hero-selection-modal__hero:disabled {
   opacity: 0.55;
@@ -117,16 +117,13 @@ function choose(hero: HeroSummary): void {
 }
 .hero-selection-modal__hero small {
   color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
   text-transform: capitalize;
 }
 .hero-selection-modal__hero em {
   margin-left: auto;
   color: var(--color-text-highlight);
-  font-size: 0.625rem;
+  font-family: var(--font-family-display);
   font-style: normal;
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 </style>

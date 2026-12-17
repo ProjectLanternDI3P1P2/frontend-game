@@ -1,6 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
-import InventoryItemRow from "../components/InventoryItemRow.vue";
+import InventoryItemDetail from "../components/InventoryItemDetail.vue";
 import type { InventoryItem } from "../types";
 
 const sword: InventoryItem = {
@@ -28,7 +28,7 @@ const stubs = {
 };
 
 function mountRow(item: InventoryItem, props: Record<string, unknown> = {}) {
-  return mount(InventoryItemRow, {
+  return mount(InventoryItemDetail, {
     props: {
       item,
       isConsumable: false,
@@ -44,7 +44,7 @@ function mountRow(item: InventoryItem, props: Record<string, unknown> = {}) {
 const button = (wrapper: ReturnType<typeof mountRow>, label: string) =>
   wrapper.findAll("button").find((candidate) => candidate.text() === label);
 
-describe("InventoryItemRow", () => {
+describe("InventoryItemDetail", () => {
   it("shows the item identity, rarity and state", () => {
     const wrapper = mountRow(sword);
     expect(wrapper.text()).toContain("Iron Sword");
