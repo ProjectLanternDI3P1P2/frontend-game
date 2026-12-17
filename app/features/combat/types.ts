@@ -237,19 +237,9 @@ export interface CombatFighterWire {
   };
 }
 
-export interface CombatItemWire {
-  itemId: string;
-  name: string;
-  category?: string;
-  quantity: number;
-  /** Absent from a Combat service older than this field. */
-  effects?: {
-    /** Index in `ITEM_EFFECT_KINDS`, or the name itself. */
-    kind: number | string;
-    percent: boolean;
-    value: number;
-    turns: number;
-  }[];
+export interface CombatItemWire extends Omit<CombatItem, "effects"> {
+  /** Absent from a Combat service older than this field; `kind` indexes `ITEM_EFFECT_KINDS`. */
+  effects?: (Omit<ItemEffect, "kind"> & { kind: number })[];
 }
 
 export interface CombatEventWire {

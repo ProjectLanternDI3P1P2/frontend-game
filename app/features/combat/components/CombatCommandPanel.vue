@@ -208,7 +208,6 @@ const bag = computed(() => {
           </span>
           <span v-if="blocked" class="combat-panel__blocked">{{ blocked }}</span>
         </button>
-        <p v-if="bag.length === 0" class="combat-panel__empty">The bag is empty.</p>
         <button
           type="button"
           class="combat-panel__button combat-panel__button--back"
@@ -457,12 +456,6 @@ const bag = computed(() => {
     display: block;
     font-size: var(--font-size-xs);
     font-variant: normal;
-  }
-
-  &__empty {
-    margin: 0;
-    align-self: center;
-    font-size: var(--font-size-sm);
   }
 
   &__log {

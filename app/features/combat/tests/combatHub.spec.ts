@@ -150,9 +150,7 @@ describe("toFight", () => {
     [3, "RegenHp"],
     [4, "BuffAttack"],
     [5, "BuffDefense"],
-    ["RegenHp", "RegenHp"],
     [6, "Unsupported"],
-    ["Teleport", "Unsupported"],
   ])("maps the item effect %s to %s", (kind, expected) => {
     const wire = snapshot();
     const effect = { percent: true, value: 25, turns: 3 };

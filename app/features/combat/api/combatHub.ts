@@ -29,7 +29,6 @@ import type {
   FightEventType,
   FightResponse,
   FightStatus,
-  ItemEffectKind,
 } from "../types";
 
 /** A refusal of the Combat Hub, with its code: validation, notFound, refused, conflict, internal. */
@@ -185,24 +184,12 @@ function toCombatant(fighter: CombatFighterWire): Combatant {
 
 function toItem(item: CombatItemWire): CombatItem {
   return {
-    itemId: item.itemId,
-    name: item.name,
-    category: item.category,
-    quantity: item.quantity,
+    ...item,
     effects: (item.effects ?? []).map((effect) => ({
-      kind: toItemEffectKind(effect.kind),
-      percent: effect.percent,
-      value: effect.value,
-      turns: effect.turns,
+      ...effect,
+      kind: ITEM_EFFECT_KINDS[effect.kind] ?? "Unsupported",
     })),
   };
-}
-
-function toItemEffectKind(kind: number | string): ItemEffectKind {
-  return (
-    ITEM_EFFECT_KINDS.find((name, index) => kind === index || kind === name) ??
-    "Unsupported"
-  );
 }
 
 const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(FIGHT_EVENT_TYPES);
