@@ -53,6 +53,19 @@ equipped: ATTACK, DEFENSE, MAX_HP, MAX_MANA, SPEED) come from the Reward
 inventory read model extension (reward-backend ADR-0037). Older Reward versions
 omit them: the screen then hides the counters and the equip action.
 
+### The bag and the hero
+
+- `HeroInventoryView.vue` lays the bag out in squares (`ItemSlot.vue`), one per unit of
+  capacity: the potions apart, and vials with the items, as Reward counts them. A worn item
+  moves to the hero's slots and leaves a faint drawing in the square it still takes.
+- `itemLooks.ts` decides what an item looks like, from its type, name and rarity: its icon,
+  and the piece of the art it puts on the hero (`EquippedHero.vue`, on the hero sheet and
+  here). Rings and amulets glint. The dungeon and the fights do not draw this equipment.
+- `HeroEffect.vue` plays a burst on the hero once Reward has accepted the use of a
+  consumable: red for health, blue for mana, and one of its own for each other effect.
+- The icons are drawn by `scripts/item-icons/build.py` from the sheets the hero wears. To
+  add one, draw it there, then give it its cell in `itemLooks.ts`.
+
 ### Behaviour worth knowing
 
 - **Server authority (ADR-FE-008):** after every action — success, refusal or
@@ -70,9 +83,11 @@ omit them: the screen then hides the counters and the equip action.
 
 ### Test coverage
 
-| Level | File                             | What it proves                                                      |
-| ----- | -------------------------------- | ------------------------------------------------------------------- |
-| Unit  | `tests/inventoryRules.spec.ts`   | Offered actions, free-slot choice, capacity tone, error messages    |
-| Unit  | `tests/inventoryApi.spec.ts`     | Routes, identifier encoding, idempotency key                        |
-| Unit  | `tests/useHeroInventory.spec.ts` | Load states, re-read after actions, uncertain outcome, double click |
-| Unit  | `tests/InventoryItemRow.spec.ts` | Display, equip slot, removal confirmation, reserved and locked rows |
+| Level | File                                | What it proves                                                       |
+| ----- | ----------------------------------- | -------------------------------------------------------------------- |
+| Unit  | `tests/inventoryRules.spec.ts`      | Offered actions, free-slot choice, error messages                    |
+| Unit  | `tests/inventoryApi.spec.ts`        | Routes, identifier encoding, idempotency key                         |
+| Unit  | `tests/useHeroInventory.spec.ts`    | Load states, re-read after actions, uncertain outcome, double click  |
+| Unit  | `tests/InventoryItemDetail.spec.ts` | Display, equip slot, removal confirmation, reserved and locked items |
+| Unit  | `tests/HeroInventoryView.spec.ts`   | Squares, worn slots, double click, effect only once accepted         |
+| Unit  | `tests/itemLooks.spec.ts`           | Every worn piece exists in the art, effects by consumable            |

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * One inventory line and its actions (US-INV-05 to 08). Presentation only: it
- * emits intents, the composable talks to the Reward service.
+ * The item picked in the bag: what it is, what it gives and what can be done with it
+ * (US-INV-05 to 08). Presentation only: it emits intents, the composable talks to the
+ * Reward service.
  */
 import { computed, ref, watch } from "vue";
 import {
@@ -12,6 +13,8 @@ import {
   slotLabel,
   statLabel,
 } from "../inventoryRules";
+import { itemIcon } from "../itemLooks";
+import ItemIcon from "./ItemIcon.vue";
 import { InventoryAction, type InventoryItem } from "../types";
 import UiBadge from "~/shared/ui/UiBadge.vue";
 import UiButton from "~/shared/ui/UiButton.vue";
@@ -78,14 +81,16 @@ function onConfirmRemoval() {
 </script>
 
 <template>
-  <li
+  <section
     class="inventory-item"
+    :aria-label="item.name"
     :class="[
       `inventory-item--${rarityTone(item.rarity)}`,
       { 'inventory-item--busy': busy },
     ]"
     :aria-busy="busy"
   >
+    <ItemIcon class="inventory-item__icon" :icon="itemIcon(item)" :scale="3" />
     <div class="inventory-item__identity">
       <strong class="inventory-item__name">{{ item.name }}</strong>
       <span class="inventory-item__meta">
@@ -186,7 +191,7 @@ function onConfirmRemoval() {
         >
       </template>
     </div>
-  </li>
+  </section>
 </template>
 
 <style scoped lang="scss">
@@ -194,17 +199,9 @@ function onConfirmRemoval() {
   --rarity-color: var(--color-rarity-common);
 
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-left: 3px solid var(--rarity-color);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-overlay);
-
-  @include bp.from("md") {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
-    align-items: center;
-  }
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3) var(--space-4);
 
   &--magic {
     --rarity-color: var(--color-rarity-magic);
@@ -222,15 +219,19 @@ function onConfirmRemoval() {
     --rarity-color: var(--color-rarity-mythic);
   }
 
-  &--busy {
-    opacity: 0.7;
-  }
-
-  &__identity,
-  &__state {
+  &__identity {
     display: grid;
     gap: var(--space-1);
     justify-items: start;
+  }
+
+  &__name {
+    color: var(--rarity-color);
+    font-family: var(--font-family-display);
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-regular);
+    line-height: 1.05;
+    overflow-wrap: anywhere;
   }
 
   &__meta,
@@ -246,17 +247,26 @@ function onConfirmRemoval() {
   &__stats {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1) var(--space-2);
+    gap: var(--space-1) var(--space-4);
     margin: 0;
     padding: 0;
-    list-style: none;
     color: var(--color-success);
-    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    list-style: none;
+  }
+
+  &__state {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
   }
 
   &__actions {
     display: flex;
     flex-wrap: wrap;
+    grid-column: 1 / -1;
     align-items: end;
     gap: var(--space-2);
   }

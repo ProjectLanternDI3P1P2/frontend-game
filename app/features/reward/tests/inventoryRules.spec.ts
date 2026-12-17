@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   availableActions,
-  capacityTone,
   CAPACITY_ERROR_CODE,
   defaultSlot,
   describeActionError,
@@ -13,7 +12,7 @@ import {
   statLabel,
 } from "../inventoryRules";
 import { FeedbackTone, InventoryAction, type InventoryItem } from "../types";
-import { ItemRarity, ProgressTone } from "~/shared/ui/ui.types";
+import { ItemRarity } from "~/shared/ui/ui.types";
 import { GatewayError } from "~/shared/utils/gateway";
 
 const RIGHT = { id: "right", name: "RIGHT_HAND" };
@@ -119,17 +118,6 @@ describe("defaultSlot", () => {
 
   it("returns null for an item that cannot be equipped", () => {
     expect(defaultSlot(item({ compatibleSlots: undefined }), [])).toBeNull();
-  });
-});
-
-describe("capacityTone (US-INV-09)", () => {
-  it.each([
-    [{ used: 10, limit: 40 }, ProgressTone.SUCCESS],
-    [{ used: 32, limit: 40 }, ProgressTone.ARCANE],
-    [{ used: 40, limit: 40 }, ProgressTone.DANGER],
-    [{ used: 0, limit: 0 }, ProgressTone.DANGER],
-  ])("%o → %s", (usage, tone) => {
-    expect(capacityTone(usage)).toBe(tone);
   });
 });
 

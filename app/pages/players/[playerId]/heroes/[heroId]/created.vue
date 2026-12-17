@@ -67,13 +67,13 @@ onMounted(load);
 </script>
 
 <template>
-  <main v-if="loading" id="main" class="hero-created-loading" aria-live="polite">
+  <div v-if="loading" class="hero-created-loading" aria-live="polite">
     Preparing your new hero…
-  </main>
-  <main v-else-if="error" id="main" class="hero-created-loading" role="alert">
+  </div>
+  <div v-else-if="error" class="hero-created-loading" role="alert">
     <p>{{ error }}</p>
     <UiButton @click="load">Retry</UiButton>
-  </main>
+  </div>
   <HeroCreatedConfirmation
     v-else-if="hero"
     :hero="hero"
