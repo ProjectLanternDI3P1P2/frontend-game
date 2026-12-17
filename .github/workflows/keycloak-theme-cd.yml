@@ -177,7 +177,7 @@ jobs:
           exit 1
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
         with:
           cosign-release: 'v2.6.5'
 
@@ -190,7 +190,7 @@ jobs:
         run: |
           set -euo pipefail
           cosign sign --yes --key env://COSIGN_PRIVATE_KEY --tlog-upload=false \
-            --allow-insecure-registry "${IMAGE}@${DIGEST}"
+            "${IMAGE}@${DIGEST}"
 
       - name: Verify published image
         shell: bash

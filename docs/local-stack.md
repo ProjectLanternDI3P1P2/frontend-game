@@ -59,6 +59,19 @@ Le classement sur `http://localhost:3001/leaderboard` est accessible sans
 compte. Le bouton de connexion donne accès aux détails authentifiés et aux
 statistiques du joueur.
 
+Pour une présentation avec la stack de développement, activer les héros de
+démonstration depuis `frontend-game`. Les parties continuent à alimenter le
+classement réel en arrière-plan.
+
+```sh
+LEADERBOARD_DEMO=true docker compose -f compose.backend.dev.yaml up -d --no-deps --build --wait leaderboard
+```
+
+Relancer la même commande avec `LEADERBOARD_DEMO=false` pour retrouver les scores
+réels. Par défaut, le classement, les fiches et les statistiques des héros
+affichent les données de démonstration jusqu’à la première consolidation.
+Ensuite, les résultats publiés font foi, même si le classement est vide.
+
 Pour un realm local existant ou des ports front personnalisés, vérifier les
 paramètres du client dans la console Keycloak. Ajouter les origines manquantes
 à **Web origins**, leurs URLs suivies de `/*` à **Valid redirect URIs** et
