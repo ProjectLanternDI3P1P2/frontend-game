@@ -5,10 +5,19 @@ import { useToast } from "~/shared/composables/useToast";
 import { GatewayError } from "~/shared/utils/gateway";
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import HeroEquipmentPreview from "~/features/reward/components/HeroEquipmentPreview.vue";
-import HeroSprite from "~/features/player/components/HeroSprite.vue";
+import DungeonHall from "~/components/DungeonHall.vue";
+import EquippedHero from "~/features/reward/components/EquippedHero.vue";
+import ItemIcon from "~/features/reward/components/ItemIcon.vue";
+import { ATTRIBUTE_ICONS } from "~/features/reward/itemLooks";
+import type { InventoryItem } from "~/features/reward/types";
 import HeroDeletionModal from "~/features/player/components/HeroDeletionModal.vue";
 import { useHeroDeletion } from "~/features/player/composables/useHeroDeletion";
-import type { HeroClassOption, HeroSheet, HeroSummary } from "~/features/player/types";
+import type {
+  HeroAbility,
+  HeroClassOption,
+  HeroSheet,
+  HeroSummary,
+} from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
 
@@ -21,6 +30,7 @@ const heroesPath = computed(
 const hero = ref<HeroSheet | null>(null);
 const heroSummary = ref<HeroSummary | null>(null);
 const heroCount = ref(0);
+const equipped = ref<InventoryItem[]>([]);
 const heroClass = ref<HeroClassOption | null>(null);
 const loading = ref(true);
 const updatingSelection = ref(false);
@@ -37,6 +47,10 @@ const heroClassLabel = computed(
       ? hero.value.classCode.charAt(0).toUpperCase() + hero.value.classCode.slice(1)
       : ""),
 );
+/** "SingleEnemy" reads "single enemy". */
+const targetLabel = (ability: HeroAbility) =>
+  ability.targetingType.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+const ATTRIBUTES = ["strength", "endurance", "agility", "intelligence"] as const;
 const formattedCreatedAt = computed(() => {
   if (!hero.value) return "";
   return new Intl.DateTimeFormat("en-GB", {
@@ -46,9 +60,6 @@ const formattedCreatedAt = computed(() => {
     timeZone: "UTC",
   }).format(new Date(hero.value.createdAt));
 });
-const identifier = computed(() =>
-  hero.value ? "hero_" + hero.value.id.slice(0, 8) : "",
-);
 const selectionLabel = computed(() => {
   if (isInActiveSession.value) return "Hero in session";
   return isSelected.value ? "✓ Hero selected" : "Select this hero";
@@ -131,15 +142,10 @@ onMounted(load);
 </script>
 
 <template>
-  <main id="main" class="hero-detail">
+  <div class="hero-detail">
     <header class="hero-detail__header">
-      <div>
-        <p class="hero-detail__eyebrow">
-          My heroes <span aria-hidden="true">/</span> {{ hero?.name }}
-        </p>
-        <h1>{{ hero?.name ?? "Hero" }}</h1>
-      </div>
-      <NuxtLink :to="heroesPath">← Back to my heroes</NuxtLink>
+      <h1>{{ hero?.name ?? "Hero" }}</h1>
+      <NuxtLink :to="heroesPath">Back to my heroes</NuxtLink>
     </header>
 
     <UiNotice v-if="error" class="hero-detail__notice" :tone="NoticeTone.DANGER">
@@ -174,28 +180,33 @@ onMounted(load);
         >
           <p v-if="isSelected" class="hero-detail__state">Selected</p>
           <p v-else-if="isInActiveSession" class="hero-detail__state">In session</p>
-          <div class="hero-detail__portrait">
-            <HeroSprite
+          <DungeonHall class="hero-detail__portrait" torches>
+            <EquippedHero
               :class-code="hero.classCode"
               :appearance="hero.appearance"
-              :scale="4"
+              :equipped="equipped"
               :label="hero.name + ' portrait'"
             />
-          </div>
-          <h2>{{ hero.name }}</h2>
-          <p class="hero-detail__class-name">{{ heroClassLabel }}</p>
+          </DungeonHall>
           <dl>
+            <div>
+              <dt>Class</dt>
+              <dd>{{ heroClassLabel }}</dd>
+            </div>
+            <div>
+              <dt>Level</dt>
+              <dd>{{ hero.level }}</dd>
+            </div>
+            <div>
+              <dt>Health</dt>
+              <dd>{{ hero.maximumHealth }} HP</dd>
+            </div>
             <div>
               <dt>Created</dt>
               <dd>{{ formattedCreatedAt }}</dd>
             </div>
-            <div>
-              <dt>Identifier</dt>
-              <dd>{{ identifier }}</dd>
-            </div>
           </dl>
           <UiButton
-            :size="ButtonSize.SM"
             :variant="isSelected ? ButtonVariant.SUCCESS : ButtonVariant.PRIMARY"
             :busy="updatingSelection"
             :disabled="isInActiveSession"
@@ -207,7 +218,7 @@ onMounted(load);
           <UiButton
             class="hero-detail__delete"
             :size="ButtonSize.SM"
-            :variant="ButtonVariant.DANGER"
+            :variant="ButtonVariant.GHOST"
             full-width
             @click="deletion.start"
             >Delete this hero</UiButton
@@ -216,24 +227,44 @@ onMounted(load);
 
         <div class="hero-detail__panels">
           <section class="hero-detail__panel hero-detail__panel--class">
-            <p class="hero-detail__label">Class</p>
             <h2>{{ heroClassLabel }}</h2>
             <p>
               {{ heroClass?.description ?? "Class details are currently unavailable." }}
             </p>
             <div class="hero-detail__abilities">
               <span v-for="ability in hero.abilities" :key="ability.code"
-                >{{ ability.label }} · {{ ability.targetingType }}</span
+                ><strong>{{ ability.label }}</strong> {{ targetLabel(ability) }}</span
               >
               <span v-if="!hero.abilities.length">First ability unavailable</span>
             </div>
           </section>
 
           <section class="hero-detail__panel">
+            <h2>Attributes</h2>
+            <dl class="hero-detail__attributes">
+              <div
+                v-for="name in ATTRIBUTES"
+                :key="name"
+                :class="`hero-detail__attribute--${name}`"
+              >
+                <ItemIcon :icon="ATTRIBUTE_ICONS[name]" />
+                <dt>{{ name }}</dt>
+                <dd>{{ hero.attributes[name] }}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="hero-detail__panel">
             <h2>Equipment</h2>
-            <HeroEquipmentPreview :key="heroId" :hero-id="heroId" />
-            <NuxtLink :to="heroesPath + '/' + encodeURIComponent(heroId) + '/inventory'"
-              >Manage equipment in Inventory →</NuxtLink
+            <HeroEquipmentPreview
+              :key="heroId"
+              :hero-id="heroId"
+              @equipped="equipped = $event"
+            />
+            <UiButton
+              :to="heroesPath + '/' + encodeURIComponent(heroId) + '/inventory'"
+              :variant="ButtonVariant.SECONDARY"
+              >Open the inventory</UiButton
             >
           </section>
         </div>
@@ -253,175 +284,100 @@ onMounted(load);
         @view-session="deletion.viewSession"
       />
     </template>
-  </main>
+  </div>
 </template>
 
 <style scoped lang="scss">
 .hero-detail {
-  width: min(100% - (var(--layout-gutter) * 2), 90rem);
-  margin-inline: auto;
-  padding-block: var(--space-6) var(--space-8);
+  display: grid;
+  gap: var(--space-5);
 
   &__header {
     display: flex;
-    align-items: end;
+    flex-wrap: wrap;
+    align-items: baseline;
     justify-content: space-between;
-    gap: var(--space-5);
-    margin-bottom: var(--space-5);
-  }
+    gap: var(--space-2) var(--space-5);
 
-  &__header a {
-    color: var(--color-text-highlight);
-    font-family: var(--font-family-display);
-    font-size: var(--font-size-xs);
-    text-decoration: none;
-  }
+    h1 {
+      min-width: 0;
+      font-size: var(--font-size-2xl);
+      overflow-wrap: anywhere;
+    }
 
-  &__eyebrow,
-  &__label {
-    margin: 0 0 var(--space-1);
-    color: var(--color-text-highlight);
-    font-size: 0.625rem;
-    font-weight: var(--font-weight-bold);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  h1,
-  h2,
-  p {
-    margin-top: 0;
-  }
-
-  h1,
-  h2 {
-    color: var(--color-text-primary);
-    text-transform: uppercase;
-  }
-
-  h1 {
-    margin-bottom: 0;
-    font-size: var(--font-size-xl);
-  }
-
-  h2 {
-    margin-bottom: var(--space-2);
-    font-size: var(--font-size-md);
-  }
-
-  &__notice {
-    margin-bottom: var(--space-4);
+    a {
+      color: var(--color-text-muted);
+    }
   }
 
   &__session-notice {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: var(--space-4);
-    border: 1px solid var(--color-border-subtle);
-    border-left: var(--space-1) solid var(--color-accent);
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-4);
     background: var(--color-surface-raised);
-  }
+    box-shadow: var(--frame-accent);
 
-  &__session-notice div {
-    display: grid;
-    gap: var(--space-1);
-  }
+    div {
+      display: grid;
+    }
 
-  &__session-notice strong {
-    color: var(--color-text-primary);
-    font-size: var(--font-size-sm);
-  }
-
-  &__session-notice span,
-  &__panel p,
-  &__panel span {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-xs);
+    span {
+      color: var(--color-text-muted);
+    }
   }
 
   &__grid {
     display: grid;
-    grid-template-columns: minmax(14rem, 0.35fr) minmax(0, 1fr);
-    align-items: start;
-    gap: var(--space-4);
-  }
+    gap: var(--space-6);
 
-  &__identity,
-  &__panel {
-    border: 1px solid var(--color-border-subtle);
-    background: var(--color-surface-raised);
+    @include bp.from("lg") {
+      grid-template-columns: 24rem minmax(0, 1fr);
+      align-items: start;
+    }
   }
 
   &__identity {
     position: relative;
     display: grid;
     gap: var(--space-3);
-    padding: var(--space-4);
-  }
+    padding-bottom: var(--space-4);
+    background: var(--color-surface-raised);
+    box-shadow: var(--frame-subtle);
 
-  &__identity--selected {
-    border-color: var(--color-success);
-  }
+    &--selected {
+      box-shadow: var(--frame-accent);
+    }
 
-  &__identity--in-session {
-    border-color: var(--color-accent);
-  }
-
-  // Figma: muted destructive outline under the selection button.
-  &__delete {
-    border-color: var(--color-danger);
-    background-color: color-mix(in srgb, var(--color-danger) 20%, transparent);
-  }
-
-  &__state {
-    min-height: 0.75rem;
-    margin: 0;
-    color: var(--color-success);
-    font-size: 0.5625rem;
-    font-weight: var(--font-weight-bold);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-  }
-
-  &__identity--in-session &__state {
-    color: var(--color-accent);
+    > :not(.hero-detail__portrait, .hero-detail__state) {
+      width: auto;
+      margin-inline: var(--space-5);
+    }
   }
 
   &__portrait {
+    height: 22rem;
+    padding-bottom: 3rem;
+  }
+
+  &__state {
+    position: absolute;
+    z-index: var(--z-content);
+    top: var(--space-3);
+    left: var(--space-3);
+    padding: 0 var(--space-2);
+    background: var(--color-accent);
+    color: var(--color-text-inverse);
+    font-family: var(--font-family-display);
+  }
+
+  &__identity dl {
     display: grid;
-    min-height: 12rem;
-    place-items: center;
-    padding: var(--space-3);
-    background: var(--color-surface-overlay);
-  }
+    gap: var(--space-1);
+    margin-block: var(--space-2);
 
-  &__identity h2 {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  &__class-name {
-    margin-bottom: 0;
-    color: var(--color-text-highlight);
-    font-size: var(--font-size-sm);
-  }
-
-  dl {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0;
-  }
-
-  dl div {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  dt,
-  dd {
-    font-size: var(--font-size-xs);
+    div {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
   }
 
   dt {
@@ -429,72 +385,95 @@ onMounted(load);
   }
 
   dd {
-    margin: 0;
-    color: var(--color-text-primary);
-    font-family: var(--font-family-mono);
+    font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
-    text-align: right;
   }
 
   &__panels {
     display: grid;
-    gap: var(--space-3);
+    gap: var(--space-6);
   }
 
   &__panel {
-    padding: var(--space-4);
-  }
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
 
-  &__panel--class {
-    min-height: 8rem;
-  }
+    & + & {
+      border-top: var(--pixel) solid var(--color-border-subtle);
+      padding-top: var(--space-5);
+    }
 
-  &__panel--class > p:not(.hero-detail__label) {
-    max-width: 46rem;
-    margin-bottom: var(--space-3);
-    line-height: var(--line-height-tight);
+    > p {
+      max-width: 60ch;
+      color: var(--color-text-muted);
+    }
   }
 
   &__abilities {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-2);
-  }
+    gap: var(--space-3);
 
-  &__abilities span {
-    color: var(--color-text-highlight);
-  }
-}
-
-@media (max-width: 48rem) {
-  .hero-detail {
-    &__header {
-      align-items: start;
-      flex-direction: column;
+    span {
+      padding: var(--space-1) var(--space-3);
+      background: var(--color-surface-overlay);
+      color: var(--color-text-muted);
     }
 
-    &__grid {
-      grid-template-columns: 1fr;
-    }
-
-    &__identity {
-      grid-template-columns: 1fr 1fr;
-    }
-
-    &__identity > :is(.hero-detail__state, .hero-detail__portrait, h2) {
-      grid-column: 1 / -1;
+    strong {
+      color: var(--color-text-highlight);
+      font-family: var(--font-family-display);
+      font-size: 1.25rem;
+      font-weight: var(--font-weight-regular);
     }
   }
-}
 
-@media (max-width: 30rem) {
-  .hero-detail {
-    &__header {
-      flex-direction: column;
+  // One colour per attribute, the one of its icon.
+  &__attributes {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: var(--space-4);
+
+    > div {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      column-gap: var(--space-3);
     }
 
-    &__identity {
-      grid-template-columns: 1fr;
+    .item-icon {
+      grid-row: span 2;
+    }
+
+    dt {
+      align-self: end;
+      line-height: 1.2;
+      text-transform: capitalize;
+    }
+
+    dd {
+      align-self: start;
+      color: var(--attribute-color);
+      font-family: var(--font-family-display);
+      font-size: var(--font-size-xl);
+      line-height: 1;
+    }
+  }
+
+  &__attribute {
+    &--strength {
+      --attribute-color: var(--color-danger);
+    }
+    &--endurance {
+      --attribute-color: var(--color-success);
+    }
+    &--agility {
+      --attribute-color: var(--color-text-highlight);
+    }
+    &--intelligence {
+      --attribute-color: var(--color-mana);
     }
   }
 }

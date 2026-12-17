@@ -4,6 +4,9 @@
  * takes the whole window. ADR-FE-015 — the skip link and the main landmark
  * are kept, as in the default layout.
  */
+
+// These screens keep their own look, dialogs included: see `styles/_game-screens.scss`.
+useHead({ bodyAttrs: { class: "game-screens" } });
 </script>
 
 <template>

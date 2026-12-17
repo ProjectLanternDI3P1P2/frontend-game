@@ -14,7 +14,7 @@ import {
   type InventoryItemStat,
   type InventorySlot,
 } from "./types";
-import { ItemRarity, ProgressTone } from "~/shared/ui/ui.types";
+import { ItemRarity } from "~/shared/ui/ui.types";
 import { GatewayError } from "~/shared/utils/gateway";
 
 /** Machine-readable code returned by Reward when the bag is full. */
@@ -82,12 +82,6 @@ export function defaultSlot(
     allItems.flatMap((other) => (other.equippedSlots ?? []).map((slot) => slot.id)),
   );
   return compatible.find((slot) => !occupied.has(slot.id)) ?? compatible[0]!;
-}
-
-/** A full bag is shown in danger, a nearly full one (≥ 80 %) as a warning. */
-export function capacityTone(usage: CapacityUsage): ProgressTone {
-  if (usage.limit <= 0 || usage.used >= usage.limit) return ProgressTone.DANGER;
-  return usage.used / usage.limit >= 0.8 ? ProgressTone.ARCANE : ProgressTone.SUCCESS;
 }
 
 export function isFull(usage: CapacityUsage): boolean {

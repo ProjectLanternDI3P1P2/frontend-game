@@ -2,61 +2,89 @@
 //
 // Every repeated visual decision is declared here as a CSS custom property.
 // Components MUST consume a token instead of re-introducing a literal value:
-// `color: var(--color-text-muted)` and never `color: #a89d84`.
+// `color: var(--color-text-muted)` and never `color: #b9b0c2`.
 //
 // Adding a token is a deliberate act: document it in docs/design-tokens.md and
 // check first that no existing token already expresses the same decision.
 
+/// The four sides of a pixel frame.
+@function frame($color) {
+  $out: calc(-1 * var(--pixel));
+  @return 0 $out $color, 0 var(--pixel) $color, $out 0 $color, var(--pixel) 0 $color;
+}
+
 :root {
   // ---- Colour: raw palette (never consumed directly by components) ----
-  --palette-obsidian-900: #0b0b10;
-  --palette-obsidian-800: #12121b;
-  --palette-obsidian-700: #1b1b28;
-  --palette-obsidian-600: #262636;
-  --palette-obsidian-500: #3a3a4f;
-  --palette-charcoal-700: #28221d;
-  --palette-charcoal-600: #3b3026;
-  --palette-charcoal-500: #594735;
-  --palette-parchment-100: #f4efe4;
-  --palette-parchment-300: #d8cfba;
-  --palette-parchment-500: #a89d84;
-  --palette-parchment-700: #756550;
-  --palette-gold-400: #e0b457;
-  --palette-gold-600: #a97f24;
-  --palette-blood-400: #d1495b;
-  --palette-blood-600: #8f2231;
-  --palette-arcane-400: #7b6cf6;
-  --palette-jade-400: #4fb286;
+  // Sampled from the dungeon tileset, then lightened or darkened where text needs
+  // contrast: the menus and the game are lit by the same torches.
+  --palette-night-950: #100d14;
+  --palette-night-900: #18141d;
+  --palette-night-800: #231d2a;
+  --palette-night-700: #302738;
+  --palette-night-600: #42364b;
+  --palette-stone-600: #5b4a62;
+  --palette-stone-500: #7a6a84;
+  --palette-stone-400: #9a91ac;
+  --palette-stone-300: #b9b0c2;
+  --palette-ink-700: #33272f;
+  --palette-ink-500: #513e45;
+  --palette-bone-100: #f6eede;
+  --palette-bone-300: #dccfae;
+  --palette-bone-500: #ab9b8e;
+  --palette-bone-700: #7d6a5c;
+  --palette-flame-300: #f7c98b;
+  --palette-flame-400: #ee9f5c;
+  --palette-flame-600: #b86343;
+  --palette-flame-800: #6e3a34;
+  --palette-blood-400: #ee8583;
+  --palette-blood-600: #a8404a;
+  --palette-arcane-300: #b3aaf2;
+  --palette-arcane-500: #6f63c4;
+  --palette-moss-400: #a6bf7e;
+  --palette-moss-600: #66845f;
 
   // ---- Colour: semantic roles (what components actually use) ----
-  --color-surface-base: var(--palette-obsidian-900);
-  --color-surface-raised: var(--palette-charcoal-700);
-  --color-surface-overlay: var(--palette-charcoal-600);
-  --color-border-subtle: var(--palette-charcoal-500);
-  --color-border-strong: var(--palette-parchment-700);
-  --color-border-accent: var(--palette-gold-600);
+  --color-surface-base: var(--palette-night-900);
+  --color-surface-sunken: var(--palette-night-950);
+  --color-surface-raised: var(--palette-night-800);
+  --color-surface-overlay: var(--palette-night-700);
+  --color-border-subtle: var(--palette-night-600);
+  --color-border-strong: var(--palette-stone-500);
+  --color-border-accent: var(--palette-flame-600);
 
-  --color-text-primary: var(--palette-parchment-100);
-  --color-text-muted: var(--palette-parchment-500);
-  --color-text-inverse: var(--palette-obsidian-900);
-  --color-text-highlight: var(--palette-gold-400);
+  --color-text-primary: var(--palette-bone-100);
+  --color-text-muted: var(--palette-stone-300);
+  --color-text-inverse: var(--palette-night-900);
+  --color-text-highlight: var(--palette-flame-300);
 
-  --color-accent: var(--palette-gold-400);
-  --color-accent-strong: var(--palette-gold-600);
+  --color-accent: var(--palette-flame-400);
+  --color-accent-strong: var(--palette-flame-600);
+  --color-accent-shade: var(--palette-flame-800);
   --color-danger: var(--palette-blood-400);
   --color-danger-strong: var(--palette-blood-600);
-  --color-arcane: var(--palette-arcane-400);
-  --color-success: var(--palette-jade-400);
+  --color-arcane: var(--palette-arcane-300);
+  --color-success: var(--palette-moss-400);
+  --color-success-strong: var(--palette-moss-600);
+  --color-health: #f0605f;
+  --color-mana: #5fa8f5;
+
+  // The parchment the game writes on: fight commands, end of a run.
+  --color-parchment: var(--palette-bone-300);
+  --color-parchment-raised: var(--palette-bone-100);
+  --color-parchment-edge: var(--palette-bone-700);
+  --color-parchment-text: var(--palette-ink-700);
+  --color-parchment-highlight: #84431f;
+  --color-parchment-danger: #8f2f3b;
 
   // The focus ring is a token of its own: ADR-FE-015 forbids removing it.
-  --color-focus-ring: var(--palette-gold-400);
+  --color-focus-ring: var(--palette-flame-300);
 
   // ---- Colour: item rarity (shared game vocabulary) ----
-  --color-rarity-common: var(--palette-parchment-300);
-  --color-rarity-magic: #6aa9f0;
-  --color-rarity-rare: var(--palette-gold-400);
-  --color-rarity-legendary: #c96f27;
-  --color-rarity-mythic: var(--palette-arcane-400);
+  --color-rarity-common: var(--palette-stone-300);
+  --color-rarity-magic: #86bdf2;
+  --color-rarity-rare: var(--palette-flame-300);
+  --color-rarity-legendary: #e88346;
+  --color-rarity-mythic: var(--palette-arcane-300);
 
   // ---- Spacing (4px base scale) ----
   --space-0: 0;
@@ -68,18 +96,23 @@
   --space-6: 2rem;
   --space-7: 3rem;
   --space-8: 4rem;
+  --space-9: 7rem;
 
   // ---- Typography ----
-  --font-family-body: "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-family-display: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  --font-family-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  // Self-hosted, see _fonts.scss. The pixel face is for titles and controls; everything
+  // that has to be read is set in Atkinson Hyperlegible (ADR-FE-015).
+  --font-family-body: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --font-family-display: "Jersey 15", system-ui, sans-serif;
+  --font-family-brand: "Jacquard 24", "Jersey 15", serif;
+  --font-family-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 
-  --font-size-xs: 0.75rem;
-  --font-size-sm: 0.875rem;
-  --font-size-md: 1rem;
-  --font-size-lg: 1.25rem;
-  --font-size-xl: 1.75rem;
-  --font-size-2xl: 2.5rem;
+  --font-size-xs: 0.8125rem;
+  --font-size-sm: 0.9375rem;
+  --font-size-md: 1.0625rem;
+  --font-size-lg: 1.5rem;
+  --font-size-xl: 2rem;
+  --font-size-2xl: 3rem;
+  --font-size-3xl: clamp(3.25rem, 2rem + 4vw, 5.5rem);
 
   --font-weight-regular: 400;
   --font-weight-medium: 600;
@@ -89,31 +122,37 @@
   --line-height-body: 1.6;
 
   // ---- Radii and elevation ----
-  --radius-sm: 2px;
-  --radius-md: 6px;
-  --radius-lg: 12px;
+  // Pixel art has no round corner: the pill is for round things only (spinners, swatches).
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
   --radius-pill: 999px;
 
+  // One source pixel of the game art, as drawn on screen.
+  --pixel: 3px;
+
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 40%);
-  --shadow-md: 0 4px 12px rgb(0 0 0 / 45%);
-  --shadow-lg: 0 12px 32px rgb(0 0 0 / 55%);
-  --shadow-inset: inset 0 1px rgb(255 255 255 / 8%), inset 0 -2px rgb(0 0 0 / 45%);
-  --shadow-gold: 0 0 0 1px rgb(224 180 87 / 20%), 0 8px 20px rgb(0 0 0 / 38%);
-  --shadow-text: 0 2px var(--color-surface-base);
+  --shadow-md: 0 6px 14px rgb(0 0 0 / 40%);
+  --shadow-lg: 0 16px 36px rgb(0 0 0 / 50%);
+
+  // Frames with notched corners, one pixel of the art thick: use them as a `box-shadow`
+  // instead of a border. The box keeps its size and the frame stands around it.
+  --frame-subtle: #{frame(var(--color-border-subtle))};
+  --frame-strong: #{frame(var(--color-border-strong))};
+  --frame-accent: #{frame(var(--color-accent))};
+  --frame-danger: #{frame(var(--color-danger))};
+  --frame-success: #{frame(var(--color-success))};
+  --frame-parchment: #{frame(var(--color-parchment-edge))};
 
   // ---- Motion (ADR-FE-006: CSS only, modest animation) ----
   --duration-instant: 80ms;
   --duration-fast: 150ms;
   --duration-slow: 320ms;
-  --easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --easing-standard: cubic-bezier(0.16, 1, 0.3, 1);
 
   // ---- Layout ----
-  --layout-max-width: 72rem;
-  --layout-gutter: var(--space-4);
-  --background-page:
-    radial-gradient(circle at 20% 0%, rgb(123 108 246 / 14%), transparent 30rem),
-    radial-gradient(circle at 80% 12%, rgb(224 180 87 / 10%), transparent 24rem),
-    linear-gradient(135deg, var(--palette-obsidian-900), var(--palette-charcoal-700));
+  --layout-max-width: 76rem;
+  --layout-gutter: clamp(1rem, 4vw, 2rem);
 
   // Mirror of _breakpoints.scss, kept for documentation and JS-side reads.
   --breakpoint-sm: 480px;

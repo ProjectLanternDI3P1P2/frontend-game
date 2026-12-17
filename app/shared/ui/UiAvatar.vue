@@ -67,7 +67,7 @@ const initials = (name: string) =>
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-pill);
   background-color: var(--color-arcane);
-  color: var(--color-text-primary);
+  color: var(--color-text-inverse);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
 }

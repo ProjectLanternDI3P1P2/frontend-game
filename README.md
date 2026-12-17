@@ -62,6 +62,7 @@ browser, so never put a secret in one of them.
 | `NUXT_PUBLIC_API_GATEWAY_URL`    | Yes                    | Public URL of the API Gateway, including the SignalR endpoint host. |
 | `NUXT_PUBLIC_API_VERSION`        | No                     | Gateway API version; defaults to `v1`.                              |
 | `NUXT_PUBLIC_SITE_URL`           | Yes                    | Public URL of this application, used for its canonical link.        |
+| `NUXT_PUBLIC_PUBLIC_SITE_URL`    | No                     | Root of the public site, for the leaderboard link; defaults to `/`. |
 | `NUXT_PUBLIC_APP_NAME`           | No                     | Application name included in telemetry and `/healthz`.              |
 | `NUXT_PUBLIC_APP_VERSION`        | No                     | Release version included in telemetry and `/healthz`.               |
 | `NUXT_PUBLIC_COMMIT_SHA`         | No                     | Source revision exposed by `/healthz`.                              |

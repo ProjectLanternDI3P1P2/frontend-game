@@ -159,23 +159,23 @@ function chooseHairColor(hairColor: number) {
 <style scoped lang="scss">
 .hero-appearance-picker {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
 
   &__group {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-3);
   }
 
   &__label {
     margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-medium);
+    font-size: var(--font-size-sm);
   }
 
   &__hint {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: 0.625rem;
+    font-size: var(--font-size-sm);
   }
 
   &__swatches {
@@ -185,8 +185,8 @@ function chooseHairColor(hairColor: number) {
   }
 
   &__swatch {
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 2.25rem;
+    height: 2.25rem;
     appearance: none;
     border-radius: 50%;
     border: 2px solid var(--color-border-subtle);
@@ -219,29 +219,31 @@ function chooseHairColor(hairColor: number) {
   &__styles {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
+    gap: var(--space-4);
+    max-width: 26rem;
   }
 
   &__style {
     display: grid;
     justify-items: center;
     gap: var(--space-1);
-    border: 1px solid var(--color-border-subtle);
-    padding: var(--space-2);
-    background: var(--color-surface-base);
+    padding: var(--space-3);
+    background: var(--color-surface-raised);
+    box-shadow: var(--frame-subtle);
     color: var(--color-text-muted);
     font: inherit;
-    font-size: var(--font-size-xs);
+    font-size: var(--font-size-sm);
     cursor: pointer;
 
     &:has(input:checked) {
-      border-color: var(--color-text-highlight);
+      background: var(--color-surface-overlay);
+      box-shadow: var(--frame-accent);
       color: var(--color-text-primary);
     }
 
-    &:focus-visible {
-      outline: 2px solid var(--color-text-primary);
-      outline-offset: 2px;
+    &:has(:focus-visible) {
+      outline: 2px solid var(--color-focus-ring);
+      outline-offset: 5px;
     }
   }
 

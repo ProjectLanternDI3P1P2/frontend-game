@@ -1,5 +1,7 @@
 // ADR-FE-010 — Single stylesheet entry point.
-// Order matters: tokens first, then the reset, then base element styles.
+// Order matters: fonts and tokens first, then the reset, then base element styles.
+@use "fonts";
 @use "tokens";
 @use "reset";
 @use "base";
+@use "game-screens";

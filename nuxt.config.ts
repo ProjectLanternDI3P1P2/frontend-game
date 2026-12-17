@@ -79,7 +79,17 @@ export default defineNuxtConfig({
     baseURL: process.env.NUXT_APP_BASE_URL || "/game/",
     head: {
       htmlAttrs: { lang: "en" },
-      meta: [{ name: "viewport", content: "width=device-width, initial-scale=1" }],
+      meta: [
+        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { name: "theme-color", content: "#18141d" },
+      ],
+      link: [
+        {
+          rel: "icon",
+          type: "image/png",
+          href: `${process.env.NUXT_APP_BASE_URL || "/game/"}favicon.png`,
+        },
+      ],
     },
   },
 
@@ -103,6 +113,8 @@ export default defineNuxtConfig({
       keycloakRealm: "lantern",
       keycloakClientId: "lantern-public",
       siteUrl: "",
+      // The public site: the root of the same origin in production.
+      publicSiteUrl: "/",
     },
   },
 

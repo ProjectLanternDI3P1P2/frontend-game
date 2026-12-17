@@ -85,20 +85,21 @@ defineEmits<{ "update:modelValue": [value: string] }>();
   font-weight: var(--font-weight-medium);
 }
 .ui-select select {
-  width: 100%;
+  width: calc(100% - 2 * var(--pixel));
   min-height: 2.75rem;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
+  margin: var(--pixel);
+  border: 0;
   padding-inline: var(--space-3);
-  background-color: var(--color-surface-base);
-  box-shadow: var(--shadow-inset);
+  background-color: var(--color-surface-sunken);
+  box-shadow: var(--frame-strong);
+  cursor: pointer;
 }
 .ui-select__hint {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
 .ui-select--error select {
-  border-color: var(--color-danger);
+  box-shadow: var(--frame-danger);
 }
 .ui-select--error .ui-select__hint {
   color: var(--color-danger);
