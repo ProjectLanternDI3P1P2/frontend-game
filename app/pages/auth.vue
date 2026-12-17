@@ -42,7 +42,6 @@ const redirectUri = () =>
     </video>
 
     <section class="auth-page" aria-labelledby="auth-title">
-      <p class="auth-page__eyebrow">Project Lantern</p>
       <h1 id="auth-title">Sign in to access the game</h1>
       <p class="auth-page__intro">
         Return to your heroes, explorations, and games by signing in to your account.
@@ -84,8 +83,8 @@ const redirectUri = () =>
     z-index: 1;
     inset: 0;
     background:
-      linear-gradient(90deg, rgb(11 11 16 / 52%), rgb(11 11 16 / 36%)),
-      linear-gradient(180deg, rgb(11 11 16 / 18%), rgb(11 11 16 / 46%));
+      linear-gradient(90deg, rgb(16 13 20 / 52%), rgb(16 13 20 / 36%)),
+      linear-gradient(180deg, rgb(16 13 20 / 18%), rgb(16 13 20 / 46%));
     content: "";
   }
 
@@ -98,6 +97,7 @@ const redirectUri = () =>
     object-fit: cover;
     object-position: center;
     opacity: 0.9;
+    image-rendering: pixelated;
     pointer-events: none;
   }
 }
@@ -105,40 +105,26 @@ const redirectUri = () =>
 .auth-page {
   position: relative;
   z-index: 2;
-  max-inline-size: 42rem;
-  margin: var(--space-8);
-  padding: var(--space-8);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-gold);
-  text-align: center;
+  display: grid;
+  gap: var(--space-5);
+  max-inline-size: 30rem;
+  margin: var(--space-6) var(--layout-gutter);
+  padding: var(--space-6);
+  background: var(--color-surface-base);
+  box-shadow: var(--frame-strong), var(--shadow-lg);
 
   h1 {
-    margin: 0;
     font-size: var(--font-size-2xl);
-  }
-
-  &__eyebrow {
-    margin: 0 0 var(--space-3);
-    color: var(--color-accent);
-    font-family: var(--font-family-display);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    line-height: 0.95;
   }
 
   &__intro {
-    max-inline-size: 34rem;
-    margin: var(--space-4) auto 0;
     color: var(--color-text-muted);
-    font-size: var(--font-size-lg);
   }
 
   &__actions {
     display: grid;
     gap: var(--space-3);
-    max-inline-size: 24rem;
-    margin: var(--space-7) auto 0;
   }
 }
 </style>

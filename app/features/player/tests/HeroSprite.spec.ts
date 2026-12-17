@@ -39,3 +39,27 @@ describe("HeroSprite", () => {
     ).toBe("Merlin preview");
   });
 });
+
+describe("HeroSprite gear", () => {
+  const layersWith = (gear: object | null) =>
+    mount(HeroSprite, { props: { classCode: "mage", gear, scale: 2 } }).get("canvas");
+
+  it("adds what the hero holds and makes room for it", () => {
+    const bare = layersWith(null);
+    const armed = layersWith({
+      outfit: { style: "fstr", variant: 1 },
+      weapon: { style: "sw01", variant: 1 },
+      shield: { style: "sh01", variant: 1 },
+    });
+
+    expect(Number(armed.attributes("data-layers"))).toBe(
+      Number(bare.attributes("data-layers")) + 2,
+    );
+    expect(bare.attributes("width")).toBe("64");
+    expect(armed.attributes("width")).toBe("96");
+  });
+
+  it("stays unarmed with nothing equipped", () => {
+    expect(layersWith({}).attributes("width")).toBe("64");
+  });
+});

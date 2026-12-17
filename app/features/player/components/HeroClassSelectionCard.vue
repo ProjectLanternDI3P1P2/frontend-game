@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { HeroAppearance } from "../appearance";
 import type { HeroClassOption } from "../types";
-import HeroPortraitPlaceholder from "./HeroPortraitPlaceholder.vue";
+import HeroSprite from "./HeroSprite.vue";
 
 defineProps<{
   heroClass: HeroClassOption;
@@ -28,35 +28,32 @@ defineEmits<{ select: [] }>();
     <span class="hero-class-selection-card__status">{{
       selected ? "Chosen" : ""
     }}</span>
-    <HeroPortraitPlaceholder
+    <HeroSprite
       :class-code="heroClass.code"
       :appearance="appearance"
+      :scale="3"
       :label="`${heroClass.label} portrait`"
     />
     <strong>{{ heroClass.label }}</strong>
     <span>{{ heroClass.description }}</span>
-    <small>Base health · {{ heroClass.baseHealth }}</small>
+    <small>Base health {{ heroClass.baseHealth }}</small>
   </label>
 </template>
 
 <style scoped lang="scss">
 .hero-class-selection-card {
-  display: grid;
-  min-height: 10.5rem;
-  align-content: start;
-  justify-items: start;
-  gap: var(--space-2);
-  border: 1px solid var(--color-border-subtle);
-  padding: var(--space-3);
-  background: var(--color-surface-raised);
-  color: var(--color-text-primary);
-  text-align: left;
   position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--color-surface-raised);
+  box-shadow: var(--frame-subtle);
   cursor: pointer;
 
-  &:focus-within {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
+  &:focus-within:has(:focus-visible) {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 5px;
   }
 
   &__input {
@@ -69,41 +66,59 @@ defineEmits<{ select: [] }>();
   }
 
   &:hover {
-    border-color: var(--color-border-strong);
-    background: var(--color-surface-base);
+    background: var(--color-surface-overlay);
   }
 
   &--selected {
-    border-color: var(--color-accent);
     background: var(--color-surface-overlay);
-    box-shadow: var(--shadow-gold);
+    box-shadow: var(--frame-accent);
   }
 
   &__status {
-    min-height: 0.75rem;
-    justify-self: end;
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-2);
     color: var(--color-text-highlight);
-    font-size: 0.5625rem;
-    font-weight: var(--font-weight-bold);
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-family: var(--font-family-display);
   }
 
   strong {
     font-family: var(--font-family-display);
-    font-size: var(--font-size-md);
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-regular);
+    line-height: 1.1;
   }
 
   > span:not(.hero-class-selection-card__status) {
     color: var(--color-text-muted);
-    font-size: var(--font-size-xs);
-    line-height: var(--line-height-tight);
+    font-size: var(--font-size-sm);
+    line-height: 1.45;
   }
 
   small {
     margin-top: auto;
     color: var(--color-text-highlight);
-    font-size: 0.625rem;
+    font-size: var(--font-size-sm);
+  }
+}
+
+// In a column, the hero stands beside its description.
+@media (max-width: 47.99rem) {
+  .hero-class-selection-card {
+    grid-template-columns: auto 1fr;
+    column-gap: var(--space-4);
+
+    :deep(.hero-sprite) {
+      grid-row: 1 / span 3;
+      width: 4rem;
+      height: 5rem;
+    }
+
+    strong,
+    small,
+    > span:not(.hero-class-selection-card__status) {
+      grid-column: 2;
+    }
   }
 }
 </style>

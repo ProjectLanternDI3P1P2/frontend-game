@@ -55,9 +55,28 @@ connexion et à la déconnexion. Les conteneurs Nuxt reçoivent
 `NUXT_PUBLIC_KEYCLOAK_URL=http://localhost:8081` au démarrage et attendent
 que Keycloak soit disponible.
 
+Le profil public se consulte sur `http://localhost:3001/profiles/{ref}` avec le
+pseudo public ou l’UUID du joueur. Depuis le classement, un clic sur le nom
+ouvre les héros et l’historique sans connexion. Leaderboard contacte Player
+sur le réseau interne. Les routes personnelles comme `players/me/profile`
+restent protégées par Keycloak.
+
 Le classement sur `http://localhost:3001/leaderboard` est accessible sans
 compte. Le bouton de connexion donne accès aux détails authentifiés et aux
 statistiques du joueur.
+
+Pour une présentation avec la stack de développement, activer les héros de
+démonstration depuis `frontend-game`. Les parties continuent à alimenter le
+classement réel en arrière-plan.
+
+```sh
+LEADERBOARD_DEMO=true docker compose -f compose.backend.dev.yaml up -d --no-deps --build --wait leaderboard
+```
+
+Relancer la même commande avec `LEADERBOARD_DEMO=false` pour retrouver les scores
+réels. Par défaut, le classement, les fiches et les statistiques des héros
+affichent les données de démonstration jusqu’à la première consolidation.
+Ensuite, les résultats publiés font foi, même si le classement est vide.
 
 Pour un realm local existant ou des ports front personnalisés, vérifier les
 paramètres du client dans la console Keycloak. Ajouter les origines manquantes
@@ -161,6 +180,7 @@ notifications de changement des fichiers montés depuis Windows.
 | `/api/player/v1/...`                                                  | Player, route native sans réécriture  |
 | `/api/rewards/v1/...`                                                 | Rewards, route native sans réécriture |
 | `/api/leaderboard/v1/public`                                          | Classement anonyme                    |
+| `/api/leaderboard/v1/public/players/{ref}`                            | Profil et historique anonymes         |
 | Autres routes `/api/leaderboard/v1/...`                               | Leaderboard, jeton Keycloak requis    |
 | `/services/{service}/...`                                             | Service nommé, préfixe retiré         |
 

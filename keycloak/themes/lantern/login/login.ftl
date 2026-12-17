@@ -7,8 +7,7 @@
 		<source src="${url.resourcesPath}/video/dungeon-party-loop.webm" type="video/webm" />
 	</video>
 	<div class="auth__side auth__side--left">
-		<p class="auth__eyebrow">LANTERN · SECURE ACCESS</p>
-		<h1 class="auth__title">LANTERN</h1>
+		<h1 class="auth__title">Project Lantern</h1>
 		<h3 class="auth__tagline">Build your party, descend into the dungeon, return a legend.</h3>
 		<div class="auth__gallery">
 			<div class="auth__gallery-item">
@@ -24,7 +23,6 @@
 				<span class="auth__gallery-label">Mage</span>
 			</div>
 		</div>
-		<h5 class="auth__caption">Keycloak theme customized for Lantern</h5>
 	</div>
 
 	<@layout.registrationLayout displayMessage=!messagesPerField.existsError('username','password') displayInfo=realm.password && realm.registrationAllowed && !registrationDisabled??; section>
@@ -32,8 +30,7 @@
 			${msg("loginAccountTitle")}
 		<#elseif section = "form">
 			<div class="auth-form__header">
-				<p class="auth-form__eyebrow">SIGN IN</p>
-				<h1 class="auth-form__title">WELCOME BACK</h1>
+				<h1 class="auth-form__title">Welcome back</h1>
 				<p class="auth-form__description">Sign in with your Lantern account to join your party.</p>
 			</div>
 			<div id="kc-form" class="auth-form">
@@ -109,7 +106,7 @@
 					</div>
 				</#if>
 
-		<h5 class="auth-form__security-note">Secured by Keycloak · auth.lantern.gg</h5>
+		<h5 class="auth-form__security-note">Secured by Keycloak</h5>
 		<#elseif section = "socialProviders">
 			<#if realm.password && social?? && social.providers?has_content>
 				<div id="kc-social-providers" class="${properties.kcFormSocialAccountSectionClass!}">

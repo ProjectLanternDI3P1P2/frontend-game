@@ -4,8 +4,10 @@
 (player, combat, dungeon, reward, sans leaderboard), avec des specs réparties sur une matrice de
 2 runners, une stack démarrée en arrière-plan et des health checks avant les tests.
 
-Décidé le 2026-11-24. Aujourd'hui, le job `e2e` de `ci.yml` ne lance que le build Nuxt et
-`shell.cy.ts`, sans aucun backend.
+**Pour ajouter un test, commencer par [Écrire un test E2E](ecrire-un-test.md).** Les autres fiches
+expliquent comment la stack fonctionne.
+
+Décidé le 2026-11-24.
 
 ## Choix retenus
 
@@ -22,6 +24,7 @@ Décidé le 2026-11-24. Aujourd'hui, le job `e2e` de `ci.yml` ne lance que le bu
 
 ## Fiches
 
+- [ecrire-un-test.md](ecrire-un-test.md) : écrire, lancer et déboguer une spec.
 - [stack.md](stack.md) : quels services, comment ils sont buildés, servis et attendus.
 - [sharding.md](sharding.md) : planner, matrice, scripts, health checks, specs.
 - [identite.md](identite.md) : comment Cypress s'authentifie auprès du vrai Keycloak.

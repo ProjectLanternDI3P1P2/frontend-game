@@ -1,13 +1,21 @@
 // ADR-FE-010 — Base element styles, built exclusively from tokens.
 
 body {
-  background: var(--background-page);
-  background-attachment: fixed;
+  background-color: var(--color-surface-base);
   color: var(--color-text-primary);
   font-family: var(--font-family-body);
   font-size: var(--font-size-md);
   line-height: var(--line-height-body);
   min-height: 100vh;
+  // The pixel face has one weight: a faked bold would blur it.
+  font-synthesis-weight: none;
+  accent-color: var(--color-accent);
+  caret-color: var(--color-accent);
+}
+
+::selection {
+  background-color: var(--color-accent);
+  color: var(--color-text-inverse);
 }
 
 // A shared, unobtrusive scrollbar treatment for every scrollable surface.
@@ -41,10 +49,10 @@ h1,
 h2,
 h3 {
   font-family: var(--font-family-display);
-  line-height: var(--line-height-tight);
-  color: var(--color-text-highlight);
-  letter-spacing: 0.025em;
-  text-shadow: var(--shadow-text);
+  font-weight: var(--font-weight-regular);
+  line-height: 1.05;
+  color: var(--color-text-primary);
+  text-wrap: balance;
 }
 
 h1 {

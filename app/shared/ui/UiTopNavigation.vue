@@ -2,6 +2,8 @@
 export interface TopNavigationItem {
   label: string;
   to: string;
+  /** Leads out of this application: the router must leave the address alone. */
+  external?: boolean;
 }
 
 defineProps<{
@@ -13,10 +15,18 @@ defineProps<{
 
 <template>
   <header class="top-navigation">
-    <div class="top-navigation__content">
-      <NuxtLink class="top-navigation__brand" :to="brandTo">{{ brand }}</NuxtLink>
+    <div class="layout-container top-navigation__content">
+      <NuxtLink class="top-navigation__brand" :to="brandTo">
+        <span class="top-navigation__torch" aria-hidden="true" />
+        {{ brand }}
+      </NuxtLink>
       <nav class="top-navigation__links" aria-label="Main navigation">
-        <NuxtLink v-for="item in items" :key="item.to" :to="item.to">
+        <NuxtLink
+          v-for="item in items"
+          :key="item.to"
+          :to="item.to"
+          :external="item.external"
+        >
           {{ item.label }}
         </NuxtLink>
       </nav>
@@ -29,28 +39,47 @@ defineProps<{
 
 <style scoped lang="scss">
 .top-navigation {
-  border-bottom: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-raised);
+  position: sticky;
+  z-index: var(--z-sticky);
+  inset-block-start: 0;
+  border-block-end: var(--pixel) solid var(--color-border-subtle);
+  background: var(--color-surface-base);
 
   &__content {
     display: flex;
-    max-width: 90rem;
-    min-height: 3.25rem;
+    flex-wrap: wrap;
+    min-height: 4rem;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-5);
-    padding-inline: var(--layout-gutter);
-    margin-inline: auto;
+    gap: var(--space-2) var(--space-6);
+    padding-block: var(--space-2);
   }
 
   &__brand {
-    color: var(--color-text-highlight);
-    font-family: var(--font-family-display);
-    font-size: var(--font-size-lg);
-    font-weight: var(--font-weight-bold);
-    letter-spacing: 0.035em;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-text-primary);
+    font-family: var(--font-family-brand);
+    font-size: 1.875rem;
+    line-height: 1;
     text-decoration: none;
-    text-transform: uppercase;
+
+    &:hover {
+      color: var(--color-text-highlight);
+    }
+  }
+
+  // The wall torch of the dungeon, two screen pixels for one of the art.
+  &__torch {
+    inline-size: 24px;
+    block-size: 48px;
+    margin-block: -6px;
+    background: url("~/assets/dongeon/objects.png") -276px -132px / 640px 960px;
+    image-rendering: pixelated;
+
+    @include bp.motion-safe {
+      animation: top-navigation-torch 0.7s steps(5) infinite;
+    }
   }
 
   &__links {
@@ -59,8 +88,12 @@ defineProps<{
     gap: var(--space-5);
 
     a {
+      display: inline-flex;
+      min-height: 2.75rem;
+      align-items: center;
       color: var(--color-text-muted);
-      font-size: var(--font-size-xs);
+      font-family: var(--font-family-display);
+      font-size: 1.25rem;
       text-decoration: none;
     }
 
@@ -68,31 +101,43 @@ defineProps<{
     a.router-link-active {
       color: var(--color-text-highlight);
     }
+
+    a.router-link-active {
+      text-decoration: underline;
+      text-decoration-thickness: var(--pixel);
+      text-underline-offset: 0.4em;
+    }
   }
 
   &__actions {
     display: flex;
     align-items: center;
     gap: var(--space-3);
+    margin-inline-start: auto;
   }
 }
 
-@media (max-width: 36rem) {
+@keyframes top-navigation-torch {
+  to {
+    background-position-x: -596px;
+  }
+}
+
+@media (max-width: 48rem) {
   .top-navigation {
     &__content {
-      align-items: flex-start;
-      flex-direction: column;
-      padding-block: var(--space-3);
+      gap: var(--space-1) var(--space-4);
+    }
+
+    &__brand {
+      font-size: 1.625rem;
     }
 
     &__links {
+      order: 1;
       width: 100%;
       justify-content: space-between;
       gap: var(--space-2);
-    }
-
-    &__actions {
-      align-self: flex-end;
     }
   }
 }

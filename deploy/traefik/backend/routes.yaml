@@ -16,6 +16,11 @@ http:
       priority: 200
       middlewares: [remove-external-identity]
       service: leaderboard
+    leaderboard-public-profile-api:
+      rule: (Method(`GET`) || Method(`HEAD`) || Method(`OPTIONS`)) && PathRegexp(`^/api/leaderboard/v1/public/players/[a-zA-Z0-9-]{1,36}$`)
+      priority: 200
+      middlewares: [remove-external-identity]
+      service: leaderboard
     dungeon-api:
       rule: Path(`/api/v1/dungeons`) || PathPrefix(`/api/v1/dungeons/`) || Path(`/api/v1/dungeon-runs`) || PathPrefix(`/api/v1/dungeon-runs/`) || Path(`/hubs/dungeons`) || PathPrefix(`/hubs/dungeons/`)
       priority: 100

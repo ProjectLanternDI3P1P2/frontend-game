@@ -5,38 +5,77 @@
  * sheets are loaded, so the body, underwear, hair and headwear always show the same frame:
  * they can never drift apart or flash in one by one.
  *
+ * With `gear`, the hero is drawn from the armed page of the art instead, on guard, wearing
+ * and holding those pieces: the unarmed page has no clothes nor weapons.
+ *
  * Still: "stand, facing down". Animated: "walk, facing down", with the artist's timing.
  * Under `prefers-reduced-motion` only the still frame is drawn.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { heroLayerUrls, type HeroAppearance } from "../appearance";
+import {
+  heroLayerPieces,
+  heroLayerUrls,
+  heroSheetUrl,
+  type HeroAppearance,
+  type HeroPiece,
+} from "../appearance";
 import type { HeroClassCode } from "../types";
 
 const props = withDefaults(
   defineProps<{
     classCode?: HeroClassCode | null;
     appearance?: Partial<HeroAppearance> | null;
+    /** What the hero wears and holds over its class headwear. */
+    gear?: { outfit?: HeroPiece; weapon?: HeroPiece; shield?: HeroPiece } | null;
     /** Screen pixels per source pixel: a whole number, so the pixels stay square. */
     scale?: number;
     animated?: boolean;
     label?: string;
   }>(),
-  { classCode: null, appearance: null, scale: 1, animated: false, label: "" },
+  {
+    classCode: null,
+    appearance: null,
+    gear: null,
+    scale: 1,
+    animated: false,
+    label: "",
+  },
 );
 
 const CELL = 64;
 /** The figure fits this window of every 64×64 cell. */
-const VIEW = { x: 16, y: 8, width: 32, height: 40 } as const;
+const UNARMED_VIEW = { x: 16, y: 8, width: 32, height: 40 } as const;
+/** Wider on both sides, for the weapon: the hero keeps its place and its size. */
+const ARMED_VIEW = { x: 8, y: 8, width: 48, height: 40 } as const;
 const STAND = { row: 0, frames: [{ column: 0, ms: 1000 }] };
 const WALK = {
   row: 4,
   frames: [0, 1, 2, 3, 4, 5].map((column) => ({ column, ms: 135 })),
 };
 
+/** "On guard, facing down", on the armed page. */
+const GUARD = {
+  row: 0,
+  frames: [0, 1, 2, 3].map((column) => ({ column, ms: 200 })),
+};
+
 const canvas = ref<HTMLCanvasElement | null>(null);
-const layers = computed(() => heroLayerUrls(props.classCode, props.appearance));
-const width = computed(() => VIEW.width * props.scale);
-const height = computed(() => VIEW.height * props.scale);
+const armed = computed(() => Object.values(props.gear ?? {}).some(Boolean));
+const layers = computed(() => {
+  if (!armed.value) return heroLayerUrls(props.classCode, props.appearance);
+  const { outfit, weapon, shield } = props.gear!;
+  const body = heroLayerPieces(props.classCode, props.appearance).map((layer) =>
+    layer.slot === "outfit" && outfit ? { ...layer, piece: outfit } : layer,
+  );
+  return [
+    ...body.map(({ slot, piece }) => heroSheetUrl("pONE2", slot, piece)),
+    ...(weapon ? [heroSheetUrl("pONE2", "weapon", weapon)] : []),
+    ...(shield ? [heroSheetUrl("pONE2", "shield", shield)] : []),
+  ];
+});
+const view = computed(() => (armed.value ? ARMED_VIEW : UNARMED_VIEW));
+const width = computed(() => view.value.width * props.scale);
+const height = computed(() => view.value.height * props.scale);
 
 const sheets = new Map<string, Promise<HTMLImageElement>>();
 
@@ -76,7 +115,10 @@ async function play(): Promise<void> {
   }
   if (current !== generation) return;
 
-  const animation = props.animated && !prefersReducedMotion() ? WALK : STAND;
+  const moves = props.animated && !prefersReducedMotion();
+  const loop = armed.value ? GUARD : WALK;
+  const animation = moves ? loop : STAND;
+  const window = view.value;
   let index = 0;
   const step = () => {
     if (current !== generation) return;
@@ -87,10 +129,10 @@ async function play(): Promise<void> {
     for (const image of images) {
       context.drawImage(
         image,
-        frame.column * CELL + VIEW.x,
-        animation.row * CELL + VIEW.y,
-        VIEW.width,
-        VIEW.height,
+        frame.column * CELL + window.x,
+        animation.row * CELL + window.y,
+        window.width,
+        window.height,
         0,
         0,
         w,
