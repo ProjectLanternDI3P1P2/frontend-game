@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.11.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.10.0...v0.11.0) (2026-12-17)
+
+
+### Added
+
+* **auth:** give the Keycloak theme the look of the game menus ([7925f05](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/7925f0552d20900a07ed4c86f9139a268c4c631e))
+* **dev:** expose the leaderboard demo switch in Docker Compose ([c2fab37](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/c2fab37d878a1b41ecf9f3f8c8af2a73b300095b))
+* **dev:** expose the leaderboard demo switch in Docker Compose ([00950c6](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/00950c63b3bee9e73a4bec79e1056a408628e5ce))
+* **gateway:** route public leaderboard profiles without a session ([962cf46](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/962cf466983d025c96d6f3a1fee204284d6ca693))
+* **gateway:** route public leaderboard profiles without a session ([a834640](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/a834640ad54962e4058f7487a0355a642935d6d6))
+* **inventory:** show the bag in squares and the equipment on the hero ([9cf9d37](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/9cf9d3718e2d5aa8bb75abe712bf10324ae2fbbd))
+* **player:** choose the gender of a hero at creation ([b67663e](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/b67663e97cc85557bfd618e8a26d8a060592892d))
+* **player:** enter the dungeon in one click from the home ([da3c61a](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/da3c61a2e8cfe688183d1513519b34bd44d0d1cd))
+* **reward:** browse active marketplace listings from the dungeon ([9de3b1b](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/9de3b1b354a7659d3900d3b7b1d412cb4efa1c30))
+* **reward:** browse active marketplace listings from the dungeon ([d9e63d7](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/d9e63d703fb0f361a9675c9621fe371ad8670bf8))
+* **ui:** redraw the game menus from the dungeon's own art ([ddb06c3](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/ddb06c391a5bfea3824f3a1ab8d9a1f0bf3d910f))
+* **ui:** redraw the menus from the dungeon's own art ([a12d33b](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/a12d33b8255b6514d186a4fd677ce85918c8d1a1))
+
+
+### Fixed
+
+* **inventory:** drop a slot selector that the quality gate rejects ([41ff13d](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/41ff13dd07610c6032f6a514ab72e65e4c500137))
+* **signalr:** keep idle WebSocket connections alive ([2d58879](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/2d588799ecf83e6a77917e35de12b63ad37a95d3))
+* **signalr:** keep idle WebSocket connections alive ([243080e](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/243080e46ff528aac42c53345b424f3d7735bb46))
+
 ## [0.10.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.9.0...v0.10.0) (2026-12-16)
 
 
