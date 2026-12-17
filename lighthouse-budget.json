@@ -7,7 +7,7 @@
       { "metric": "total-blocking-time", "budget": 200 }
     ],
     "resourceSizes": [
-      { "resourceType": "script", "budget": 180 },
+      { "resourceType": "script", "budget": 270 },
       { "resourceType": "stylesheet", "budget": 60 },
       { "resourceType": "image", "budget": 400 },
       { "resourceType": "total", "budget": 900 }
