@@ -10,6 +10,12 @@ Shared contracts and typed Gateway calls for US-PLAYER-07 to US-PLAYER-11.
 | `deleteHero`   | `DELETE /api/player/v1/:playerId/heroes/:heroId`        | US-10   |
 | `startSoloRun` | `POST /api/player/v1/:playerId/heroes/:heroId/sessions` | US-11   |
 
+## From the home to the dungeon
+
+`useQuickRun` opens a solo lobby and starts it at once, or goes back to the run the hero
+is already in. When the run refuses to start, the player lands on the lobby screen, which
+explains and retries. The lobby screen also takes a dungeon code to replay.
+
 ## Hero appearance
 
 `createHero` sends an optional `appearance` (`skinTone` 1–10, `hairStyle`
