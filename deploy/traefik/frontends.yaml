@@ -19,6 +19,13 @@ http:
       rule: PathPrefix(`/`)
       priority: 1
       service: frontend-game
+    # Mirror the production ingress: the public site links to the game client
+    # under `/game/` on its own origin.
+    frontend-game-from-public:
+      entryPoints: [public]
+      rule: Path(`/game`) || PathPrefix(`/game/`)
+      priority: 50
+      service: frontend-game
     frontend-public:
       entryPoints: [public]
       rule: PathPrefix(`/`)
