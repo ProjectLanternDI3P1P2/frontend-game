@@ -108,4 +108,32 @@ describe("CombatCommandPanel", () => {
 
     expect(panel.get(".combat-panel__name").text()).toBe("Aldric level 1");
   });
+
+  it("tells what a potion gives, next to its quantity", () => {
+    const owner: Combatant = {
+      ...hero,
+      maxHp: 99,
+      items: [
+        {
+          itemId: "potion",
+          name: "Health Potion",
+          quantity: 2,
+          effects: [{ kind: "RestoreHp", percent: true, value: 25, turns: 0 }],
+        },
+      ],
+    };
+    const panel = mount(CombatCommandPanel, {
+      props: {
+        fight: { ...fight("Ordinary"), heroes: [owner] },
+        gauges: {},
+        hero: owner,
+        shownTurnId: owner.combatantId,
+        step: { kind: "items" },
+        busy: false,
+        log: [],
+      },
+    });
+
+    expect(panel.get("button").text()).toBe("Health Potion x2 +25 HP");
+  });
 });

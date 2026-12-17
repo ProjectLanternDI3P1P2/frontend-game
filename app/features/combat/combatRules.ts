@@ -9,6 +9,7 @@ import type {
   FightEvent,
   FightResponse,
   FightStatus,
+  ItemEffect,
 } from "./types";
 
 /** What the player is choosing in the command panel. */
@@ -99,6 +100,40 @@ export function canAfford(hero: Combatant, ability: Ability): boolean {
 
 export function usableItems(hero: Combatant): CombatItem[] {
   return hero.items.filter((item) => item.quantity > 0);
+}
+
+/** What an item gives to this hero, e.g. "+25 HP"; empty when the screen knows no effect of it. */
+export function describeItem(item: CombatItem, hero: Combatant): string {
+  return item.effects
+    .flatMap((effect) => describeItemEffect(effect, hero) ?? [])
+    .join(", ");
+}
+
+function describeItemEffect(effect: ItemEffect, hero: Combatant): string | null {
+  const duration = `for ${effect.turns} turn${effect.turns === 1 ? "" : "s"}`;
+  const buff = effect.percent ? `${effect.value}%` : effectAmount(effect, 0);
+  switch (effect.kind) {
+    case "RestoreHp":
+      return `+${effectAmount(effect, hero.maxHp)} HP`;
+    case "RestoreMana":
+      return `+${effectAmount(effect, hero.maxMana)} MP`;
+    case "RegenHp":
+      return `+${effectAmount(effect, hero.maxHp)} HP ${duration}`;
+    case "BuffAttack":
+      return `+${buff} attack ${duration}`;
+    case "BuffDefense":
+      return `+${buff} defense ${duration}`;
+    case "Unsupported":
+      return null;
+  }
+}
+
+/** Same rounding as the service's `ItemEffect.Amount`: a half goes to the even number. */
+function effectAmount(effect: ItemEffect, basis: number): number {
+  const exact = effect.percent ? (basis * effect.value) / 100 : effect.value;
+  const rounded = Math.round(exact);
+  const isOddHalf = rounded - exact === 0.5 && rounded % 2 !== 0;
+  return Math.max(0, isOddHalf ? rounded - 1 : rounded);
 }
 
 export function gaugesOf(fight: FightResponse): Record<string, Gauges> {

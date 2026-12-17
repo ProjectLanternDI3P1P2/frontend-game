@@ -15,11 +15,13 @@ import type {
   HeroGender,
   HeroHairStyle,
 } from "~/features/player/appearance";
-import { FIGHT_EVENT_TYPES } from "../types";
+import { FIGHT_EVENT_TYPES, ITEM_EFFECT_KINDS } from "../types";
 import type {
   CombatCommandResultWire,
   CombatEventWire,
   CombatFighterWire,
+  CombatItem,
+  CombatItemWire,
   CombatSnapshotWire,
   Combatant,
   FightActionRequest,
@@ -27,6 +29,7 @@ import type {
   FightEventType,
   FightResponse,
   FightStatus,
+  ItemEffectKind,
 } from "../types";
 
 /** A refusal of the Combat Hub, with its code: validation, notFound, refused, conflict, internal. */
@@ -169,7 +172,7 @@ function toCombatant(fighter: CombatFighterWire): Combatant {
       manaCost: ability.manaCost,
       target: ability.targetType,
     })),
-    items: fighter.items ?? [],
+    items: (fighter.items ?? []).map(toItem),
     visual: {
       kind: fighter.visual.kind,
       classCode: fighter.visual.classCode,
@@ -178,6 +181,28 @@ function toCombatant(fighter: CombatFighterWire): Combatant {
       isBoss: fighter.visual.isBoss,
     },
   };
+}
+
+function toItem(item: CombatItemWire): CombatItem {
+  return {
+    itemId: item.itemId,
+    name: item.name,
+    category: item.category,
+    quantity: item.quantity,
+    effects: (item.effects ?? []).map((effect) => ({
+      kind: toItemEffectKind(effect.kind),
+      percent: effect.percent,
+      value: effect.value,
+      turns: effect.turns,
+    })),
+  };
+}
+
+function toItemEffectKind(kind: number | string): ItemEffectKind {
+  return (
+    ITEM_EFFECT_KINDS.find((name, index) => kind === index || kind === name) ??
+    "Unsupported"
+  );
 }
 
 const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(FIGHT_EVENT_TYPES);

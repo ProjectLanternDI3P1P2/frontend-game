@@ -5,6 +5,7 @@ import {
   applyEvent,
   continuePath,
   describeEvent,
+  describeItem,
   gaugesOf,
   groupIntoBeats,
   hpTone,
@@ -13,7 +14,7 @@ import {
   safeReturnPath,
   targetsFor,
 } from "../combatRules";
-import type { Combatant, FightEvent, FightResponse } from "../types";
+import type { Combatant, FightEvent, FightResponse, ItemEffect } from "../types";
 
 const combatant = (id: string, side: Combatant["side"], hp = 50): Combatant => ({
   combatantId: id,
@@ -225,6 +226,44 @@ describe("isHeavyHit", () => {
   it("shakes the board from a fifth of the target's health", () => {
     expect(isHeavyHit(20, 100)).toBe(true);
     expect(isHeavyHit(19, 100)).toBe(false);
+  });
+});
+
+describe("describeItem", () => {
+  const hero = { ...combatant("aldric", "Hero"), maxHp: 99, maxMana: 60 };
+  const effect = (
+    kind: ItemEffect["kind"],
+    value: number,
+    turns = 0,
+    percent = true,
+  ): ItemEffect => ({ kind, percent, value, turns });
+  const describeEffects = (effects: ItemEffect[], owner = hero) =>
+    describeItem({ itemId: "i", name: "Potion", quantity: 1, effects }, owner);
+
+  it.each([
+    ["+25 HP", effect("RestoreHp", 25)],
+    ["+15 MP", effect("RestoreMana", 25)],
+    ["+10 HP for 3 turns", effect("RegenHp", 10, 3)],
+    ["+20% attack for 3 turns", effect("BuffAttack", 20, 3)],
+    ["+20% defense for 3 turns", effect("BuffDefense", 20, 3)],
+    ["+30 HP", effect("RestoreHp", 30, 0, false)],
+    ["+5 attack for 1 turn", effect("BuffAttack", 5, 1, false)],
+    ["", effect("Unsupported", 10)],
+  ])("reads %s", (text, itemEffect) => {
+    expect(describeEffects([itemEffect])).toBe(text);
+  });
+
+  it("joins several effects with a comma", () => {
+    expect(
+      describeEffects([effect("RestoreHp", 25), effect("BuffAttack", 20, 3)]),
+    ).toBe("+25 HP, +20% attack for 3 turns");
+  });
+
+  it.each([
+    [50, "+12 HP"], // 12.5
+    [54, "+14 HP"], // 13.5
+  ])("rounds a half to the even number, as the service: 25%% of %i", (maxHp, text) => {
+    expect(describeEffects([effect("RestoreHp", 25)], { ...hero, maxHp })).toBe(text);
   });
 });
 

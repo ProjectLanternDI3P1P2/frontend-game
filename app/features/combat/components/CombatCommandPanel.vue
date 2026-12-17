@@ -5,7 +5,13 @@
  * Presentational: every choice is an event for the composable.
  */
 import type { CommandStep, Gauges } from "../combatRules";
-import { canAfford, hpTone, partyTone, usableItems } from "../combatRules";
+import {
+  canAfford,
+  describeItem,
+  hpTone,
+  partyTone,
+  usableItems,
+} from "../combatRules";
 import type { Ability, Combatant, CombatItem, FightResponse } from "../types";
 import CombatEffects from "./CombatEffects.vue";
 
@@ -187,7 +193,8 @@ const percent = (value: number, max: number) =>
           class="combat-panel__button"
           @click="$emit('item', item)"
         >
-          {{ item.name }} <small>x{{ item.quantity }}</small>
+          {{ item.name }}
+          <small>x{{ item.quantity }} {{ describeItem(item, hero) }}</small>
         </button>
         <p v-if="usableItems(hero).length === 0" class="combat-panel__empty">
           The bag is empty.
