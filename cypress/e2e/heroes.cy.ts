@@ -6,20 +6,20 @@ const preview = () => cy.get('aside[aria-label="Hero preview"]');
 describe("heroes", () => {
   beforeEach(() => cy.login());
 
-  it("shows an empty roster to a new player", () => {
+  it("US-PLAYER-08 / CA1 — shows an empty roster to a new player", () => {
     cy.visitSignedIn("/players/me/heroes");
     cy.contains("h2", "No heroes yet").should("be.visible");
     cy.contains("strong", "0/10").should("be.visible");
   });
 
-  it("rejects a hero name that is too short", () => {
+  it("US-PLAYER-07 / CA1 — rejects a hero name that is too short", () => {
     cy.visitSignedIn("/players/me/heroes/new");
     cy.get("#hero-name").type("Al").blur();
     cy.get("#hero-name").should("have.attr", "aria-invalid", "true");
     cy.get("#hero-name-description").should("contain", "Hero name must contain");
   });
 
-  it("previews the name as it is typed", () => {
+  it("US-PLAYER-07 / CA3 — previews the name as it is typed", () => {
     const name = heroName();
     cy.visitSignedIn("/players/me/heroes/new");
     preview().find("h2").should("have.text", "Choose a name");
@@ -27,7 +27,7 @@ describe("heroes", () => {
     preview().find("h2").should("have.text", name);
   });
 
-  it("keeps Confirm disabled until the name is valid", () => {
+  it("US-PLAYER-07 / CA1 — keeps Confirm disabled until the name is valid", () => {
     cy.visitSignedIn("/players/me/heroes/new");
     // The first class comes preselected: only the name gates the form.
     cy.contains("label", "Chosen").should("be.visible");
@@ -36,14 +36,14 @@ describe("heroes", () => {
     preview().contains("button", "Confirm").should("be.enabled");
   });
 
-  it("switches the chosen class", () => {
+  it("US-PLAYER-07 / CA2 — switches the chosen class", () => {
     cy.visitSignedIn("/players/me/heroes/new");
     cy.contains("label strong", "Mage").click();
     cy.contains("label", "Chosen").should("contain", "Mage");
     preview().should("contain", "Mage");
   });
 
-  it("creates a hero from the form", () => {
+  it("US-PLAYER-07 / CA3 — creates a hero from the form", () => {
     const name = heroName();
     cy.visitSignedIn("/players/me/heroes/new");
     cy.get("#hero-name").type(name);
@@ -53,7 +53,7 @@ describe("heroes", () => {
     cy.contains("1 of 10 heroes").should("be.visible");
   });
 
-  it("lists a hero in the roster", () => {
+  it("US-PLAYER-08 / CA2 — lists a hero in the roster", () => {
     cy.createHero().then(({ name }) => {
       cy.visitSignedIn("/players/me/heroes");
       cy.get(`a[aria-label="View ${name}'s hero sheet"]`).should("be.visible");
@@ -61,7 +61,7 @@ describe("heroes", () => {
     cy.contains("strong", "1/10").should("be.visible");
   });
 
-  it("selects a hero from its sheet", () => {
+  it("US-PLAYER-08 / CA3 — selects a hero from its sheet", () => {
     cy.createHero().then(({ id }) => cy.visitSignedIn(`/players/me/heroes/${id}`));
     cy.get('button[aria-label="Select this hero"]').click();
     cy.get('button[aria-label="Deselect this hero"]').should(
@@ -70,7 +70,7 @@ describe("heroes", () => {
     );
   });
 
-  it("deletes a hero once its name is typed", () => {
+  it("US-PLAYER-10 / CA1 — deletes a hero once its name is typed", () => {
     cy.createHero().then(({ id, name }) => {
       cy.visitSignedIn(`/players/me/heroes/${id}`);
       cy.contains("button", "Delete this hero").click();
