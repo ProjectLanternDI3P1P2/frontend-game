@@ -31,29 +31,15 @@ export type EnemyKindName = "zombie" | "mage" | "goblin" | "bat";
 
 /** What a decoration of an easter-egg room shows. */
 export type DecorationKindName =
-  | "ship"
-  | "campfire"
-  | "strawberry"
-  | "grassBlock"
-  | "bluePortal"
-  | "orangePortal";
+  "ship" | "campfire" | "strawberry" | "grassBlock" | "bluePortal" | "orangePortal";
 
 /** `secret`: a legendary easter-egg room, decorations only. */
 export type RoomTypeName =
-  | "start"
-  | "combat"
-  | "treasure"
-  | "empty"
-  | "boss"
-  | "secret";
+  "start" | "combat" | "treasure" | "empty" | "boss" | "secret";
 
 /** Which tribute a secret room pays: one game per room. */
 export type EasterEggName =
-  | "outerWildsShip"
-  | "outerWildsCampfire"
-  | "celeste"
-  | "minecraft"
-  | "portal";
+  "outerWildsShip" | "outerWildsCampfire" | "celeste" | "minecraft" | "portal";
 
 export type DungeonRunStatus = "active" | "won" | "lost" | "abandoned";
 
@@ -191,6 +177,8 @@ export interface DungeonRunResponse {
  * drawing (`heroAppearanceFromPlayer`), so an unknown code falls back instead of breaking.
  */
 export interface RunHeroAppearanceResponse {
+  /** Absent when Player or Dungeon is older than this choice. */
+  gender?: string | null;
   skinTone: number;
   hairStyle: string;
   /** Absent for a bald hero. */

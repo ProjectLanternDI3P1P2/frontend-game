@@ -128,7 +128,21 @@ describe("heroAppearanceFromPlayer", () => {
     ["an undefined look", undefined],
     ["an empty look", {}],
   ])("falls back to the default look for %s", (_case, chosen) => {
-    expect(lookOf(heroAppearanceFromPlayer(chosen))).toEqual(DEFAULT_HERO_APPEARANCE);
+    const appearance = heroAppearanceFromPlayer(chosen);
+    const { gender: _gender, ...bodyAndHair } = DEFAULT_HERO_APPEARANCE;
+    expect(lookOf(appearance)).toEqual(bodyAndHair);
+    expect(appearance.outfit.style).toBe("undi");
+  });
+
+  it("draws the gender chosen in the hero editor", () => {
+    const look = { classCode: "warrior", skinTone: 1, hairStyle: "bob1", hairColor: 1 };
+
+    expect(
+      sheetsOf(heroAppearanceFromPlayer({ ...look, gender: "male" })),
+    ).toContainEqual(expect.stringContaining("_1out_boxr_v01"));
+    expect(
+      sheetsOf(heroAppearanceFromPlayer({ ...look, gender: "female" })),
+    ).toContainEqual(expect.stringContaining("_1out_undi_v01"));
   });
 
   it.each([
@@ -211,6 +225,14 @@ describe("isKnownPlayerAppearance", () => {
         hairColor: null,
       }),
     ).toBe(true);
+  });
+
+  it("accepts both genders, and a look sent before the gender existed", () => {
+    const look = { classCode: "warrior", skinTone: 1, hairStyle: "bob1", hairColor: 1 };
+    for (const gender of ["female", "male", null, undefined]) {
+      expect(isKnownPlayerAppearance({ ...look, gender })).toBe(true);
+    }
+    expect(isKnownPlayerAppearance({ ...look, gender: "other" })).toBe(false);
   });
 
   it.each([

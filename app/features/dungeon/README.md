@@ -199,7 +199,7 @@ and the off hand pass in front of or behind the body with the facing, as the
 art's layer order guides say. Headwear hides the hair, which would stick out
 of it.
 
-It is the hero the fights draw (`heroAppearanceFromPlayer`): the skin and hair the
+It is the hero the fights draw (`heroAppearanceFromPlayer`): the gender, skin and hair the
 player chose in Player's hero editor, and the headwear, outfit, weapon and shield
 of its class. Both screens take their pieces from `heroCombatPieces`
 (`features/player/appearance.ts`), so changing what a hero wears or holds there

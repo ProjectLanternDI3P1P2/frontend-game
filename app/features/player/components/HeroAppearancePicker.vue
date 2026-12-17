@@ -3,6 +3,7 @@ import {
   CLASS_HEADWEAR,
   HAIR_COLORS,
   HAIR_STYLES,
+  GENDERS,
   SKIN_TONES,
   isHairless,
   type HeroAppearance,
@@ -11,7 +12,7 @@ import {
 import type { HeroClassCode } from "../types";
 import HeroSprite from "./HeroSprite.vue";
 
-/** Skin tone, hair style (bald included) and hair color choices of the hero creation. */
+/** Gender, skin tone, hair style (bald included) and hair color choices of the hero creation. */
 const props = defineProps<{
   modelValue: HeroAppearance;
   /** When the class wears headwear, the hair is hidden under it in the preview. */
@@ -39,6 +40,34 @@ function chooseHairColor(hairColor: number) {
 
 <template>
   <div class="hero-appearance-picker">
+    <div class="hero-appearance-picker__group">
+      <p id="gender-label" class="hero-appearance-picker__label">Gender</p>
+      <div
+        class="hero-appearance-picker__styles"
+        role="radiogroup"
+        aria-labelledby="gender-label"
+      >
+        <label
+          v-for="gender in GENDERS"
+          :key="gender.value"
+          class="hero-appearance-picker__style"
+        >
+          <input
+            type="radio"
+            name="gender"
+            :checked="modelValue.gender === gender.value"
+            :value="gender.value"
+            @change="update({ gender: gender.value })"
+          />
+          <HeroSprite
+            :appearance="{ ...modelValue, gender: gender.value }"
+            :scale="2"
+          />
+          <span>{{ gender.label }}</span>
+        </label>
+      </div>
+    </div>
+
     <div class="hero-appearance-picker__group">
       <p id="skin-tone-label" class="hero-appearance-picker__label">Skin tone</p>
       <div
