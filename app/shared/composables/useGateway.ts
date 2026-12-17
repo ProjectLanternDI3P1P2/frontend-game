@@ -31,6 +31,7 @@ export function useGateway(): GatewayClient {
           route: router.currentRoute.value.matched.at(-1)?.path ?? "/",
         });
       },
+    },
     getToken: () =>
       import.meta.client ? (useNuxtApp().$keycloak.token ?? null) : null,
     onUnauthorized: async (afterRefreshRetry) => {
