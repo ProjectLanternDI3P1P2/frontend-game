@@ -35,6 +35,17 @@ export interface HeroSummary {
   activeSession?: HeroActiveSession | null;
 }
 
+/** XP of a hero, as computed by Leaderboard: `GET leaderboard/heroes/progress`. */
+export interface HeroProgress {
+  heroId: string;
+  level: number;
+  xpIntoLevel: number;
+  xpForNextLevel: number;
+  /** The last fight credited and its XP; both null for a hero without XP. */
+  lastCombatId: string | null;
+  lastCombatXp: number | null;
+}
+
 /** The open session a hero is engaged in (see `isOpenSessionState`). */
 export interface HeroActiveSession {
   id: string;

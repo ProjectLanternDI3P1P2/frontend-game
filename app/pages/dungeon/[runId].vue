@@ -17,6 +17,7 @@ import {
 import { SANDBOX_SEED } from "~/features/dungeon/seed";
 import { JOIN_GAME_PATH } from "~/features/player/lobbyClosure";
 import type { Direction, EnemyKindName, Position } from "~/features/dungeon/types";
+import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
 import { PlayerHubClient, playerHubUrl } from "~/features/player/api/playerHub";
 import ChestLootModal from "~/features/reward/components/ChestLootModal.vue";
 import MarketplaceModal from "~/features/reward/components/MarketplaceModal.vue";
@@ -371,6 +372,9 @@ async function copyShareLink() {
             <dd>{{ visitedRoomIds.length }} / {{ loaded.floor.rooms.length }}</dd>
           </div>
         </dl>
+        <!-- The page is mounted again on the way back from a fight: so is the XP. Only a
+             won fight gives XP: a lost run has none to wait for. -->
+        <SelectedHeroXp :after-combat="isLost ? null : leftCombatId" />
         <div class="dungeon-page__links">
           <AudioMuteToggle />
           <UiButton
@@ -713,8 +717,8 @@ async function copyShareLink() {
     min-inline-size: 7rem;
     min-block-size: 5rem;
 
-    // On a narrow screen the HUD takes the top: the map goes below it.
-    @media (max-width: 800px) {
+    // On a narrow screen the HUD, XP included, takes the top: the map goes below it.
+    @media (max-width: 1100px) {
       top: auto;
       bottom: var(--space-4);
       left: var(--space-4);

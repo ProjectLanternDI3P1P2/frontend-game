@@ -16,6 +16,21 @@ Shared contracts and typed Gateway calls for US-PLAYER-07 to US-PLAYER-11.
 is already in. When the run refuses to start, the player lands on the lobby screen, which
 explains and retries. The lobby screen also takes a dungeon code to replay.
 
+## Hero XP
+
+Leaderboard owns the XP: `heroProgressApi.ts` reads
+`GET /api/leaderboard/v1/heroes/progress?heroId=…&heroId=…` (1 to 10 heroes per request) and
+the client computes neither a level nor a threshold. `useHeroProgress` holds the answer by
+hero id:
+
+- `refresh(heroIds)` reads it once;
+- `followCombat(combatId, heroIds)` asks every second until the XP of that fight is credited,
+  for 15 seconds at most, then sets `isLate`.
+
+`HeroXpBar` draws one hero, in full or `compact`. `SelectedHeroXp` finds the hero selected in
+the roster: site header and dungeon HUD. An XP bar is never essential: when a request fails
+there is no bar and no error message.
+
 ## Hero appearance
 
 `createHero` sends an optional `appearance` (`gender` `female` | `male`,

@@ -1,13 +1,24 @@
 <script setup lang="ts">
-import type { HeroSummary } from "../types";
+import type { HeroProgress, HeroSummary } from "../types";
 import DungeonHall from "~/components/DungeonHall.vue";
 import HeroSprite from "./HeroSprite.vue";
+import HeroXpBar from "./HeroXpBar.vue";
 
 const props = defineProps<{
   hero: HeroSummary;
+  progress?: HeroProgress;
   selected?: boolean;
   to: string;
 }>();
+
+/** The level of Leaderboard when it answered, Player's otherwise: never both. */
+const label = computed(() => {
+  const { name, level } = props.hero;
+  const xp = props.progress;
+  return xp
+    ? `View ${name}'s hero sheet, level ${xp.level}, ${xp.xpIntoLevel} / ${xp.xpForNextLevel} XP`
+    : `View ${name}'s hero sheet, level ${level}`;
+});
 
 const createdAt = computed(() => {
   if (!props.hero.createdAt) return null;
@@ -30,7 +41,7 @@ const createdAt = computed(() => {
       'hero-collection-card--engaged': hero.isEngagedInActiveSession,
     }"
     :to="to"
-    :aria-label="`View ${hero.name}'s hero sheet`"
+    :aria-label="label"
   >
     <DungeonHall class="hero-collection-card__portrait">
       <HeroSprite
@@ -49,8 +60,10 @@ const createdAt = computed(() => {
     <span class="hero-collection-card__name">{{ hero.name }}</span>
     <span class="hero-collection-card__class">{{ hero.classCode }}</span>
     <span class="hero-collection-card__details">
-      Level {{ hero.level }}, {{ hero.maximumHealth }} HP
+      <template v-if="!progress">Level {{ hero.level }}, </template
+      >{{ hero.maximumHealth }} HP
     </span>
+    <HeroXpBar v-if="progress" :progress="progress" compact />
     <span class="hero-collection-card__created">{{
       createdAt ? `Created ${createdAt}` : "Created —"
     }}</span>
