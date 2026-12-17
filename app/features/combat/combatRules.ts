@@ -107,6 +107,25 @@ export function gaugesOf(fight: FightResponse): Record<string, Gauges> {
   );
 }
 
+/**
+ * The gauges before the monsters' opening blows, when faster monsters played before any
+ * hero could act; null when there is no opening to stage (hero first, or fight under way).
+ */
+export function openingGauges(fight: FightResponse): Record<string, Gauges> | null {
+  const heroes = new Set(fight.heroes.map((hero) => hero.combatantId));
+  const heroPlayed = fight.events.some(
+    (e) => e.type !== "TurnStarted" && e.actorId !== null && heroes.has(e.actorId),
+  );
+  if (heroPlayed || !fight.events.some((e) => e.type === "Attacked")) return null;
+
+  const gauges = gaugesOf(fight);
+  for (const event of fight.events) {
+    const target = event.targetId ? gauges[event.targetId] : undefined;
+    if (event.type === "Damaged" && target) target.hp += event.amount;
+  }
+  return gauges;
+}
+
 /** Moves the displayed gauges by one event. Returns a new record. */
 export function applyEvent(
   gauges: Record<string, Gauges>,
