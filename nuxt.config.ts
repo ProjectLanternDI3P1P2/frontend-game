@@ -19,6 +19,10 @@ export default defineNuxtConfig({
   // ADR-FE-003: every non-default route declares its rendering mode here and is
   // justified in docs/rendering-modes.md.
   routeRules: {
+    // The game requires a sign-in and has no SEO value: ask every crawler to stay
+    // out, whatever the route. The public site's robots.txt disallows /game/ too.
+    "/**": { headers: { "x-robots-tag": "noindex, nofollow" } },
+
     // Authentication is restored from sessionStorage by Keycloak in the browser.
     // The root route stays static so its shell remains readable before hydration.
     "/": { ssr: false },
