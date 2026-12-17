@@ -15,11 +15,13 @@ import type {
   HeroGender,
   HeroHairStyle,
 } from "~/features/player/appearance";
-import { FIGHT_EVENT_TYPES } from "../types";
+import { FIGHT_EVENT_TYPES, ITEM_EFFECT_KINDS } from "../types";
 import type {
   CombatCommandResultWire,
   CombatEventWire,
   CombatFighterWire,
+  CombatItem,
+  CombatItemWire,
   CombatSnapshotWire,
   Combatant,
   FightActionRequest,
@@ -169,7 +171,7 @@ function toCombatant(fighter: CombatFighterWire): Combatant {
       manaCost: ability.manaCost,
       target: ability.targetType,
     })),
-    items: fighter.items ?? [],
+    items: (fighter.items ?? []).map(toItem),
     visual: {
       kind: fighter.visual.kind,
       classCode: fighter.visual.classCode,
@@ -177,6 +179,16 @@ function toCombatant(fighter: CombatFighterWire): Combatant {
       spriteKey: fighter.visual.spriteKey,
       isBoss: fighter.visual.isBoss,
     },
+  };
+}
+
+function toItem(item: CombatItemWire): CombatItem {
+  return {
+    ...item,
+    effects: (item.effects ?? []).map((effect) => ({
+      ...effect,
+      kind: ITEM_EFFECT_KINDS[effect.kind] ?? "Unsupported",
+    })),
   };
 }
 

@@ -90,7 +90,13 @@ describe("toFight", () => {
     expect(fight.fightId).toBe("combat-1");
     expect(fight.dungeonRunId).toBe("run-1");
     expect(fight.heroes[0]?.items).toEqual([
-      { itemId: "run-stack", name: "Potion", category: "Consumable", quantity: 2 },
+      {
+        itemId: "run-stack",
+        name: "Potion",
+        category: "Consumable",
+        quantity: 2,
+        effects: [],
+      },
     ]);
     expect(fight.monsters[0]?.items).toEqual([]);
     expect(fight.floor).toBe(2);
@@ -135,6 +141,24 @@ describe("toFight", () => {
 
     expect(fight.heroes[0]?.effects).toEqual([rage]);
     expect(fight.monsters[0]?.effects).toEqual([]);
+  });
+
+  it.each([
+    [0, "Unsupported"],
+    [1, "RestoreHp"],
+    [2, "RestoreMana"],
+    [3, "RegenHp"],
+    [4, "BuffAttack"],
+    [5, "BuffDefense"],
+    [6, "Unsupported"],
+  ])("maps the item effect %s to %s", (kind, expected) => {
+    const wire = snapshot();
+    const effect = { percent: true, value: 25, turns: 3 };
+    wire.fighters[0]!.items![0]!.effects = [{ kind, ...effect }];
+
+    expect(toFight(wire, []).heroes[0]?.items[0]?.effects).toEqual([
+      { kind: expected, ...effect },
+    ]);
   });
 
   it("maps a boss fight", () => {

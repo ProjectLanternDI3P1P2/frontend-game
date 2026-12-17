@@ -47,11 +47,15 @@ const HERO_SLOTS = [
   [84, 130],
   [116, 150],
 ];
+// Six is the largest pack Dungeon sends. Rows are spaced so that no name covers the gauges
+// of the row behind, nor goes under the command panel of a full party.
 const MONSTER_SLOTS = [
-  [236, 84],
-  [210, 110],
-  [240, 136],
+  [236, 80],
+  [210, 109],
+  [184, 80],
   [262, 108],
+  [158, 109],
+  [290, 80],
 ];
 const BOSS_SLOT = [234, 128];
 
@@ -313,6 +317,7 @@ watch(
           :combatant="fighter.combatant"
           :sprite="fighter.sprite"
           :hp="gauges[fighter.combatant.combatantId]?.hp ?? fighter.combatant.hp"
+          :mana="gauges[fighter.combatant.combatantId]?.mana ?? fighter.combatant.mana"
           :x="standingPoint(fighter)[0]"
           :y="standingPoint(fighter)[1]"
           :stance="stanceOf(fighter.combatant.combatantId)"
