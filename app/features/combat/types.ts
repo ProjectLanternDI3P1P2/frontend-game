@@ -208,6 +208,8 @@ export interface CombatFighterWire {
     kind: "hero" | "monster";
     classCode: string | null;
     appearance: {
+      /** Absent in a combat started before this choice. */
+      gender?: string | null;
       skinTone: number;
       hairStyle: string;
       hairColor: number | null;

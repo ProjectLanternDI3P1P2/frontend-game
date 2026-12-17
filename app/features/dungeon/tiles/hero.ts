@@ -115,6 +115,8 @@ export function isKnownPlayerAppearance(
   const look = resolveAppearance(chosen as Partial<PlayerHeroAppearance>);
   return (
     Object.keys(CLASS_GEAR).includes(String(chosen.classCode)) &&
+    // Absent from a Player or a Dungeon older than the choice: drawn as the default one.
+    (chosen.gender == null || look.gender === chosen.gender) &&
     look.skinTone === chosen.skinTone &&
     look.hairStyle === chosen.hairStyle &&
     // A bald hero has no hair colour to check.
