@@ -243,7 +243,7 @@ function act(item: InventoryItem) {
             <p
               v-if="bag.usage && isFull(bag.usage)"
               class="hero-inventory__full"
-              role="status"
+              aria-live="polite"
             >
               {{ bag.full }}
             </p>

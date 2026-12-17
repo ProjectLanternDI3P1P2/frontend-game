@@ -66,10 +66,6 @@ const jewels = computed(() => props.equipped.filter(isJewel));
       animation: equipped-hero-glint 2.4s calc(var(--index) * 0.9s) steps(6) infinite;
     }
   }
-
-  :slotted(*) {
-    pointer-events: none;
-  }
 }
 
 @keyframes equipped-hero-glint {
