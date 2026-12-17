@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import {
+  safeRedirectPath,
+  wantsRegistration,
+} from "~/features/auth/accountCreationRules";
 import { useAuth } from "~/features/auth/composables/useAuth";
 import { keycloakRedirectUrl } from "~/features/auth/keycloakRedirectUrl";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
@@ -10,20 +14,20 @@ definePageMeta({
 
 const route = useRoute();
 const config = useRuntimeConfig();
-const { login, register } = useAuth();
+const { login, createAccount } = useAuth();
 
-const redirectPath = () => {
-  const redirect = route.query.redirect;
-
-  return typeof redirect === "string" &&
-    redirect.startsWith("/") &&
-    !redirect.startsWith("//")
-    ? redirect
-    : "/home";
-};
+const redirectPath = () => safeRedirectPath(route.query.redirect);
 
 const redirectUri = () =>
   keycloakRedirectUrl(window.location, config.app.baseURL, redirectPath());
+
+// US1 — A signed-in player who asked for a new account comes back here signed
+// out with `intent=register`: the registration form opens straight away.
+onMounted(() => {
+  if (wantsRegistration(route.query.intent)) {
+    void createAccount(redirectPath());
+  }
+});
 </script>
 
 <template>
@@ -61,7 +65,7 @@ const redirectUri = () =>
           :size="ButtonSize.LG"
           :variant="ButtonVariant.SECONDARY"
           full-width
-          @click="register(redirectUri())"
+          @click="createAccount(redirectPath())"
         >
           Create an account
         </UiButton>

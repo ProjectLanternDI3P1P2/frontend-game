@@ -70,3 +70,14 @@ realm through the local administration console.
 The local development server intentionally uses Keycloak's development mode.
 Do not reuse its default administrator credentials or this configuration in a
 shared or production environment.
+
+## Account creation (US1)
+
+- Signed out: `/auth` → **Create an account** opens the Keycloak registration
+  form (Lantern theme, `keycloak/themes/lantern/login/register.ftl`). Keycloak
+  checks the username, email and passwords and shows each error on its field.
+- Signed in: **New account** in the top bar signs the current player out, then
+  `/auth?intent=register` reopens the registration form at once.
+- After registration Keycloak signs the new account in and returns to `/home`
+  (or the safe `redirect` path). Rules: `accountCreationRules.ts`; tests:
+  `tests/US1AcceptanceTest.spec.ts` and `cypress/e2e/US1AcceptanceTest.cy.ts`.

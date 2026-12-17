@@ -1,5 +1,6 @@
 import type { AuthUser } from "../types";
 import { keycloakRedirectUrl } from "../keycloakRedirectUrl";
+import { MAIN_PAGE_PATH, startAccountCreation } from "../accountCreationRules";
 
 export const useAuth = () => {
   const config = useRuntimeConfig();
@@ -57,6 +58,24 @@ export const useAuth = () => {
     });
   };
 
+  /**
+   * US1 — Creates a new account whether or not a player is signed in, then
+   * returns signed in to `redirectPath` (the main page by default).
+   */
+  const createAccount = async (redirectPath: string = MAIN_PAGE_PATH) => {
+    const keycloak = getKeycloak();
+
+    if (!keycloak) {
+      return;
+    }
+
+    await startAccountCreation(
+      keycloak,
+      (path) => keycloakRedirectUrl(window.location, config.app.baseURL, path),
+      redirectPath,
+    );
+  };
+
   const logout = async () => {
     const keycloak = getKeycloak();
 
@@ -74,6 +93,7 @@ export const useAuth = () => {
     user,
     login,
     register,
+    createAccount,
     logout,
   };
 };

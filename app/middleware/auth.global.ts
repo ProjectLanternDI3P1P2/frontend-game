@@ -1,5 +1,4 @@
-const isSafeRedirect = (value: unknown): value is string =>
-  typeof value === "string" && value.startsWith("/") && !value.startsWith("//");
+import { isSafeRedirect } from "~/features/auth/accountCreationRules";
 
 const requiresAuthentication = (path: string) =>
   path === "/" ||

@@ -15,7 +15,7 @@ const props = withDefaults(
 );
 
 const config = useRuntimeConfig();
-const { isAuthenticated, user, login, logout } = useAuth();
+const { isAuthenticated, user, login, logout, createAccount } = useAuth();
 const route = useRoute();
 
 const loginFromNavigation = async () => {
@@ -49,6 +49,15 @@ const brandTo = computed(() => (isAuthenticated.value ? "/home" : "/auth"));
         <span v-if="isAuthenticated" class="site-shell__identity">
           {{ user?.username }}
         </span>
+        <UiButton
+          v-if="isAuthenticated"
+          data-testid="create-account"
+          :variant="ButtonVariant.GHOST"
+          :size="ButtonSize.SM"
+          @click="createAccount()"
+        >
+          New account
+        </UiButton>
         <UiButton
           :variant="isAuthenticated ? ButtonVariant.GHOST : ButtonVariant.PRIMARY"
           :size="ButtonSize.SM"
