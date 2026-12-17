@@ -76,3 +76,15 @@ omit them: the screen then hides the counters and the equip action.
 | Unit  | `tests/inventoryApi.spec.ts`     | Routes, identifier encoding, idempotency key                        |
 | Unit  | `tests/useHeroInventory.spec.ts` | Load states, re-read after actions, uncertain outcome, double click |
 | Unit  | `tests/InventoryItemRow.spec.ts` | Display, equip slot, removal confirmation, reserved and locked rows |
+
+## Marketplace
+
+From the active dungeon, choose **Marketplace** or press **B** on the board.
+The modal requests `GET /api/rewards/v1/marketplace/listings` with the current
+player session on open, refresh and retry. Reward returns the active listings.
+Search by item, category or rarity and price sorting run locally. Prices apply to
+the displayed listings. The browser does not submit purchases or sales.
+
+The board is inert while browsing. Escape or **Back to dungeon** restores board
+focus. Chest interactions, encounters and ended runs prevent opening the market.
+Closing or leaving the page cancels pending reads.

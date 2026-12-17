@@ -19,6 +19,8 @@ import { JOIN_GAME_PATH } from "~/features/player/lobbyClosure";
 import type { Direction, EnemyKindName, Position } from "~/features/dungeon/types";
 import { PlayerHubClient, playerHubUrl } from "~/features/player/api/playerHub";
 import ChestLootModal from "~/features/reward/components/ChestLootModal.vue";
+import MarketplaceModal from "~/features/reward/components/MarketplaceModal.vue";
+import { useMarketplace } from "~/features/reward/composables/useMarketplace";
 import AudioMuteToggle from "~/shared/audio/AudioMuteToggle.vue";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
 import { ModalSize } from "~/shared/ui/UiModal.vue";
@@ -192,6 +194,20 @@ const encounterMessage = computed(() => {
 
 const board = ref<HTMLElement | null>(null);
 const viewport = useBoardViewport(board);
+const marketplace = useMarketplace();
+const { isOpen: marketplaceOpen, listings, status: marketStatus } = marketplace;
+const canBrowse = computed(() => !movementBlocked.value && !leaveOpen.value);
+const controlsBlocked = computed(() => !canBrowse.value || marketplaceOpen.value);
+
+function closeMarketplace() {
+  marketplace.close();
+  void nextTick(() => board.value?.focus());
+}
+
+// A party encounter can start while another player is browsing.
+watch(canBrowse, (available) => {
+  if (!available && marketplaceOpen.value) marketplace.close();
+});
 const copied = ref(false);
 const isSandbox = computed(() => import.meta.dev && run.value?.seed === SANDBOX_SEED);
 const MOB_KINDS: EnemyKindName[] = ["zombie", "bat", "goblin", "mage"];
@@ -234,16 +250,22 @@ const canMove = createCooldown(MOVE_COOLDOWN_MS);
 
 /** One move per slide, from the keyboard as from the on-screen pad. */
 function move(direction: Direction) {
-  if (!movementBlocked.value && canMove()) explorer.move(direction);
+  if (!controlsBlocked.value && canMove()) explorer.move(direction);
 }
 
 function spawnAt(position: Position) {
-  if (isSandbox.value && !movementBlocked.value)
+  if (isSandbox.value && !controlsBlocked.value)
     explorer.spawn(spawnKind.value, position);
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (leaveOpen.value) return;
+  if (leaveOpen.value || marketplaceOpen.value) return;
+  if (event.code === "KeyB") {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+    event.preventDefault();
+    if (canBrowse.value && !event.repeat) marketplace.open();
+    return;
+  }
   if (event.code === "KeyM") {
     event.preventDefault();
     dungeonAudio.toggleMuted();
@@ -275,7 +297,7 @@ async function copyShareLink() {
 </script>
 
 <template>
-  <div class="dungeon-page">
+  <div class="dungeon-page" :inert="marketplaceOpen">
     <p v-if="status === 'loading'" class="dungeon-page__status">Opening the dungeon…</p>
 
     <p v-else-if="status === 'error'" class="dungeon-page__status" role="alert">
@@ -354,6 +376,17 @@ async function copyShareLink() {
           <UiButton
             :variant="ButtonVariant.GHOST"
             :size="ButtonSize.SM"
+            :disabled="!canBrowse"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="B"
+            title="Marketplace (B)"
+            @click="marketplace.open"
+          >
+            Marketplace
+          </UiButton>
+          <UiButton
+            :variant="ButtonVariant.GHOST"
+            :size="ButtonSize.SM"
             @click="copyShareLink"
           >
             {{ copied ? "Link copied" : "Share" }}
@@ -427,15 +460,15 @@ async function copyShareLink() {
 
       <DungeonControls
         class="dungeon-page__pad"
-        :disabled="run.status !== 'active' || movementBlocked"
+        :disabled="controlsBlocked"
         @move="move"
       />
 
       <p id="dungeon-help" class="visually-hidden">
         Arrow keys, WASD or ZQSD to move, one tile per turn. Press E while standing on
-        or next to a chest to open it. Press M to mute or unmute the sound. Walk into
-        the boss of the floor to fight it; once it is defeated, walk into the gate
-        behind it to go down.
+        or next to a chest to open it. Press B to browse the marketplace. Press M to
+        mute or unmute the sound. Walk into the boss of the floor to fight it; once it
+        is defeated, walk into the gate behind it to go down.
       </p>
       <p class="visually-hidden" aria-live="polite">{{ announcement }}</p>
 
@@ -463,6 +496,13 @@ async function copyShareLink() {
         </div>
       </div>
 
+      <MarketplaceModal
+        v-if="marketplaceOpen"
+        :status="marketStatus"
+        :listings="listings"
+        @refresh="marketplace.refresh"
+        @close="closeMarketplace"
+      />
       <ChestLootModal
         v-if="chestLoot"
         :interaction="chestLoot"
@@ -622,6 +662,10 @@ async function copyShareLink() {
     align-items: center;
     gap: var(--space-3) var(--space-5);
     max-inline-size: calc(100% - 2 * var(--space-4));
+    @media (max-width: 480px) {
+      padding: var(--space-2);
+      gap: var(--space-2);
+    }
   }
 
   &__title {
@@ -649,8 +693,12 @@ async function copyShareLink() {
 
   &__links {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
+    @media (max-width: 480px) {
+      gap: var(--space-1);
+    }
   }
 
   &__leave {
@@ -666,7 +714,7 @@ async function copyShareLink() {
     min-block-size: 5rem;
 
     // On a narrow screen the HUD takes the top: the map goes below it.
-    @media (max-width: 640px) {
+    @media (max-width: 800px) {
       top: auto;
       bottom: var(--space-4);
       left: var(--space-4);
