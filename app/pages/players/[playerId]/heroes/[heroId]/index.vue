@@ -206,6 +206,18 @@ onMounted(load);
               <dt>Health</dt>
               <dd>{{ hero.maximumHealth }} HP</dd>
             </div>
+            <div v-if="hero.maximumMana !== undefined">
+              <dt>Mana</dt>
+              <dd>{{ hero.maximumMana }} MP</dd>
+            </div>
+            <div v-if="hero.attack !== undefined">
+              <dt>Attack</dt>
+              <dd>{{ hero.attack }}</dd>
+            </div>
+            <div v-if="hero.speed !== undefined">
+              <dt>Speed</dt>
+              <dd>{{ hero.speed }}</dd>
+            </div>
             <div>
               <dt>Created</dt>
               <dd>{{ formattedCreatedAt }}</dd>
