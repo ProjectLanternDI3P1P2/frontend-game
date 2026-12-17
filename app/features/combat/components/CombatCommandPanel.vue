@@ -5,7 +5,7 @@
  * Presentational: every choice is an event for the composable.
  */
 import type { CommandStep, Gauges } from "../combatRules";
-import { canAfford, partyTone, usableItems } from "../combatRules";
+import { canAfford, hpTone, partyTone, usableItems } from "../combatRules";
 import type { Ability, Combatant, CombatItem, FightResponse } from "../types";
 import CombatEffects from "./CombatEffects.vue";
 
@@ -70,27 +70,31 @@ const percent = (value: number, max: number) =>
       >
         <span class="combat-panel__name">{{ member.name }}</span>
         <span class="combat-panel__bars">
-          <meter
-            class="combat-panel__bar combat-panel__bar--hp"
+          <!-- Not <meter>: browsers paint their own green bar and ignore its content. -->
+          <span
+            class="combat-panel__bar"
+            :class="'combat-panel__bar--' + hpTone(gauge(member).hp, member.maxHp)"
+            role="meter"
             :aria-label="`${member.name} health`"
-            :value="gauge(member).hp"
-            min="0"
-            :max="member.maxHp"
+            :aria-valuenow="gauge(member).hp"
+            aria-valuemin="0"
+            :aria-valuemax="member.maxHp"
           >
             <span :style="{ inlineSize: percent(gauge(member).hp, member.maxHp) }" />
-          </meter>
-          <meter
+          </span>
+          <span
             v-if="member.maxMana > 0"
             class="combat-panel__bar combat-panel__bar--mana"
+            role="meter"
             :aria-label="`${member.name} mana`"
-            :value="gauge(member).mana"
-            min="0"
-            :max="member.maxMana"
+            :aria-valuenow="gauge(member).mana"
+            aria-valuemin="0"
+            :aria-valuemax="member.maxMana"
           >
             <span
               :style="{ inlineSize: percent(gauge(member).mana, member.maxMana) }"
             />
-          </meter>
+          </span>
         </span>
         <span class="combat-panel__numbers">
           <span>{{ gauge(member).hp }}/{{ member.maxHp }}</span>
@@ -313,14 +317,22 @@ const percent = (value: number, max: number) =>
       transition: inline-size 350ms ease-out;
     }
 
-    &--hp > span {
-      background: #e01b1b;
+    &--high > span {
+      background: var(--color-success);
+    }
+
+    &--medium > span {
+      background: var(--color-accent);
+    }
+
+    &--low > span {
+      background: var(--color-danger);
     }
 
     &--mana {
       block-size: 0.35rem;
       > span {
-        background: var(--palette-arcane-400);
+        background: var(--color-arcane);
       }
     }
   }

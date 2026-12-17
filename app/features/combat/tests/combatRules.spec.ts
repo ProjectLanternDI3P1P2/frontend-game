@@ -7,6 +7,7 @@ import {
   describeEvent,
   gaugesOf,
   groupIntoBeats,
+  hpTone,
   isHeavyHit,
   nextRoundOrder,
   safeReturnPath,
@@ -224,5 +225,18 @@ describe("isHeavyHit", () => {
   it("shakes the board from a fifth of the target's health", () => {
     expect(isHeavyHit(20, 100)).toBe(true);
     expect(isHeavyHit(19, 100)).toBe(false);
+  });
+});
+
+describe("hpTone", () => {
+  it.each([
+    [51, 100, "high"],
+    [50, 100, "medium"],
+    [21, 100, "medium"],
+    [20, 100, "low"],
+    [0, 100, "low"],
+    [0, 0, "low"],
+  ] as const)("reads %i of %i HP as %s", (hp, maxHp, tone) => {
+    expect(hpTone(hp, maxHp)).toBe(tone);
   });
 });

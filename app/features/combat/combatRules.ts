@@ -297,6 +297,14 @@ export function isHeavyHit(amount: number, maxHp: number): boolean {
   return maxHp > 0 && amount * 5 >= maxHp;
 }
 
+/** How worrying a health bar is: above half, above a fifth, or close to the knock-out. */
+export type HpTone = "high" | "medium" | "low";
+
+export function hpTone(hp: number, maxHp: number): HpTone {
+  if (hp * 2 > maxHp) return "high";
+  return hp * 5 > maxHp ? "medium" : "low";
+}
+
 /** Colour of each party slot in the panel, as in the art team's mock-up. */
 export const PARTY_TONES = ["red", "yellow", "grey", "blue"] as const;
 export type PartyTone = (typeof PARTY_TONES)[number];

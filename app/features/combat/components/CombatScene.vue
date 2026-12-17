@@ -313,6 +313,7 @@ watch(
           :combatant="fighter.combatant"
           :sprite="fighter.sprite"
           :hp="gauges[fighter.combatant.combatantId]?.hp ?? fighter.combatant.hp"
+          :mana="gauges[fighter.combatant.combatantId]?.mana ?? fighter.combatant.mana"
           :x="standingPoint(fighter)[0]"
           :y="standingPoint(fighter)[1]"
           :stance="stanceOf(fighter.combatant.combatantId)"

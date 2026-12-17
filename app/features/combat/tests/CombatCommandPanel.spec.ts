@@ -73,4 +73,23 @@ describe("CombatCommandPanel", () => {
       expect(commands).toEqual(["Fight"]);
     },
   );
+
+  it("colours a hero's health by what is left, from the replayed gauges", () => {
+    const panel = mount(CombatCommandPanel, {
+      props: {
+        fight: fight("Ordinary"),
+        gauges: { [hero.combatantId]: { hp: 10, mana: 20 } },
+        hero,
+        shownTurnId: hero.combatantId,
+        step: { kind: "root" },
+        busy: false,
+        log: [],
+      },
+    });
+
+    const health = panel.get('[role="meter"][aria-label="Aldric health"]');
+
+    expect(health.attributes("aria-valuenow")).toBe("10");
+    expect(health.classes()).toContain("combat-panel__bar--low");
+  });
 });
