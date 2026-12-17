@@ -12,11 +12,13 @@ Shared contracts and typed Gateway calls for US-PLAYER-07 to US-PLAYER-11.
 
 ## Hero appearance
 
-`createHero` sends an optional `appearance` (`skinTone` 1–10, `hairStyle`
-`bald` | `bob1` | `dap1`, `hairColor` 1–13 or `null` when bald); the sheet and the
-list return it. `appearance.ts` maps it, with the class headwear, to the Mana Seed
-sheets in `app/assets/heroes/mana-seed/`, and `HeroSprite` draws every layer of a
-frame in one canvas pass. Headwear hides the hair. No other file imports the sheets.
+`createHero` sends an optional `appearance` (`gender` `female` | `male`,
+`skinTone` 1–10, `hairStyle` `bald` | `bob1` | `dap1`, `hairColor` 1–13 or `null`
+when bald); the sheet and the list return it. `appearance.ts` maps it, with the class
+headwear, to the Mana Seed sheets in `app/assets/heroes/mana-seed/`, and `HeroSprite`
+draws every layer of a frame in one canvas pass. Headwear hides the hair. No other file
+imports the sheets. The art has a single body: the gender only picks the underwear
+(`undi` or `boxr`).
 
 US-PLAYER-10 deletion is idempotent (a replay answers `alreadyDeleted: true`).
 A hero waiting in a lobby is deleted after the lobby is closed for every member;
@@ -35,6 +37,8 @@ into URLs; every view, the dungeon's included, goes through it.
 - To add a sheet, drop it in the folder of its slot and list it in
   `HERO_CATALOGUE`; `tests/appearance.spec.ts` checks that every listed sheet
   exists.
+- A style needs a combat sheet (`pONE2`) as well as a `p1` one, or the fights and the
+  dungeon break. `docs/hero-sprites.md` lists which styles of the pack have one.
 - Colours start at `v01`: `v00` is the artist's palette template.
 - `heroCombatPieces` lists what an armed hero wears and holds. Combat and the dungeon
   both draw from it, so the hero looks the same on the two screens.
