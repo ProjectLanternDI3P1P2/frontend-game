@@ -39,7 +39,6 @@ withDefaults(
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-4);
-  border-left: var(--space-1) solid var(--color-border-strong);
   background-color: var(--color-surface-raised);
 }
 .ui-stat__icon {
@@ -56,26 +55,14 @@ withDefaults(
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
-.ui-stat--accent {
-  border-color: var(--color-accent);
-}
 .ui-stat--accent .ui-stat__icon {
   color: var(--color-accent);
-}
-.ui-stat--success {
-  border-color: var(--color-success);
 }
 .ui-stat--success .ui-stat__icon {
   color: var(--color-success);
 }
-.ui-stat--danger {
-  border-color: var(--color-danger);
-}
 .ui-stat--danger .ui-stat__icon {
   color: var(--color-danger);
-}
-.ui-stat--arcane {
-  border-color: var(--color-arcane);
 }
 .ui-stat--arcane .ui-stat__icon {
   color: var(--color-arcane);

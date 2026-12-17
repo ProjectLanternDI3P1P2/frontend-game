@@ -34,23 +34,21 @@ defineEmits<{ close: [] }>();
   align-items: start;
   width: min(calc(100vw - (var(--space-5) * 2)), 25rem);
   gap: var(--space-3);
-  border: 1px solid var(--color-border-strong);
-  border-left: var(--space-1) solid var(--color-arcane);
   padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
   background: var(--color-surface-raised);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--frame-strong), var(--shadow-md);
   color: var(--color-text-primary);
 
   &--success {
-    border-left-color: var(--color-success);
+    box-shadow: var(--frame-success), var(--shadow-md);
   }
 
   &--warning {
-    border-left-color: var(--color-accent);
+    box-shadow: var(--frame-accent), var(--shadow-md);
   }
 
   &--danger {
-    border-left-color: var(--color-danger);
+    box-shadow: var(--frame-danger), var(--shadow-md);
   }
 
   &__indicator {

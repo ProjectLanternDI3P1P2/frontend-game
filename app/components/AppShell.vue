@@ -22,15 +22,21 @@ const loginFromNavigation = async () => {
   await login(keycloakRedirectUrl(window.location, config.app.baseURL, route.fullPath));
 };
 
-const authenticatedNavigationItems = [
-  { label: "Home", to: "/home" },
-  { label: "Heroes", to: "/players/me/heroes" },
-  { label: "Lobby", to: "/players/play" },
+const publicNavigationItems = [
+  {
+    label: "Leaderboard",
+    to: `${config.public.publicSiteUrl}leaderboard`,
+    external: true,
+  },
 ];
-const publicNavigationItems = [{ label: "Demo", to: "/demo" }];
 const navigationItems = computed(() =>
   isAuthenticated.value
-    ? [...authenticatedNavigationItems, ...publicNavigationItems]
+    ? [
+        { label: "Play", to: "/home" },
+        { label: "Heroes", to: "/players/me/heroes" },
+        { label: "Lobby", to: "/players/play" },
+        ...publicNavigationItems,
+      ]
     : publicNavigationItems,
 );
 const brandTo = computed(() => (isAuthenticated.value ? "/home" : "/auth"));
@@ -81,8 +87,9 @@ const brandTo = computed(() => (isAuthenticated.value ? "/home" : "/auth"));
     </main>
 
     <footer class="site-shell__footer">
-      <div class="layout-container">
+      <div class="layout-container site-shell__credits">
         <p>Redwood Games — Project Lantern</p>
+        <NuxtLink to="/demo">UI kit</NuxtLink>
       </div>
     </footer>
   </div>
@@ -95,26 +102,44 @@ const brandTo = computed(() => (isAuthenticated.value ? "/home" : "/auth"));
   min-block-size: 100vh;
 
   &__main {
-    display: flex;
     flex: 1;
     min-block-size: 0;
-    padding-block: var(--space-7);
+    padding-block: var(--space-6) var(--space-8);
 
     &--full-bleed {
+      display: flex;
       padding-block: 0;
     }
   }
 
   &__footer {
-    border-block-start: 1px solid var(--color-border-subtle);
-    padding-block: var(--space-5);
+    padding-block: var(--space-3);
+    background-color: var(--color-surface-sunken);
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+  }
+
+  &__credits {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 2.75rem;
+      color: inherit;
+    }
   }
 
   &__identity {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+
+    @media (max-width: 30rem) {
+      display: none;
+    }
   }
 
   &__auth-loading {

@@ -2,7 +2,8 @@
 FROM node:24.22.3-trixie-slim AS build
 WORKDIR /app
 ENV CYPRESS_INSTALL_BINARY=0 \
-    NUXT_PUBLIC_API_GATEWAY_URL=/
+    NUXT_PUBLIC_API_GATEWAY_URL=/ \
+    NUXT_PUBLIC_GAME_URL=http://localhost:3000/game/
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY . .

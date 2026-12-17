@@ -30,7 +30,6 @@ withDefaults(
   width: 3.25rem;
   height: 3.25rem;
   place-items: center;
-  border: 1px solid var(--color-border-subtle);
-  background: var(--color-surface-base);
+  background: var(--color-surface-sunken);
 }
 </style>

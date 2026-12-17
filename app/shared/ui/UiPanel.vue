@@ -57,38 +57,21 @@ defineProps<{
 <style scoped lang="scss">
 .ui-panel {
   background-color: var(--color-surface-raised);
-  position: relative;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-gold), var(--shadow-inset);
-  overflow: hidden;
-
-  &::before {
-    position: absolute;
-    inset: 0;
-    border: 1px solid var(--color-border-accent);
-    border-radius: inherit;
-    content: "";
-    opacity: 0.35;
-    pointer-events: none;
-  }
+  box-shadow: var(--frame-subtle);
 
   &__header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
-    padding: var(--space-4) var(--space-5);
-    border-bottom: 1px solid var(--color-border-accent);
-    background-color: var(--color-surface-overlay);
+    padding: var(--space-4) var(--space-5) 0;
   }
 
   &__title {
     margin: 0;
-    color: var(--color-text-highlight);
+    color: var(--color-text-primary);
     font-family: var(--font-family-display);
     font-size: var(--font-size-lg);
-    letter-spacing: 0.04em;
   }
 
   &__body {
@@ -97,12 +80,11 @@ defineProps<{
 
   &--outlined {
     background-color: transparent;
-    box-shadow: none;
   }
 
   &--inset {
-    background-color: var(--color-surface-base);
-    box-shadow: var(--shadow-sm);
+    background-color: var(--color-surface-sunken);
+    box-shadow: none;
   }
 
   &--padding-none &__body {

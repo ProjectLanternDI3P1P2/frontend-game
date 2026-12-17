@@ -49,33 +49,18 @@ onMounted(load);
 </script>
 
 <template>
-  <main id="main" class="hero-roster">
+  <div class="hero-roster">
     <header class="hero-roster__header">
-      <div>
-        <p class="hero-roster__eyebrow">Heroes</p>
-        <h1>My heroes</h1>
-      </div>
+      <h1>My heroes</h1>
       <div class="hero-roster__header-actions">
         <p class="hero-roster__capacity">
           <strong>{{ heroes.length }}/{{ MAX_HEROES }}</strong>
-          <span>heroes</span>
+          heroes
         </p>
-        <NuxtLink v-if="!isAtHeroLimit" :to="createHeroPath">
-          <UiButton :size="ButtonSize.SM" :variant="ButtonVariant.PRIMARY"
-            >Create a hero</UiButton
-          >
-        </NuxtLink>
-        <UiButton v-else disabled :size="ButtonSize.SM" :variant="ButtonVariant.PRIMARY"
-          >Create a hero</UiButton
-        >
+        <UiButton v-if="!isAtHeroLimit" :to="createHeroPath">Create a hero</UiButton>
+        <UiButton v-else disabled>Create a hero</UiButton>
       </div>
     </header>
-
-    <div
-      class="hero-roster__progress"
-      :style="{ '--hero-roster-progress': `${(heroes.length / MAX_HEROES) * 100}%` }"
-      aria-hidden="true"
-    />
 
     <section
       v-if="error"
@@ -104,16 +89,11 @@ onMounted(load);
           :class-code="portrait.classCode"
         />
       </div>
-      <p class="hero-roster__eyebrow">First visit</p>
       <h2 id="empty-title">No heroes yet</h2>
       <p>
         Create your first hero: choose a name and a class among Warrior, Shaman or Mage.
       </p>
-      <NuxtLink :to="createHeroPath">
-        <UiButton :size="ButtonSize.SM" :variant="ButtonVariant.PRIMARY"
-          >Create my first hero</UiButton
-        >
-      </NuxtLink>
+      <UiButton :to="createHeroPath">Create my first hero</UiButton>
     </section>
 
     <template v-else>
@@ -142,161 +122,98 @@ onMounted(load);
         engaged in an ongoing game.
       </p>
     </template>
-  </main>
+  </div>
 </template>
 
 <style scoped lang="scss">
 .hero-roster {
-  width: min(100% - (var(--layout-gutter) * 2), 90rem);
-  margin-inline: auto;
-  padding-block: var(--space-6) var(--space-8);
+  display: grid;
+  gap: var(--space-5);
 
   &__header,
   &__header-actions,
-  &__empty,
-  &__message,
-  &__limit {
+  &__message {
     display: flex;
-  }
-
-  &__header {
-    align-items: end;
-    justify-content: space-between;
-    gap: var(--space-5);
-  }
-
-  &__header-actions {
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-3) var(--space-5);
   }
 
-  &__eyebrow {
-    margin: 0 0 var(--space-1);
-    color: var(--color-text-highlight);
-    font-size: 0.625rem;
-    font-weight: var(--font-weight-bold);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  h1,
-  h2 {
-    margin: 0;
-    color: var(--color-text-primary);
-    text-transform: uppercase;
+  &__header,
+  &__message {
+    justify-content: space-between;
   }
 
   h1 {
-    font-size: var(--font-size-xl);
-  }
-
-  h2 {
-    font-size: var(--font-size-lg);
+    font-size: var(--font-size-2xl);
   }
 
   &__capacity {
-    display: grid;
-    justify-items: end;
-    margin: 0;
-    color: var(--color-text-highlight);
-    font-size: var(--font-size-xs);
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  &__capacity span {
     color: var(--color-text-muted);
-    font-size: 0.625rem;
-  }
 
-  &__progress {
-    height: var(--space-1);
-    margin-block: var(--space-5) var(--space-4);
-    background: linear-gradient(
-      to right,
-      var(--color-accent) var(--hero-roster-progress),
-      var(--color-border-subtle) var(--hero-roster-progress)
-    );
+    strong {
+      color: var(--color-text-highlight);
+      font-family: var(--font-family-display);
+      font-size: var(--font-size-lg);
+      font-weight: var(--font-weight-regular);
+    }
   }
 
   &__message,
   &__limit {
-    align-items: center;
-    gap: var(--space-3);
-    border: 1px solid var(--color-border-subtle);
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-4);
     background: var(--color-surface-raised);
     color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
   }
 
   &__message--error {
-    justify-content: space-between;
-    border-left: var(--space-1) solid var(--color-danger);
-  }
-
-  &__message p,
-  &__limit strong,
-  &__limit span {
-    margin: 0;
+    box-shadow: var(--frame-danger);
+    color: var(--color-text-primary);
   }
 
   &__limit {
     display: grid;
     gap: var(--space-1);
-    border-left: var(--space-1) solid var(--color-arcane);
-    margin-bottom: var(--space-4);
-    font-size: var(--font-size-xs);
-  }
 
-  &__limit strong {
-    color: var(--color-text-primary);
+    strong {
+      color: var(--color-text-primary);
+    }
   }
 
   &__cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9.25rem, 1fr));
-    gap: var(--space-3);
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: var(--space-5);
   }
 
   &__hint {
-    margin: var(--space-4) 0 0;
+    max-width: 65ch;
     color: var(--color-text-muted);
-    font-size: var(--font-size-xs);
+    font-size: var(--font-size-sm);
   }
 
   &__empty {
-    min-height: 22rem;
-    align-items: center;
-    flex-direction: column;
-    justify-content: center;
-    border: 1px solid var(--color-border-subtle);
-    padding: var(--space-6);
+    display: grid;
+    justify-items: center;
+    gap: var(--space-4);
+    padding: var(--space-7) var(--space-5);
     background: var(--color-surface-raised);
     text-align: center;
+
+    > p {
+      max-width: 46ch;
+      color: var(--color-text-muted);
+    }
   }
 
   &__empty-portraits {
     display: flex;
-    margin-bottom: var(--space-4);
-    gap: var(--space-3);
-  }
-
-  &__empty > p:not(.hero-roster__eyebrow) {
-    max-width: 30rem;
-    margin: var(--space-3) 0 var(--space-5);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
+    gap: var(--space-4);
   }
 }
 
 @media (max-width: 36rem) {
   .hero-roster {
-    &__header {
-      align-items: start;
-      flex-direction: column;
-    }
-
     &__header-actions {
       width: 100%;
       justify-content: space-between;
@@ -304,10 +221,7 @@ onMounted(load);
 
     &__cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    &__empty-portraits {
-      gap: var(--space-2);
+      gap: var(--space-4);
     }
   }
 }

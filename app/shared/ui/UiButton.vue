@@ -1,4 +1,6 @@
 <script lang="ts">
+import { resolveComponent } from "vue";
+
 export enum ButtonVariant {
   PRIMARY = "primary",
   SECONDARY = "secondary",
@@ -26,7 +28,7 @@ export enum ButtonType {
  * One responsibility, typed props, explicit events, no HTTP call, no business
  * rule. Styled with BEM class names built from design tokens.
  */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     variant?: ButtonVariant;
     size?: ButtonSize;
@@ -35,6 +37,8 @@ withDefaults(
     /** Renders a busy state and blocks interaction without removing the button. */
     busy?: boolean;
     fullWidth?: boolean;
+    /** Where it leads: rendered as a link that looks like a button. */
+    to?: string;
   }>(),
   {
     variant: ButtonVariant.PRIMARY,
@@ -43,23 +47,29 @@ withDefaults(
     disabled: false,
     busy: false,
     fullWidth: false,
+    to: undefined,
   },
 );
 
 defineEmits<{ click: [event: MouseEvent] }>();
+
+const tag = props.to === undefined ? "button" : resolveComponent("NuxtLink");
 </script>
 
 <template>
-  <button
+  <component
+    :is="tag"
     class="ui-button"
     :class="[
       'ui-button--' + variant,
       'ui-button--' + size,
       { 'ui-button--busy': busy, 'ui-button--full-width': fullWidth },
     ]"
-    :type="type"
-    :disabled="disabled || busy"
-    :aria-busy="busy"
+    v-bind="
+      to === undefined
+        ? { type, disabled: disabled || busy, 'aria-busy': busy }
+        : { to }
+    "
     @click="$emit('click', $event)"
   >
     <span v-if="busy" class="ui-button__spinner" aria-hidden="true" />
@@ -67,25 +77,55 @@ defineEmits<{ click: [event: MouseEvent] }>();
       <slot name="icon" />
     </span>
     <span class="ui-button__label"><slot /></span>
-  </button>
+  </component>
 </template>
 
 <style scoped lang="scss">
+// A pixel key: a notched frame, a lit top edge and a dark lower edge it sinks into.
 .ui-button {
+  --ui-button-face: var(--color-surface-overlay);
+  --ui-button-edge: var(--color-border-strong);
+  --ui-button-text: var(--color-text-primary);
+
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   min-height: 2.75rem; // ADR-FE-015: comfortable pointer target.
+  margin: var(--pixel);
   padding: var(--space-2) var(--space-5);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-inset);
+  border: 0;
+  background-color: var(--ui-button-face);
+  box-shadow:
+    inset 0 var(--pixel) rgb(255 255 255 / 22%),
+    inset 0 calc(-1 * var(--pixel)) rgb(0 0 0 / 28%),
+    0 calc(-1 * var(--pixel)) var(--ui-button-edge),
+    0 var(--pixel) var(--ui-button-edge),
+    calc(-1 * var(--pixel)) 0 var(--ui-button-edge),
+    var(--pixel) 0 var(--ui-button-edge);
+  color: var(--ui-button-text);
   font-family: var(--font-family-display);
-  letter-spacing: 0.035em;
-  font-weight: var(--font-weight-medium);
+  font-size: 1.25rem;
+  letter-spacing: 0.01em;
+  text-decoration: none;
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--easing-standard);
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    filter var(--duration-fast) var(--easing-standard);
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.12);
+  }
+
+  &:active:not(:disabled) {
+    translate: 0 2px;
+    filter: brightness(0.94);
+  }
+
+  &:focus-visible {
+    outline-offset: 6px;
+  }
 
   &:disabled {
     opacity: 0.5;
@@ -93,55 +133,33 @@ defineEmits<{ click: [event: MouseEvent] }>();
   }
 
   &--primary {
-    background-color: var(--color-accent);
-    color: var(--color-text-inverse);
-    border-color: var(--color-accent-strong);
-
-    &:hover:not(:disabled) {
-      background-color: var(--color-accent-strong);
-    }
-  }
-
-  &--secondary {
-    background-color: var(--color-surface-overlay);
-    border-color: var(--color-border-strong);
-    color: var(--color-text-primary);
-    box-shadow: var(--shadow-inset), var(--shadow-gold);
-
-    &:hover:not(:disabled) {
-      background-color: var(--color-surface-raised);
-      border-color: var(--color-accent);
-    }
+    --ui-button-face: var(--color-accent);
+    --ui-button-edge: var(--color-accent-shade);
+    --ui-button-text: var(--color-text-inverse);
   }
 
   &--ghost {
-    background-color: transparent;
-    border-color: var(--color-border-strong);
-    color: var(--color-text-primary);
+    --ui-button-face: transparent;
+    --ui-button-edge: var(--color-border-strong);
+
+    box-shadow: var(--frame-subtle);
 
     &:hover:not(:disabled) {
       background-color: var(--color-surface-overlay);
+      box-shadow: var(--frame-strong);
+      filter: none;
     }
   }
 
   &--danger {
-    background-color: var(--color-danger);
-    color: var(--color-text-primary);
-    border-color: var(--color-danger-strong);
-
-    &:hover:not(:disabled) {
-      background-color: var(--color-danger-strong);
-    }
+    --ui-button-face: var(--color-danger-strong);
+    --ui-button-edge: var(--color-danger);
   }
 
   &--success {
-    background-color: var(--color-success);
-    color: var(--color-text-inverse);
-    border-color: var(--color-success);
-
-    &:hover:not(:disabled) {
-      background-color: var(--color-text-muted);
-    }
+    --ui-button-face: var(--color-success);
+    --ui-button-edge: var(--color-success-strong);
+    --ui-button-text: var(--color-text-inverse);
   }
 
   &--busy {
@@ -150,18 +168,18 @@ defineEmits<{ click: [event: MouseEvent] }>();
 
   &--sm {
     min-height: 2.25rem;
-    padding: var(--space-1) var(--space-3);
-    font-size: var(--font-size-sm);
+    padding: var(--space-1) var(--space-4);
+    font-size: 1.125rem;
   }
 
   &--lg {
-    min-height: 3.25rem;
-    padding: var(--space-3) var(--space-6);
-    font-size: var(--font-size-lg);
+    min-height: 3.5rem;
+    padding: var(--space-3) var(--space-5);
+    font-size: 1.625rem;
   }
 
   &--full-width {
-    width: 100%;
+    width: calc(100% - 2 * var(--pixel));
   }
 
   &__icon {
@@ -178,7 +196,7 @@ defineEmits<{ click: [event: MouseEvent] }>();
   }
 
   &__label {
-    line-height: 1;
+    line-height: 1.1;
   }
 }
 
