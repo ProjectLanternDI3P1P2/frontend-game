@@ -3,6 +3,44 @@ import { toTelemetryLogEntry } from "../../../server/utils/telemetry-entry";
 
 const base = { route: "/dungeon/:runId", version: "1.4.2" };
 
+describe("toTelemetryLogEntry — ADR-FE-019 signals", () => {
+  it.each([
+    ["gateway.retry", "network", 250],
+    ["gateway.retry", "timeout", 500],
+    ["gateway.retry", "server", 1000],
+    ["journey.run-start", "started", 840],
+    ["journey.run-start", "failed", 3000],
+  ])("logs %s with the outcome %s", (name, rating, value) => {
+    expect(
+      toTelemetryLogEntry({ ...base, type: "custom-timing", name, value, rating }),
+    ).toMatchObject({
+      level: "information",
+      properties: { eventType: "custom-timing", name, rating, value },
+    });
+  });
+
+  it("refuses an outcome that is not in the closed list of the signal", () => {
+    expect(
+      toTelemetryLogEntry({
+        ...base,
+        type: "custom-timing",
+        name: "gateway.retry",
+        value: 250,
+        rating: "started",
+      }),
+    ).toBeUndefined();
+    expect(
+      toTelemetryLogEntry({
+        ...base,
+        type: "custom-timing",
+        name: "journey.run-start",
+        value: 250,
+        rating: "server",
+      }),
+    ).toBeUndefined();
+  });
+});
+
 describe("toTelemetryLogEntry", () => {
   it("keeps the Web Vitals and browser errors it accepted before", () => {
     expect(

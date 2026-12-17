@@ -13,6 +13,20 @@ export function useGateway(): GatewayClient {
   return createGatewayClient({
     baseUrl: config.public.apiGatewayUrl,
     apiVersion: config.public.apiVersion,
+    retry: {
+      // ADR-FE-017 / ADR-FE-019: retries hide a degradation from the player, so they are
+      // counted. Only the cause leaves the browser, never the path or the payload.
+      onRetry: ({ status, delayMs }) =>
+        import.meta.client
+          ? useNuxtApp().$telemetry?.report({
+              type: "custom-timing",
+              name: "gateway.retry",
+              value: delayMs,
+              rating: status === 0 ? "network" : status === 408 ? "timeout" : "server",
+              route: router.currentRoute.value.matched.at(-1)?.path ?? "/",
+            })
+          : undefined,
+    },
     getToken: () =>
       import.meta.client ? (useNuxtApp().$keycloak.token ?? null) : null,
     onUnauthorized: async (afterRefreshRetry) => {
