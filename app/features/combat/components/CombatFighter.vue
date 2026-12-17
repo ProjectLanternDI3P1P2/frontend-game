@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * One combatant on the board: its animated sprite in its current stance, its small HP and
- * mana gauges and the numbers popping over it. Presentational: the stage decides
- * where it stands and how; moving `x`/`y` makes it run there (a CSS transition).
+ * One combatant on the board: its animated sprite in its current stance, its name and level,
+ * its small HP and mana gauges and the numbers popping over it. Presentational: the stage
+ * decides where it stands and how; moving `x`/`y` makes it run there (a CSS transition).
  */
 import type { CombatSprite } from "../combatSprites";
 import { spriteStyle } from "../combatSprites";
@@ -98,7 +98,7 @@ const style = computed(() => {
     :style="style"
     :aria-label="
       isTargetable
-        ? `Target ${combatant.name}, ${hp} of ${combatant.maxHp} HP`
+        ? `Target ${combatant.name}, level ${combatant.level}, ${hp} of ${combatant.maxHp} HP`
         : undefined
     "
     @click="isTargetable && $emit('pick', combatant)"
@@ -171,8 +171,16 @@ const style = computed(() => {
         />
       </span>
     </span>
-    <span v-if="isTurn && !isDown" class="combat-fighter__marker" aria-hidden="true" />
-    <span v-if="isTargetable" class="combat-fighter__name">{{ combatant.name }}</span>
+    <!-- The command panel already reads the heroes out: only a monster's label is spoken. -->
+    <span
+      v-if="!isDown"
+      class="combat-fighter__label"
+      :aria-hidden="isHero || undefined"
+    >
+      <span v-if="isTurn" class="combat-fighter__marker" aria-hidden="true" />
+      <span class="combat-fighter__name">{{ combatant.name }}</span>
+      <span>{{ ` Lv ${combatant.level}` }}</span>
+    </span>
     <span
       v-for="text in floating"
       :key="text.key"
@@ -411,7 +419,7 @@ const style = computed(() => {
     --filter: hue-rotate(80deg);
   }
 
-  // The mana gauge grows downwards, away from the marker above.
+  // The mana gauge grows downwards, away from the label above.
   &__gauges {
     position: absolute;
     left: 20%;
@@ -460,31 +468,48 @@ const style = computed(() => {
     transition: inline-size 300ms ease-out;
   }
 
-  // A bobbing golden arrow over the hero who must act.
-  &__marker {
+  // Held by its bottom edge, just above the gauges: the text keeps its size when the board
+  // shrinks, so it grows upwards. Monsters of one row stand 52 units apart: the width stays
+  // under that, the name giving way before the level.
+  &__label {
     position: absolute;
     left: 50%;
-    top: calc(var(--head) - 9 * var(--u));
-    inline-size: 0;
-    block-size: 0;
-    border-inline: calc(3 * var(--u)) solid transparent;
-    border-top: calc(4 * var(--u)) solid var(--palette-gold-400);
-    filter: drop-shadow(0 1px 0 #000);
+    bottom: calc(100% - var(--head) + 4 * var(--u) + 2px);
+    display: flex;
+    max-inline-size: calc(50 * var(--u));
     translate: -50% 0;
-    animation: fighter-marker 700ms ease-in-out infinite alternate;
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-base);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-xs);
+    line-height: var(--line-height-tight);
+    // Keeps the space before the level.
+    white-space: pre;
+  }
+
+  &--targetable &__label {
+    background: var(--color-accent);
+    color: var(--color-text-inverse);
   }
 
   &__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  // A bobbing golden arrow over the label of the hero who must act.
+  &__marker {
     position: absolute;
     left: 50%;
-    top: calc(var(--head) - 13 * var(--u));
+    bottom: calc(100% + var(--u));
+    inline-size: 0;
+    block-size: 0;
+    border-inline: calc(3 * var(--u)) solid transparent;
+    border-top: calc(4 * var(--u)) solid var(--color-accent);
+    filter: drop-shadow(0 1px 0 #000);
     translate: -50% 0;
-    padding: 0 var(--space-1);
-    border-radius: var(--radius-sm, 4px);
-    background: rgb(0 0 0 / 70%);
-    color: var(--color-text-primary);
-    font-size: var(--font-size-xs);
-    white-space: nowrap;
+    animation: fighter-marker 700ms ease-in-out infinite alternate;
   }
 
   // Damage pops out big, settles, then floats away.

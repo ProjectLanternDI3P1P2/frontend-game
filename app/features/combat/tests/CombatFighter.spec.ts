@@ -14,8 +14,8 @@ const combatant = (side: Combatant["side"]): Combatant => ({
   combatantId: "fighter",
   side,
   externalId: "fighter",
-  name: "Fighter",
-  level: 1,
+  name: side === "Hero" ? "Aldric" : "Cave Goblin",
+  level: 3,
   spriteKey: side === "Hero" ? "hero" : "cave-goblin",
   hp: 50,
   maxHp: 50,
@@ -38,8 +38,10 @@ const combatant = (side: Combatant["side"]): Combatant => ({
   },
 });
 
-/** The gauges of a mounted fighter: their classes and how full they are. */
-const gauges = (side: Combatant["side"], hp: number, mana = 0) =>
+const mountFighter = (
+  side: Combatant["side"],
+  { hp = 50, mana = 0, isTurn = false, isTargetable = false } = {},
+) =>
   mount(CombatFighter, {
     props: {
       combatant: combatant(side),
@@ -50,12 +52,16 @@ const gauges = (side: Combatant["side"], hp: number, mana = 0) =>
       y: 0,
       stance: "idle",
       facesBack: false,
-      isTurn: false,
-      isTargetable: false,
+      isTurn,
+      isTargetable,
       floating: [],
     },
     global: { stubs: { CombatHeroSprite: true } },
-  })
+  });
+
+/** The gauges of a mounted fighter: their classes and how full they are. */
+const gauges = (side: Combatant["side"], hp: number, mana = 0) =>
+  mountFighter(side, { hp, mana })
     .findAll(".combat-fighter__gauge")
     .map((gauge) => [
       gauge.classes().at(-1),
@@ -78,5 +84,30 @@ describe("CombatFighter", () => {
 
   it.each(["Hero", "Monster"] as const)("draws none over a %s knocked out", (side) => {
     expect(gauges(side, 0, 5)).toEqual([]);
+  });
+
+  it("names a monster that is not targetable, level included", () => {
+    const label = mountFighter("Monster").get(".combat-fighter__label");
+    expect(label.text()).toBe("Cave Goblin Lv 3");
+    expect(label.attributes("aria-hidden")).toBeUndefined();
+  });
+
+  it("names a hero for the eye only: the command panel reads it out", () => {
+    const label = mountFighter("Hero", { isTurn: true }).get(".combat-fighter__label");
+    expect(label.text()).toBe("Aldric Lv 3");
+    expect(label.find(".combat-fighter__marker").exists()).toBe(true);
+    expect(label.attributes("aria-hidden")).toBe("true");
+  });
+
+  it.each(["Hero", "Monster"] as const)("no longer names a %s knocked out", (side) => {
+    expect(mountFighter(side, { hp: 0 }).text()).toBe("");
+  });
+
+  it("marks a target and says its level", () => {
+    const target = mountFighter("Monster", { isTargetable: true });
+    expect(target.classes()).toContain("combat-fighter--targetable");
+    expect(target.attributes("aria-label")).toBe(
+      "Target Cave Goblin, level 3, 50 of 50 HP",
+    );
   });
 });

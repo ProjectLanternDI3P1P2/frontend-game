@@ -68,7 +68,10 @@ const percent = (value: number, max: number) =>
           { 'combat-panel__member--turn': shownTurnId === member.combatantId },
         ]"
       >
-        <span class="combat-panel__name">{{ member.name }}</span>
+        <span class="combat-panel__name"
+          >{{ member.name
+          }}<span class="visually-hidden">{{ ` level ${member.level}` }}</span></span
+        >
         <span class="combat-panel__bars">
           <!-- Not <meter>: browsers paint their own green bar and ignore its content. -->
           <span

@@ -92,4 +92,20 @@ describe("CombatCommandPanel", () => {
     expect(health.attributes("aria-valuenow")).toBe("10");
     expect(health.classes()).toContain("combat-panel__bar--low");
   });
+
+  it("reads out the level of a hero, hidden from screen readers on the board", () => {
+    const panel = mount(CombatCommandPanel, {
+      props: {
+        fight: fight("Ordinary"),
+        gauges: {},
+        hero,
+        shownTurnId: hero.combatantId,
+        step: { kind: "root" },
+        busy: false,
+        log: [],
+      },
+    });
+
+    expect(panel.get(".combat-panel__name").text()).toBe("Aldric level 1");
+  });
 });

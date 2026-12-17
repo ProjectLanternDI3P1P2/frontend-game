@@ -58,7 +58,7 @@ again and the server passes the expired turn. The hero is drawn with the Player 
 | `combatChoreography.ts`              | How each beat is staged: run in, strike, react, run back.    |
 | `components/CombatEffect.vue`        | Slash, claws, fireball, frost, heal, shield, smoke (CSS).    |
 | `components/CombatScene.vue`         | The room (dungeon tiles) and the fighters in their slots.    |
-| `components/CombatFighter.vue`       | One fighter: sprite, pose, HP/mana gauges, floating numbers. |
+| `components/CombatFighter.vue`       | One fighter: sprite, name, level, HP/mana gauges, numbers.   |
 | `components/CombatCommandPanel.vue`  | The parchment: party gauges, commands, last log line.        |
 | `components/CombatEffects.vue`       | The active buffs and debuffs of a hero, with the turns left. |
 
