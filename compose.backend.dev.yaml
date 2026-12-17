@@ -51,6 +51,8 @@ services:
         dungeon-contracts: ../dungeon-backend
   leaderboard:
     extends: { file: compose.backend.yaml, service: leaderboard }
+    environment:
+      DevelopmentSeed__UseDemoRanking: ${LEADERBOARD_DEMO:-false}
     build:
       context: ../leaderboard-backend
       dockerfile: Dockerfile.dev
