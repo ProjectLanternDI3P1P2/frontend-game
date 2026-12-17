@@ -212,15 +212,22 @@ function withAttemptTimeout(
   return { signal, timedOut: () => timeout.aborted && !caller?.aborted };
 }
 
+function resolveRetrySettings(settings: GatewayRetryOptions | undefined) {
+  return {
+    maxAttempts: settings?.maxAttempts ?? 3,
+    baseDelayMs: settings?.baseDelayMs ?? 250,
+    timeoutMs: settings ? (settings.timeoutMs ?? 10_000) : 0,
+    sleep: settings?.sleep ?? sleepUnlessAborted,
+    random: settings?.random ?? Math.random,
+  };
+}
+
 export function createGatewayClient(options: GatewayClientOptions): GatewayClient {
   const doFetch = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
   const newCorrelationId = options.correlationIdFactory ?? defaultCorrelationId;
   const retry = options.retry === false ? undefined : (options.retry ?? {});
-  const maxAttempts = retry?.maxAttempts ?? 3;
-  const baseDelayMs = retry?.baseDelayMs ?? 250;
-  const timeoutMs = retry ? (retry.timeoutMs ?? 10_000) : 0;
-  const sleep = retry?.sleep ?? sleepUnlessAborted;
-  const random = retry?.random ?? Math.random;
+  const { maxAttempts, baseDelayMs, timeoutMs, sleep, random } =
+    resolveRetrySettings(retry);
 
   /** Sends one attempt. Retries of transient failures wrap it in `request`. */
   async function send<TResponse>(

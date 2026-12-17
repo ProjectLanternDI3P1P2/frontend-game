@@ -31,7 +31,7 @@ jobs:
       - run: npm run build
       # The audited route is the sign-in screen: gameplay routes need a signed-in player.
       - name: Audit the built client
-        run: npx --yes @lhci/cli@0.17.0 autorun --config=./lighthouserc.json
+        run: npx --no-install lhci autorun --config=./lighthouserc.json
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:

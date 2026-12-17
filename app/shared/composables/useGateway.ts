@@ -7,6 +7,11 @@ import { createGatewayClient, type GatewayClient } from "~/shared/utils/gateway"
 
 let redirectingToAuthentication = false;
 
+function retryRating(status: number): string {
+  if (status === 0) return "network";
+  return status === 408 ? "timeout" : "server";
+}
+
 export function useGateway(): GatewayClient {
   const config = useRuntimeConfig();
   const router = useRouter();
@@ -16,17 +21,16 @@ export function useGateway(): GatewayClient {
     retry: {
       // ADR-FE-017 / ADR-FE-019: retries hide a degradation from the player, so they are
       // counted. Only the cause leaves the browser, never the path or the payload.
-      onRetry: ({ status, delayMs }) =>
-        import.meta.client
-          ? useNuxtApp().$telemetry?.report({
-              type: "custom-timing",
-              name: "gateway.retry",
-              value: delayMs,
-              rating: status === 0 ? "network" : status === 408 ? "timeout" : "server",
-              route: router.currentRoute.value.matched.at(-1)?.path ?? "/",
-            })
-          : undefined,
-    },
+      onRetry: ({ status, delayMs }) => {
+        if (!import.meta.client) return;
+        useNuxtApp().$telemetry?.report({
+          type: "custom-timing",
+          name: "gateway.retry",
+          value: delayMs,
+          rating: retryRating(status),
+          route: router.currentRoute.value.matched.at(-1)?.path ?? "/",
+        });
+      },
     getToken: () =>
       import.meta.client ? (useNuxtApp().$keycloak.token ?? null) : null,
     onUnauthorized: async (afterRefreshRetry) => {
