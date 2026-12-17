@@ -87,20 +87,20 @@ The commit that applied the Prettier config to the whole repository is listed in
 
 ## Pull request checks
 
-| Check                           | Required                                                   |
-| ------------------------------- | ---------------------------------------------------------- |
-| `Lint / oxlint`                 | yes                                                        |
-| `Lint / eslint`                 | yes                                                        |
-| `Lint / prettier`               | yes                                                        |
-| `Lint / typecheck`              | yes                                                        |
-| `Test / vitest`                 | yes                                                        |
-| `Build / nuxt build`            | yes                                                        |
-| `Commitlint`                    | yes                                                        |
-| `Trivy Security Scan`           | yes (reports, never fails)                                 |
-| `GitHub Actions audit` (zizmor) | yes                                                        |
-| `E2E / cypress`                 | **no**, for now: the suite still has to prove it is stable |
-| `Lighthouse / lighthouse`       | **no**, scores vary between runners (ADR-FE-014)           |
-| `SonarQube Cloud scan`          | **no**, skipped on Dependabot pull requests                |
+| Check                                | Required                                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------- |
+| `Lint / oxlint`                      | yes                                                                                     |
+| `Lint / eslint`                      | yes                                                                                     |
+| `Lint / prettier`                    | yes                                                                                     |
+| `Lint / typecheck`                   | yes                                                                                     |
+| `Test / vitest`                      | yes                                                                                     |
+| `Build / nuxt build`                 | yes                                                                                     |
+| `Commitlint`                         | yes                                                                                     |
+| `Trivy Security Scan`                | yes (reports, never fails)                                                              |
+| `GitHub Actions audit` (zizmor)      | yes                                                                                     |
+| `E2E Tests (runner 0)`, `(runner 1)` | yes, on `dev` only. Changing `E2E_RUNNERS` in `ci.yml` means updating the `dev` ruleset |
+| `Lighthouse / lighthouse`            | **no**, scores vary between runners (ADR-FE-014)                                        |
+| `SonarQube Cloud scan`               | **no**, skipped on Dependabot pull requests                                             |
 
 `dev` requires branches to be up to date before merging.
 
