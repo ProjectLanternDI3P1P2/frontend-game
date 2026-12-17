@@ -20,6 +20,18 @@ A chest request dropped because an earlier move
 was refused closes the modal, a request that does not answer within 15 s turns into
 "Retry", and closing the modal gives the keyboard focus back to the board.
 
+## Marketplace
+
+From the active dungeon, choose **Marketplace** or press **B** on the board.
+The modal requests `GET /api/rewards/v1/marketplace/listings` with the current
+player session on open, refresh and retry. Reward returns the active listings.
+Players can search by item, category or rarity and sort by price locally.
+The browser does not submit purchases or sales.
+
+The board is inert while browsing. Escape or **Back to dungeon** restores board
+focus. Chest interactions, encounters and ended runs prevent opening the market.
+Closing or leaving the page cancels pending reads.
+
 ## Hero inventory (US-INV-01, 05 to 09)
 
 > **Owner squad:** Rewards
