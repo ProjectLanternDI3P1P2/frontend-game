@@ -1,4 +1,5 @@
 const recordSeparator = "\u001e";
+const keepAliveIntervalMs = 15_000;
 
 export class SignalRHubError extends Error {
   constructor(message: string) {
@@ -87,6 +88,7 @@ export class SignalRHubClient {
     await new Promise<void>((resolve, reject) => {
       const socket = new WebSocket(toWebSocketUrl(this.hubUrl, connectionToken, token));
       let handshaken = false;
+      let keepAlive: ReturnType<typeof setInterval> | undefined;
       socket.addEventListener("open", () =>
         socket.send(`{"protocol":"json","version":1}${recordSeparator}`),
       );
@@ -97,8 +99,16 @@ export class SignalRHubClient {
           const message = JSON.parse(payload) as HubMessage;
           if (!handshaken) {
             handshaken = true;
-            if (message.error) reject(new SignalRHubError(message.error));
-            else resolve();
+            if (message.error) {
+              reject(new SignalRHubError(message.error));
+              return;
+            }
+            keepAlive = setInterval(() => {
+              if (this.socket === socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(`{"type":6}${recordSeparator}`);
+              }
+            }, keepAliveIntervalMs);
+            resolve();
           } else {
             this.dispatch(message);
           }
@@ -108,6 +118,7 @@ export class SignalRHubClient {
         reject(new SignalRHubError("SignalR connection failed.")),
       );
       socket.addEventListener("close", () => {
+        clearInterval(keepAlive);
         this.socket = null;
         for (const completion of this.completions.values())
           completion.reject(
