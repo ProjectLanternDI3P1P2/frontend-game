@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.12.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.11.0...v0.12.0) (2026-12-17)
+
+
+### Added
+
+* **combat:** make the state of a fight readable at a glance ([fb29ce9](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/fb29ce9539c877df9b44ab3da71c04d45d7a6198))
+
+
+### Fixed
+
+* **combat:** stage the opening blows of faster monsters ([5c28198](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/5c281987f7f115259743e29b4aea09ca7692092b))
+
 ## [0.11.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.10.0...v0.11.0) (2026-12-17)
 
 
