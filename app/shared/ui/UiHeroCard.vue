@@ -87,19 +87,16 @@ defineEmits<{ select: [] }>();
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-3);
   align-items: center;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-md);
   padding: var(--space-4);
   background: var(--color-surface-raised);
-  box-shadow: var(--shadow-inset);
+  box-shadow: var(--frame-subtle);
 
   &--selected {
-    border-color: var(--color-accent);
-    box-shadow: var(--shadow-gold), var(--shadow-inset);
+    box-shadow: var(--frame-accent);
   }
 
   &--engaged {
-    border-color: var(--color-danger);
+    box-shadow: var(--frame-danger);
   }
 
   &__content,
