@@ -37,26 +37,27 @@ describe("Player API", () => {
     expect(gateway.get).toHaveBeenNthCalledWith(2, "player/hero-classes", {
       signal: undefined,
     });
-    expect(gateway.get).toHaveBeenNthCalledWith(
-      3,
-      "player/me/heroes/hero%2Fid",
-      { signal: undefined },
-    );
+    expect(gateway.get).toHaveBeenNthCalledWith(3, "player/me/heroes/hero%2Fid", {
+      signal: undefined,
+    });
     expect(gateway.post).toHaveBeenNthCalledWith(
       1,
       "player/me/heroes",
       expect.objectContaining({ idempotencyKey: "create-key" }),
+      { idempotent: true },
     );
     expect(gateway.put).toHaveBeenCalledWith(
       "player/me/heroes/hero%2Fid/selection",
+      undefined,
+      { idempotent: true },
     );
     expect(gateway.delete).toHaveBeenNthCalledWith(
       1,
       "player/me/heroes/hero%2Fid/selection",
+      { idempotent: true },
     );
-    expect(gateway.delete).toHaveBeenNthCalledWith(
-      2,
-      "player/me/heroes/hero%2Fid",
-    );
+    expect(gateway.delete).toHaveBeenNthCalledWith(2, "player/me/heroes/hero%2Fid", {
+      idempotent: true,
+    });
   });
 });

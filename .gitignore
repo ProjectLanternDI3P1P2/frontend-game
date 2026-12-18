@@ -15,3 +15,6 @@ cypress/results
 scripts/*
 !scripts/e2e/
 __pycache__/
+
+# Lighthouse CI reports (ADR-FE-019)
+.lighthouseci

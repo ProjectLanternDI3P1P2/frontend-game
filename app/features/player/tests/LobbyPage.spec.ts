@@ -18,6 +18,7 @@ afterEach(() => {
 describe("Lobby page", () => {
   it("keeps a start refusal visible after refreshing the lobby and allows a retry", async () => {
     const push = vi.fn();
+    const report = vi.fn();
     const globals = {
       computed,
       onBeforeUnmount,
@@ -27,6 +28,7 @@ describe("Lobby page", () => {
       definePageMeta: vi.fn(),
       useRoute: () => ({ params: { playerId: "player", sessionId: "session" } }),
       useRouter: () => ({ push }),
+      useNuxtApp: () => ({ $telemetry: { report } }),
       useRuntimeConfig: () => ({ public: { apiGatewayUrl: "/" } }),
     };
     for (const [name, value] of Object.entries(globals)) vi.stubGlobal(name, value);
@@ -67,6 +69,14 @@ describe("Lobby page", () => {
     await flushPromises();
     expect(page.find('[role="alert"]').exists()).toBe(false);
     expect(push).toHaveBeenCalledWith("/dungeon/run?playerId=player");
+    // ADR-FE-019: each attempt of the critical journey is counted once, by outcome.
+    expect(report.mock.calls.map(([event]) => event.rating)).toEqual([
+      "failed",
+      "started",
+    ]);
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "custom-timing", name: "journey.run-start" }),
+    );
     page.unmount();
   });
 });

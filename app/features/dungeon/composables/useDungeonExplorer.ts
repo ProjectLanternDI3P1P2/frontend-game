@@ -8,9 +8,10 @@
  * authoritative run is read again: the client never keeps a position the
  * backend did not accept.
  */
-import { computed, ref, shallowRef, watch } from "vue";
+import { computed, ref, shallowReactive, shallowRef, watch } from "vue";
 import {
   defeatFloorBoss,
+  drinkPotion as requestDrinkPotion,
   fetchRunHeroes,
   joinDungeon,
   moveHero,
@@ -18,6 +19,8 @@ import {
   openChest as requestOpenChest,
   spawnMob,
 } from "../api/dungeonApi";
+import { DungeonCommandRefusedError } from "../api/dungeonHub";
+import { createIdempotencyKey } from "~/shared/utils/idempotency";
 import type { DecodedFloor } from "../dungeonMap";
 import {
   Cell,
@@ -33,7 +36,7 @@ import {
 import { diffRunCues } from "../audio/diffRunCues";
 import type { DungeonSound } from "../audio/useDungeonAudio";
 import { SILENT_DUNGEON } from "../audio/useDungeonAudio";
-import { MOB_DEATH_MS, MOVE_COOLDOWN_MS, reveal } from "../dungeonRules";
+import { MOB_DEATH_MS, MOVE_COOLDOWN_MS, potionGain, reveal } from "../dungeonRules";
 import { heroAppearanceFromPlayer, isKnownPlayerAppearance } from "../tiles/hero";
 import type {
   Direction,
@@ -45,7 +48,14 @@ import type {
   Position,
   RunHeroAppearanceResponse,
 } from "../types";
-import type { ChestLootInteraction } from "~/features/reward/types";
+import { successFeedback } from "~/features/reward/inventoryRules";
+import {
+  FeedbackTone,
+  InventoryAction,
+  type ChestLootInteraction,
+  type InventoryFeedback,
+  type InventoryItem,
+} from "~/features/reward/types";
 import type { LoadedFloor } from "./useDungeonFloor";
 import { loadFloor, prefetchFloor } from "./useDungeonFloor";
 
@@ -53,6 +63,35 @@ import { loadFloor, prefetchFloor } from "./useDungeonFloor";
 const MAX_PENDING_MOVES = 4;
 /** Past this, a chest opening is given up and the modal offers Retry (Dungeon makes it idempotent). */
 export const CHEST_REQUEST_TIMEOUT_MS = 15_000;
+
+/** Past this, the outcome of a drink is unknown and the moves waiting behind it go on. */
+export const DRINK_REQUEST_TIMEOUT_MS = 15_000;
+
+/** The refusals that prove the command did nothing. After anything else, it may have. */
+const CERTAIN_REFUSALS = [
+  "validation",
+  "forbidden",
+  "notFound",
+  "conflict",
+  "inCombat",
+  "refused",
+];
+
+interface PotionDrink {
+  runId: string;
+  item: InventoryItem;
+  commandId: string;
+  /** An attempt may have taken the potion without healing the hero. */
+  uncertain: boolean;
+}
+
+/**
+ * The drinks not settled yet, by run and item. A potion may be taken before the answer is
+ * lost: only a retry with the same command id then gives its effect. Kept out of the
+ * explorer because a fight unmounts the page, and the retry may come after it.
+ * ponytail: lost on a page reload; sessionStorage if that proves to matter.
+ */
+const drinks = shallowReactive(new Map<string, PotionDrink>());
 
 /**
  * How long the hero's look may hold back the first frame. It is cosmetic: past this, the run
@@ -599,6 +638,71 @@ export function useDungeonExplorer(
     chestLoot.value = null;
   }
 
+  /** Potions of this run that may be gone without having healed: worth another try. */
+  const unconfirmedDrinks = computed(() =>
+    [...drinks.values()]
+      .filter((drink) => drink.runId === runId && drink.uncertain)
+      .map(({ item }) => item),
+  );
+
+  /** The hero drinks a potion, after the moves already sent. Never rejects. */
+  function drinkPotion(
+    heroId: string,
+    item: InventoryItem,
+  ): Promise<InventoryFeedback> {
+    const key = `${runId}:${item.id}`;
+    // Kept from the click on: a second one before the answer is the same drink.
+    const drink = drinks.get(key) ?? {
+      runId,
+      item,
+      commandId: createIdempotencyKey(),
+      uncertain: false,
+    };
+    drinks.set(key, drink);
+    const answer = queue.then(() => requestDrink(key, drink, heroId));
+    queue = answer.then(() => undefined);
+    return answer;
+  }
+
+  async function requestDrink(
+    key: string,
+    drink: PotionDrink,
+    heroId: string,
+  ): Promise<InventoryFeedback> {
+    const { item, commandId } = drink;
+    const ownHero = (state: DungeonRunResponse) =>
+      state.heroes?.find((candidate) => candidate.heroId === heroId);
+    try {
+      // Joining first: a new connection must, and the gain is counted from the true state,
+      // which an earlier attempt without an answer may have changed.
+      const before = await withinDrinkTimeout(joinDungeon(runId));
+      const after = await withinDrinkTimeout(
+        requestDrinkPotion(runId, item.id, commandId),
+      );
+      drinks.delete(key);
+      run.value = after;
+      const gain = potionGain(ownHero(before), ownHero(after));
+      return gain
+        ? { tone: FeedbackTone.SUCCESS, message: `${item.name}: ${gain}.` }
+        : successFeedback(InventoryAction.DRINK, item.name);
+    } catch (error) {
+      // Not awaited: a stalled hub must not hold up the movement queue.
+      void refresh();
+      const code = error instanceof DungeonCommandRefusedError ? error.code : undefined;
+      const certain = code !== undefined && CERTAIN_REFUSALS.includes(code);
+      // `inCombat` and the like say nothing of an earlier attempt: its id is still needed.
+      if (code === "refused" || (certain && !drinks.get(key)?.uncertain))
+        drinks.delete(key);
+      else drinks.set(key, { ...drink, uncertain: true });
+      return certain
+        ? { tone: FeedbackTone.DANGER, message: describe(error) }
+        : {
+            tone: FeedbackTone.WARNING,
+            message: `We do not know if ${item.name} was drunk. Trying again is safe: it never takes a second one.`,
+          };
+    }
+  }
+
   /** Debug only: queues a mob spawn on a clicked tile in the sandbox. */
   function spawn(kind: EnemyKindName, position: Position): void {
     const spawnGeneration = generation;
@@ -746,9 +850,23 @@ export function useDungeonExplorer(
     markChestClaimed,
     retryChestLoot,
     closeChestLoot,
+    unconfirmedDrinks,
+    drinkPotion,
     dispose,
     spawn,
   };
+}
+
+/** The hub has no timeout of its own: a half-open connection would never answer. */
+function withinDrinkTimeout<T>(answer: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new Error("The dungeon did not answer.")),
+      DRINK_REQUEST_TIMEOUT_MS,
+    );
+  });
+  return Promise.race([answer, timeout]).finally(() => clearTimeout(timer));
 }
 
 function samePosition(a: Position, b: Position): boolean {

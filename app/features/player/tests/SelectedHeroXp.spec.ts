@@ -90,6 +90,16 @@ describe("SelectedHeroXp", () => {
     expect((await show()).find(".selected-hero-xp").exists()).toBe(false);
   });
 
+  it.each([
+    ["the selected hero, even without its XP", [hero("lyra", true)], "lyra"],
+    ["no hero when none is selected", [hero("aldric", false)], null],
+  ])("tells its parent %s", async (_, heroes, id) => {
+    listHeroes.mockResolvedValue(heroes);
+    getProgress.mockRejectedValue(new Error("down"));
+
+    expect((await show()).emitted("selected")).toEqual([[id]]);
+  });
+
   it("reads the XP again on a page change", async () => {
     await show();
     route.path = "/players/play";

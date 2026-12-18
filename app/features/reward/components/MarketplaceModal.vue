@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
+import { useDialogFocus } from "~/shared/composables/useDialogFocus";
 import UiButton, { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
 import UiInput, { InputType } from "~/shared/ui/UiInput.vue";
 import UiSelect from "~/shared/ui/UiSelect.vue";
@@ -33,33 +34,7 @@ const results = computed(() => {
   return matches.sort((a, b) => direction * (a.price - b.price));
 });
 
-// UiModal teleports outside the inert board. Keep keyboard navigation in its dialog.
-function onKeydown(event: KeyboardEvent) {
-  if (event.key !== "Tab") return;
-  const dialog = content.value?.closest("dialog");
-  if (!dialog) return;
-  const controls = dialog.querySelectorAll<HTMLElement>(
-    "button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex='0']",
-  );
-  const first = controls[0];
-  const last = controls[controls.length - 1];
-  if (!first || !last) return;
-  const active = document.activeElement;
-  if (
-    !dialog.contains(active) ||
-    active === dialog ||
-    active === (event.shiftKey ? first : last)
-  ) {
-    event.preventDefault();
-    (event.shiftKey ? last : first).focus();
-  }
-}
-
-onMounted(() => {
-  content.value?.closest("dialog")?.focus();
-  window.addEventListener("keydown", onKeydown);
-});
-onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
+useDialogFocus(content);
 </script>
 
 <template>

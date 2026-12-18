@@ -99,6 +99,32 @@ describe("availableActions", () => {
     ]);
   });
 
+  it("offers to drink, during a run, what works out of a fight", () => {
+    const giving = (...effects: string[]) =>
+      item({
+        effects: effects.map((effect) => ({
+          effect,
+          valueType: "FLAT",
+          value: 25,
+          durationTurns: 0,
+        })),
+      });
+    const drinkable = [InventoryAction.DRINK, InventoryAction.REMOVE];
+
+    expect(availableActions(giving("RESTORE_HP"), true, true)).toEqual(drinkable);
+    expect(availableActions(giving("REGEN_HP", "RESTORE_MANA"), true, true)).toEqual(
+      drinkable,
+    );
+    for (const other of [giving("BUFF_ATTACK"), giving("REGEN_HP"), item()])
+      expect(availableActions(other, true, true)).toEqual([InventoryAction.REMOVE]);
+    expect(availableActions(giving("RESTORE_HP"), true)).toEqual([
+      InventoryAction.REMOVE,
+    ]);
+    expect(
+      availableActions({ ...giving("RESTORE_HP"), isReserved: true }, true, true),
+    ).toEqual([]);
+  });
+
   it("does not offer equip on an item this hero cannot equip", () => {
     expect(
       availableActions(

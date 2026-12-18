@@ -1,8 +1,14 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { GatewayError } from "~/shared/utils/gateway";
 import { useInventoryApi, type InventoryApi } from "../api/inventoryApi";
 import HeroInventoryView from "../components/HeroInventoryView.vue";
-import type { HeroInventory, InventoryItem } from "../types";
+import {
+  FeedbackTone,
+  type DrinkPotion,
+  type HeroInventory,
+  type InventoryItem,
+} from "../types";
 
 vi.mock("../api/inventoryApi", () => ({ useInventoryApi: vi.fn() }));
 
@@ -27,9 +33,23 @@ const worn = item({
   equippedSlots: [RIGHT],
 });
 const spare = item({ id: "spare", name: "Gold Sword", compatibleSlots: [RIGHT] });
-const potion = item({ id: "potion", type: "POTION", name: "Mana potion", quantity: 2 });
+const giving = (effect: string) => [
+  { effect, valueType: "FLAT", value: 15, durationTurns: 0 },
+];
+const potion = item({
+  id: "potion",
+  type: "POTION",
+  name: "Mana potion",
+  quantity: 2,
+  effects: giving("RESTORE_MANA"),
+});
 
-const vial = item({ id: "vial", type: "VIAL", name: "Strength vial" });
+const vial = item({
+  id: "vial",
+  type: "VIAL",
+  name: "Strength vial",
+  effects: giving("BUFF_ATTACK"),
+});
 
 const inventory: HeroInventory = {
   heroId: "hero",
@@ -44,9 +64,11 @@ const api = {
   unequipItem: vi.fn(),
 };
 
-async function mountView() {
+async function mountView(
+  run: { drink?: DrinkPotion; unconfirmedDrinks?: InventoryItem[] } = {},
+) {
   const view = mount(HeroInventoryView, {
-    props: { playerId: "me", heroId: "hero" },
+    props: { playerId: "me", heroId: "hero", ...run },
     global: { stubs: { NuxtLink: true, HeroSprite: true } },
   });
   await flushPromises();
@@ -96,6 +118,81 @@ describe("HeroInventoryView", () => {
     expect(api.equipItem).not.toHaveBeenCalled();
     expect(api.unequipItem).not.toHaveBeenCalled();
     expect(view.find(".hero-effect").exists()).toBe(false);
+    expect(view.findAll("button").map((button) => button.text())).not.toContain(
+      "Drink",
+    );
+    expect(view.text()).not.toContain("Your next fight uses this equipment.");
+    expect(view.get("h1").text()).toBe("Inventory");
+    expect(view.find(".hero-inventory__back").exists()).toBe(true);
+  });
+
+  describe("during a run", () => {
+    const message = "Mana potion: +15 MP.";
+    const drink = vi.fn<DrinkPotion>();
+    beforeEach(() => {
+      drink.mockResolvedValue({ tone: FeedbackTone.SUCCESS, message });
+    });
+    const find = (view: Awaited<ReturnType<typeof mountView>>, label: string) =>
+      view.findAll("button").find((button) => button.text() === label);
+
+    it("drinks from the detail or on a double click, then reads the bag again", async () => {
+      const view = await mountView({ drink });
+      await view.get('button[title="Mana potion"]').trigger("click");
+      await find(view, "Drink")!.trigger("click");
+      await flushPromises();
+
+      expect(drink).toHaveBeenCalledExactlyOnceWith(potion);
+      expect(view.get(".hero-inventory__feedback").text()).toBe(message);
+      expect(api.getInventory).toHaveBeenCalledTimes(2);
+
+      await view.get('button[title="Mana potion"]').trigger("dblclick");
+      await flushPromises();
+      expect(drink).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not drink a vial, and says when it works", async () => {
+      const view = await mountView({ drink });
+      const vialSlot = view.get('button[title="Strength vial"]');
+      await vialSlot.trigger("click");
+      await vialSlot.trigger("dblclick");
+      await flushPromises();
+
+      expect(drink).not.toHaveBeenCalled();
+      expect(find(view, "Drink")).toBeUndefined();
+      expect(view.text()).toContain("Only works in a fight.");
+    });
+
+    it("leads nowhere out of the dungeon, and says what the next fight uses", async () => {
+      const view = await mountView({ drink });
+
+      expect(view.find("h1").exists()).toBe(false);
+      expect(view.find(".hero-inventory__back").exists()).toBe(false);
+      expect(view.text()).toContain("Your next fight uses this equipment.");
+    });
+
+    it("shows a hero without a bag as an empty one", async () => {
+      api.getInventory.mockRejectedValue(
+        new GatewayError(404, { code: "INVENTORY_NOT_CREATED", message: "No bag." }),
+      );
+      const view = await mountView({ drink });
+
+      expect(view.text()).toContain("This bag is empty.");
+      expect(view.text()).not.toContain("Your next fight uses this equipment.");
+    });
+
+    it("lets the player try again a potion that left the bag without a known outcome", async () => {
+      const last = item({ id: "last", type: "POTION", name: "Health potion" });
+      const view = await mountView({ drink, unconfirmedDrinks: [last, potion] });
+
+      // The mana potion still has its square: it is tried again from there.
+      expect(view.findAll(".ui-notice")).toHaveLength(1);
+      expect(view.get(".ui-notice").text()).toContain(
+        "Health potion may have been drunk",
+      );
+      await find(view, "Try again")!.trigger("click");
+      await flushPromises();
+      expect(drink).toHaveBeenCalledExactlyOnceWith(last);
+    });
   });
 
   it("crosses out in the bag an item this hero cannot equip, and says why", async () => {

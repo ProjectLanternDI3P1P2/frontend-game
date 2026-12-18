@@ -13,6 +13,7 @@ import {
   rarityTone,
   slotLabel,
   statLabel,
+  worksOutOfFight,
 } from "../inventoryRules";
 import { itemIcon } from "../itemLooks";
 import ItemIcon from "./ItemIcon.vue";
@@ -31,15 +32,20 @@ const props = defineProps<{
   busy: boolean;
   /** Another item's action is in flight. */
   locked: boolean;
+  /** The bag is open during a run, between two fights: potions can be drunk. */
+  inRun?: boolean;
 }>();
 
 const emit = defineEmits<{
   equip: [slotId: string];
   unequip: [];
   remove: [];
+  drink: [];
 }>();
 
-const actions = computed(() => availableActions(props.item, props.isConsumable));
+const actions = computed(() =>
+  availableActions(props.item, props.isConsumable, props.inRun),
+);
 const has = (action: InventoryAction) => actions.value.includes(action);
 /** Not written twice: a level block already says which level. */
 const showsLevel = computed(() => {
@@ -134,6 +140,12 @@ function onConfirmRemoval() {
       <p v-if="item.equipBlockReason" class="inventory-item__blocked">
         {{ item.equipBlockReason }}
       </p>
+      <p
+        v-if="inRun && isConsumable && !worksOutOfFight(item)"
+        class="inventory-item__meta"
+      >
+        Only works in a fight.
+      </p>
     </div>
 
     <div class="inventory-item__state">
@@ -173,6 +185,14 @@ function onConfirmRemoval() {
           >Equip</UiButton
         >
       </template>
+      <UiButton
+        v-if="has(InventoryAction.DRINK)"
+        :size="ButtonSize.SM"
+        :busy="busy"
+        :disabled="disabled"
+        @click="emit('drink')"
+        >Drink</UiButton
+      >
       <UiButton
         v-if="has(InventoryAction.UNEQUIP)"
         :size="ButtonSize.SM"

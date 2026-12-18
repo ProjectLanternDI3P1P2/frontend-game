@@ -5,6 +5,7 @@ import {
   createCooldown,
   directionForKey,
   fitViewport,
+  potionGain,
   reveal,
 } from "../dungeonRules";
 import type { DungeonMapResponse } from "../types";
@@ -32,22 +33,52 @@ describe("directionForKey", () => {
   });
 });
 
+describe("potionGain", () => {
+  type Gauges = [hp: number | null, mana: number | null];
+  const hero = ([currentHp, currentMana]: Gauges) => ({
+    heroId: "lyra",
+    currentHp,
+    currentMana,
+  });
+
+  it.each<[Gauges, Gauges, string | null]>([
+    [[57, 12], [82, 12], "+25 HP"],
+    [[57, 12], [57, 27], "+15 MP"],
+    [[57, 12], [82, 27], "+25 HP, +15 MP"],
+    [[57, null], [82, null], "+25 HP"],
+    [[57, 12], [57, 12], null],
+    [[57, 12], [null, 27], null],
+  ])("from %j to %j: %s", (before, after, gain) => {
+    expect(potionGain(hero(before), hero(after))).toBe(gain);
+  });
+
+  it("cannot tell without the hero", () => {
+    expect(potionGain(undefined, hero([82, 12]))).toBeNull();
+  });
+});
+
 describe("cameraOrigin", () => {
   const viewport = { columns: 19, rows: 13 };
 
   it("centres the hero when the floor allows it", () => {
-    expect(cameraOrigin({ width: 150, height: 110 }, { x: 60, y: 50 }, viewport)).toEqual({
+    expect(
+      cameraOrigin({ width: 150, height: 110 }, { x: 60, y: 50 }, viewport),
+    ).toEqual({
       x: 51,
       y: 44,
     });
   });
 
   it("never shows beyond the edges of the floor", () => {
-    expect(cameraOrigin({ width: 150, height: 110 }, { x: 1, y: 1 }, viewport)).toEqual({
-      x: 0,
-      y: 0,
-    });
-    expect(cameraOrigin({ width: 150, height: 110 }, { x: 149, y: 109 }, viewport)).toEqual({
+    expect(cameraOrigin({ width: 150, height: 110 }, { x: 1, y: 1 }, viewport)).toEqual(
+      {
+        x: 0,
+        y: 0,
+      },
+    );
+    expect(
+      cameraOrigin({ width: 150, height: 110 }, { x: 149, y: 109 }, viewport),
+    ).toEqual({
       x: 131,
       y: 97,
     });
@@ -96,7 +127,9 @@ describe("reveal", () => {
         expect(revealed[y * floor.width + x]).toBe(1);
       }
     }
-    const farRoom = floor.rooms.reduce((far, candidate) => (candidate.depth > far.depth ? candidate : far));
+    const farRoom = floor.rooms.reduce((far, candidate) =>
+      candidate.depth > far.depth ? candidate : far,
+    );
     expect(revealed[farRoom.center.y * floor.width + farRoom.center.x]).toBe(0);
   });
 

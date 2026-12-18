@@ -125,6 +125,8 @@ export enum InventoryAction {
   EQUIP = "equip",
   UNEQUIP = "unequip",
   REMOVE = "remove",
+  /** During a run only. */
+  DRINK = "drink",
 }
 
 export enum FeedbackTone {
@@ -137,6 +139,9 @@ export interface InventoryFeedback {
   tone: FeedbackTone;
   message: string;
 }
+
+/** Makes the hero of the run drink a potion. Never rejects: the answer says what is known. */
+export type DrinkPotion = (item: InventoryItem) => Promise<InventoryFeedback>;
 
 export interface ActiveMarketplaceListing {
   id: string;

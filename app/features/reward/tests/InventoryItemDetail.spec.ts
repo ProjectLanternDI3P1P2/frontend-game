@@ -122,6 +122,25 @@ describe("InventoryItemDetail", () => {
     expect(button(wrapper, "Remove")).toBeDefined();
   });
 
+  it("offers to drink a potion during a run, and says a vial needs a fight", async () => {
+    const giving = (effect: string) => ({
+      ...sword,
+      effects: [{ effect, valueType: "FLAT", value: 25, durationTurns: 0 }],
+    });
+    const potion = mountRow(giving("RESTORE_HP"), { isConsumable: true, inRun: true });
+    await button(potion, "Drink")!.trigger("click");
+    expect(potion.emitted("drink")).toHaveLength(1);
+    expect(potion.text()).not.toContain("Only works in a fight.");
+
+    const vial = mountRow(giving("BUFF_ATTACK"), { isConsumable: true, inRun: true });
+    expect(button(vial, "Drink")).toBeUndefined();
+    expect(vial.text()).toContain("Only works in a fight.");
+
+    const outside = mountRow(giving("BUFF_ATTACK"), { isConsumable: true });
+    expect(outside.text()).not.toContain("Only works in a fight.");
+    expect(mountRow(sword, { inRun: true }).text()).not.toContain("Only works");
+  });
+
   it("writes why this hero cannot equip the item, and offers no equip", () => {
     const wrapper = mountRow({ ...sword, equipBlockReason: "Requires level 5" });
     expect(wrapper.get(".inventory-item__blocked").text()).toBe("Requires level 5");

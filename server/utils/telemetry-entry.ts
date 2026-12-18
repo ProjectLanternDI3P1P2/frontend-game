@@ -29,6 +29,20 @@ const CUSTOM_TIMINGS: ReadonlyMap<
       maxMs: 60_000,
     },
   ],
+  [
+    // ADR-FE-017 / ADR-FE-019: one line per automatic retry of the Gateway client, by
+    // cause. `value` is the delay before the new attempt. A rising share of retries is
+    // a degradation users do not report, because the retry hides it.
+    "gateway.retry",
+    { ratings: new Set(["network", "timeout", "server"]), maxMs: 10_000 },
+  ],
+  [
+    // ADR-FE-019: the critical journey "lobby to dungeon". `value` is how long the start
+    // took. Failures are errors the player saw; a fall of `started` with no rise of
+    // `failed` points to a screen that no longer offers the journey.
+    "journey.run-start",
+    { ratings: new Set(["started", "failed"]), maxMs: 120_000 },
+  ],
 ]);
 
 export interface TelemetryLogEntry {
