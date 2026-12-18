@@ -7,6 +7,7 @@ import { useDungeonAudio } from "~/features/dungeon/audio/useDungeonAudio";
 import DungeonControls from "~/features/dungeon/components/DungeonControls.vue";
 import DungeonMinimap from "~/features/dungeon/components/DungeonMinimap.vue";
 import DungeonViewport from "~/features/dungeon/components/DungeonViewport.vue";
+import HeroGauges from "~/features/dungeon/components/HeroGauges.vue";
 import { useBoardViewport } from "~/features/dungeon/composables/useBoardViewport";
 import { useDungeonExplorer } from "~/features/dungeon/composables/useDungeonExplorer";
 import {
@@ -79,6 +80,14 @@ const {
 
 const mustAbandon = computed(
   () => run.value?.status === "active" && Boolean(run.value.heroes?.length),
+);
+
+/** The run holds the whole party: only the player's own hero has gauges here. */
+const selectedHeroId = ref<string | null>(null);
+const ownHero = computed(() =>
+  run.value?.combatEnabled
+    ? run.value.heroes?.find(({ heroId }) => heroId === selectedHeroId.value)
+    : undefined,
 );
 
 async function openLeave(): Promise<void> {
@@ -377,7 +386,9 @@ async function copyShareLink() {
         <SelectedHeroXp
           :after-combat="isLost ? null : leftCombatId"
           :inventory-link="false"
+          @selected="selectedHeroId = $event"
         />
+        <HeroGauges v-if="ownHero" :key="ownHero.heroId" :hero="ownHero" />
         <div class="dungeon-page__links">
           <AudioMuteToggle />
           <UiButton

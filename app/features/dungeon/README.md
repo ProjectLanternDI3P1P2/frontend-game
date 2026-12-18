@@ -94,6 +94,7 @@ on replay after a page reload.
 | `components/DungeonViewport.vue`    | Draws the visible tiles and tokens.                                                                                        |
 | `components/DungeonMinimap.vue`     | Room-level map, Isaac-style.                                                                                               |
 | `components/DungeonControls.vue`    | On-screen directional pad.                                                                                                 |
+| `components/HeroGauges.vue`         | Health and mana of the player's own hero, in the HUD.                                                                      |
 | `app/assets/dongeon/`               | Room kits (`kit/`), the atlases built from them, props and objects.                                                        |
 | `app/assets/heroes/mana-seed/`      | The hero's sheets, one folder per layer; owned by the Player feature's catalogue.                                          |
 | `scripts/dungeon-atlas/`            | Builds the atlases from the kits (`npm run assets:dungeon`).                                                               |
@@ -262,6 +263,18 @@ shows.
   `0XBWXVS90496E` (Celeste), `01GWTHZB70BF7` (Minecraft) and `0CR57NSZKFK60`
   (Portal) hide one on their first floor.
 
+### Health and mana
+
+The HUD shows what the player's own hero has left (`HP 57 / 99`, `MP 12 / 60`), never the
+rest of the party. The hero is the one `SelectedHeroXp` finds. Its current values come from
+`run.heroes` and follow each snapshot (null means full); its maximums come from the hero
+sheet, read when the page opens, so again after each fight. A value above the maximum shows
+as the maximum. The bars take the colours of the fight's gauges (`hpTone`).
+
+There is no mana gauge when the maximum is 0 or unknown, and no gauge at all when no hero is
+selected, the hero is not in the run, the run has no fights or the sheet cannot be read.
+Nothing else is blocked.
+
 ### Accessibility (ADR-FE-015)
 
 The board is a documented gameplay exception: a focusable `role="application"`
@@ -286,6 +299,8 @@ HUD, the minimap and the actions float over the board.
 | Acceptance | `tests/HeroAppearanceAcceptanceTest.spec.ts` | US-DUNGEON-13 through the explorer: chosen look (CA1), no look set (CA2), missing or malformed look (CA3), error, timeout and leaving the page never block nor break the run (CA4), one telemetry report per load.                                             |
 | Unit       | `tests/dungeonRules.spec.ts`                 | Key mapping, camera clamping, fog of war (void under the walls included).                                                                                                                                                                                      |
 | Unit       | `tests/useDungeonExplorer.spec.ts`           | Fog and minimap rebuilt from the visited tiles, predicted moves in order, no request into a wall or a locked gate, boss fight opens the gate, nearby chest interaction through Dungeon, modal movement lock and retry, resync on refusal, one fetch per floor. |
+| Unit       | `tests/HeroGauges.spec.ts`                   | Full, hurt, after a snapshot, capped at the maximum, colours, no mana, no hero sheet.                                                                                                                                                                          |
+| Unit       | `tests/DungeonPageXp.spec.ts`                | XP followed after a fight; gauges of the player's own hero among the party, and none when data is missing.                                                                                                                                                     |
 
 The fixtures in `tests/fixtures/` were produced by the Dungeon service's query
 handlers: regenerate them when the contract changes.

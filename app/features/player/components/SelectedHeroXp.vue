@@ -19,6 +19,11 @@ const props = withDefaults(
   { afterCombat: null, inventoryLink: true },
 );
 
+const emit = defineEmits<{
+  /** Whose XP it is, known before the XP and even without it; null: no hero selected. */
+  selected: [heroId: string | null];
+}>();
+
 const route = useRoute();
 const playerApi = usePlayerApi();
 const { progress, refresh, followCombat } = useHeroProgress();
@@ -36,6 +41,7 @@ watch(
     if (request.signal.aborted) return;
     const id = findSelectedHeroId(heroes);
     hero.value = heroes.find((candidate) => candidate.id === id);
+    emit("selected", id);
     if (!id) return;
     await (props.afterCombat ? followCombat(props.afterCombat, [id]) : refresh([id]));
   },
