@@ -58,7 +58,7 @@ const everyoneReady = computed(
 );
 const togglingReady = ref(false);
 async function toggleReady(): Promise<void> {
-  if (!session.value || !me.value) return;
+  if (!session.value || !me.value || togglingReady.value) return;
   togglingReady.value = true;
   error.value = "";
   try {
@@ -139,7 +139,7 @@ async function load(): Promise<void> {
   }
 }
 async function changeHero(hero: HeroSummary): Promise<void> {
-  if (!session.value || !isCreator.value || session.value.state !== "Lobby") return;
+  if (!session.value || !me.value || session.value.state !== "Lobby") return;
   selectingHero.value = true;
   error.value = "";
   clear();
@@ -169,7 +169,14 @@ async function changeHero(hero: HeroSummary): Promise<void> {
   }
 }
 async function start(): Promise<void> {
-  if (!session.value || !isCreator.value || session.value.state !== "Lobby") return;
+  if (
+    !session.value ||
+    !isCreator.value ||
+    !everyoneReady.value ||
+    starting.value ||
+    session.value.state !== "Lobby"
+  )
+    return;
   starting.value = true;
   error.value = "";
   const startedAt = performance.now();
@@ -278,7 +285,10 @@ onBeforeUnmount(() => {
               </div>
             </DungeonHall>
             <div class="lobby-page__members">
-              <h2>{{ session.members.length }} / {{ maxMembers }} players</h2>
+              <h2>
+                {{ session.members.length }} / {{ maxMembers }}
+                {{ maxMembers === 1 ? "player" : "players" }}
+              </h2>
               <ul aria-label="Team">
                 <li v-for="member in session.members" :key="member.id">
                   <strong>{{ member.name }}</strong>
@@ -286,7 +296,13 @@ onBeforeUnmount(() => {
                     <span class="lobby-page__class">{{ member.classCode }}</span> level
                     {{ member.level }}
                   </span>
-                  <span v-if="member.isOwner">👑 Owner</span>
+                  <span
+                    v-if="
+                      !session.ownerPlayerId && member.id === session.members[0]?.id
+                    "
+                    >Lobby creator</span
+                  >
+                  <span v-else-if="member.isOwner">👑 Owner</span>
                   <span v-else-if="member.isReady">✓ Ready</span>
                 </li>
               </ul>
@@ -337,7 +353,7 @@ onBeforeUnmount(() => {
               >{{ starting ? "Starting…" : "Start game" }}</UiButton
             >
             <UiButton
-              v-if="!isCreator && session.state === 'Lobby'"
+              v-if="me && !isCreator && session.state === 'Lobby'"
               :size="ButtonSize.SM"
               :busy="togglingReady"
               @click="toggleReady"
