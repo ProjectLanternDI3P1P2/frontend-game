@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.13.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.12.0...v0.13.0) (2026-12-18)
+
+
+### Added
+
+* **combat:** show the critical and dodge chances over the fighters ([dff0ad2](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/dff0ad2650246f6cbb794d3d80097ff6a4b9b96f))
+* **combat:** show the odds of the fighters and the XP of the heroes ([a749178](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/a749178b4c31f9c6664aa594d8abafc3065cf459))
+* **player:** show the XP of the heroes everywhere ([2a41bb1](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/2a41bb1cf2bfada53b03c60ceda3a885313cd752))
+* **seo:** keep the game client out of search engines ([577717d](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/577717de63132f6ed1226efd7a194c1451fbe741))
+* **seo:** keep the game client out of search engines ([2830682](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/283068238bda10fab3286bd6fb50a77766f5dcc7))
+
 ## [0.12.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.11.0...v0.12.0) (2026-12-17)
 
 
