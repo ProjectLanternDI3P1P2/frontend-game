@@ -1,6 +1,6 @@
 /** Read the same active offers as the player, through the real authenticated Reward route. */
 describe("Dungeon marketplace", () => {
-  it("browses current listings and returns keyboard control to the same run", () => {
+  it("NO-US / marketplace — browses current listings and returns keyboard control to the same run", () => {
     cy.login();
     cy.createHero({ select: true });
     cy.visitSignedIn("/players/play?seed=0KX4-M2T9-QZ7PA");
@@ -26,13 +26,11 @@ describe("Dungeon marketplace", () => {
       },
     );
     cy.contains(dialog + " button", "Back to dungeon").click();
-    cy.getByCy("dungeon-view")
-      .should("have.focus")
-      .trigger("keydown", {
-        eventConstructor: "KeyboardEvent",
-        code: "KeyB",
-        key: "b",
-      });
+    cy.getByCy("dungeon-view").should("have.focus").trigger("keydown", {
+      eventConstructor: "KeyboardEvent",
+      code: "KeyB",
+      key: "b",
+    });
     cy.get(dialog).should("be.visible");
     cy.press(Cypress.Keyboard.Keys.ESC);
     cy.get(dialog).should("not.exist");

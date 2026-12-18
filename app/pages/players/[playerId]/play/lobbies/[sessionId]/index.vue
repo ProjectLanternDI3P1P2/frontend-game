@@ -139,6 +139,16 @@ async function start(): Promise<void> {
   if (!session.value || !isCreator.value || session.value.state !== "Lobby") return;
   starting.value = true;
   error.value = "";
+  const startedAt = performance.now();
+  // ADR-FE-019: the critical journey "lobby to dungeon", counted once per attempt.
+  const reportStart = (outcome: "started" | "failed") =>
+    useNuxtApp().$telemetry?.report({
+      type: "custom-timing",
+      name: "journey.run-start",
+      value: Math.round(performance.now() - startedAt),
+      rating: outcome,
+      route: "/players/:playerId/play/lobbies/:sessionId",
+    });
   try {
     const started = await hub!.startSession({
       commandId: createIdempotencyKey(),
@@ -151,7 +161,9 @@ async function start(): Promise<void> {
     await router.push(
       `/dungeon/${encodeURIComponent(started.dungeonRunId)}?playerId=${encodeURIComponent(playerId.value)}`,
     );
+    reportStart("started");
   } catch (cause) {
+    reportStart("failed");
     error.value =
       cause instanceof PlayerHubError ? cause.message : "Unable to start the run.";
     await load();

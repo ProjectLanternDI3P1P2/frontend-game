@@ -4,7 +4,7 @@
  * game and lands in the dungeon.
  */
 describe("solo run", () => {
-  it("creates a lobby, starts the game and enters the dungeon", () => {
+  it("US-PLAYER-11 / CA3 — creates a lobby, starts the game and enters the dungeon", () => {
     cy.login();
     cy.createHero({ select: true }).then(({ name }) => {
       cy.visitSignedIn("/players/play");
