@@ -79,6 +79,26 @@ export class PlayerHubClient {
     );
   }
 
+  async joinLobby(command: {
+    commandId: string;
+    inviteCode: string;
+    heroId: string;
+  }): Promise<GameSessionSnapshot> {
+    return this.accept(
+      await this.hub.invoke<SessionAcknowledgement>("JoinLobby", command),
+    );
+  }
+
+  async setReady(command: {
+    commandId: string;
+    sessionId: string;
+    ready: boolean;
+  }): Promise<GameSessionSnapshot> {
+    return this.accept(
+      await this.hub.invoke<SessionAcknowledgement>("SetReady", command),
+    );
+  }
+
   disconnect(): Promise<void> {
     return this.hub.disconnect();
   }
