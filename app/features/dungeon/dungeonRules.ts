@@ -4,7 +4,7 @@
  */
 import type { CellCode, DecodedFloor } from "./dungeonMap";
 import { Cell, cellAt, contains, roomAt } from "./dungeonMap";
-import type { Direction, Position } from "./types";
+import type { Direction, DungeonHeroState, Position } from "./types";
 
 /**
  * Physical key positions (`KeyboardEvent.code`), not characters: W/A/S/D on a
@@ -25,6 +25,28 @@ export function directionForKey(code: string): Direction | null {
   return DIRECTION_BY_CODE[code] ?? null;
 }
 
+/**
+ * "+25 HP, +15 MP": what a potion gave, from the hero before and after it. Null when the
+ * snapshots cannot tell: nothing changed (a replay), or a gauge went to null, which is full
+ * without saying how much.
+ */
+export function potionGain(
+  before: DungeonHeroState | undefined,
+  after: DungeonHeroState | undefined,
+): string | null {
+  if (!before || !after) return null;
+  const gains: string[] = [];
+  for (const [unit, from, to] of [
+    ["HP", before.currentHp, after.currentHp],
+    ["MP", before.currentMana, after.currentMana],
+  ] as const) {
+    if (from === null) continue; // It was full.
+    if (to === null) return null;
+    if (to > from) gains.push(`+${to - from} ${unit}`);
+  }
+  return gains.join(", ") || null;
+}
+
 export interface Viewport {
   columns: number;
   rows: number;
@@ -42,7 +64,10 @@ const MIN_VISIBLE_TILES = 13;
  * and the view that covers the whole screen with it. Odd sizes keep the hero
  * on the centre tile; the view overflows the screen by less than a tile.
  */
-export function fitViewport(width: number, height: number): Viewport & { tile: number } {
+export function fitViewport(
+  width: number,
+  height: number,
+): Viewport & { tile: number } {
   const shortest = Math.min(width, height);
   const tile = TILE_SIZES.find((size) => shortest / size >= MIN_VISIBLE_TILES) ?? 16;
   const odd = (length: number) => {
@@ -128,7 +153,10 @@ export const MOVE_COOLDOWN_MS = 50;
  * Lets the first call through at once, then drops the calls that come within `ms` of it:
  * a held key or a burst of taps moves one tile per slide instead of queueing them all.
  */
-export function createCooldown(ms: number, now: () => number = () => performance.now()) {
+export function createCooldown(
+  ms: number,
+  now: () => number = () => performance.now(),
+) {
   let last = Number.NEGATIVE_INFINITY;
   return (): boolean => {
     const at = now();

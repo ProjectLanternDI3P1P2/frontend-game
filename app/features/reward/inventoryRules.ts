@@ -51,16 +51,27 @@ export function slotLabel(slotName: string): string {
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }
 
+/** Out of a fight only these effects apply: vials and regeneration need turns. */
+export function worksOutOfFight(item: InventoryItem): boolean {
+  return (item.effects ?? []).some(({ effect }) =>
+    ["RESTORE_HP", "RESTORE_MANA"].includes(effect),
+  );
+}
+
 /**
- * Actions the screen offers for one item. A reserved item offers none. A consumable is not
- * used here: the HP are only kept in a run. An item this hero cannot equip is not offered.
+ * Actions the screen offers for one item. A reserved item offers none. A potion is drunk in
+ * a run only: the HP are not kept outside. An item this hero cannot equip is not offered.
  */
 export function availableActions(
   item: InventoryItem,
   isConsumable: boolean,
+  inRun = false,
 ): InventoryAction[] {
   if (item.isReserved) return [];
-  if (isConsumable) return [InventoryAction.REMOVE];
+  if (isConsumable)
+    return inRun && worksOutOfFight(item)
+      ? [InventoryAction.DRINK, InventoryAction.REMOVE]
+      : [InventoryAction.REMOVE];
   if (item.isEquipped) return [InventoryAction.UNEQUIP];
   const actions: InventoryAction[] = [];
   if ((item.compatibleSlots ?? []).length > 0 && !item.equipBlockReason)
@@ -93,6 +104,7 @@ const SUCCESS_MESSAGES: Record<InventoryAction, (name: string) => string> = {
   [InventoryAction.EQUIP]: (name) => `${name} is now equipped.`,
   [InventoryAction.UNEQUIP]: (name) => `${name} is back in the bag.`,
   [InventoryAction.REMOVE]: (name) => `${name} was removed from the inventory.`,
+  [InventoryAction.DRINK]: (name) => `${name} was drunk.`,
 };
 
 export function successFeedback(

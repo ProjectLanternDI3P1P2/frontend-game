@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises } from "@vue/test-utils";
 import { GatewayError } from "~/shared/utils/gateway";
+import { FeedbackTone, type InventoryItem } from "~/features/reward/types";
+import { SignalRHubError } from "~/shared/api/signalRHubClient";
 import * as api from "../api/dungeonApi";
+import { DungeonCommandRefusedError } from "../api/dungeonHub";
 import { clearFloorCache } from "../composables/useDungeonFloor";
 import {
   CHEST_REQUEST_TIMEOUT_MS,
+  DRINK_REQUEST_TIMEOUT_MS,
   useDungeonExplorer,
 } from "../composables/useDungeonExplorer";
 import { MOB_DEATH_MS, MOVE_COOLDOWN_MS } from "../dungeonRules";
@@ -24,6 +28,7 @@ vi.mock("../api/dungeonApi", () => ({
   fetchRunHeroes: vi.fn(),
   moveHero: vi.fn(),
   defeatFloorBoss: vi.fn(),
+  drinkPotion: vi.fn(),
   openChest: vi.fn(),
   retryEncounter: vi.fn(),
 }));
@@ -630,6 +635,177 @@ function encodeTiles(tiles: Position[]): string {
   }
   return btoa(String.fromCharCode(...bytes));
 }
+
+describe("useDungeonExplorer drinking a potion", () => {
+  const withHero = (currentHp: number | null, currentMana: number | null = null) => ({
+    ...initialRun,
+    heroes: [
+      { heroId: "aldric", currentHp: 3, currentMana: 3 },
+      { heroId: "lyra", currentHp, currentMana },
+    ],
+  });
+  const hurt = withHero(57);
+  const healed = withHero(82);
+  const unknown =
+    "We do not know if Health potion was drunk. Trying again is safe: it never takes a second one.";
+  const refusal = (code: string) =>
+    new DungeonCommandRefusedError(`Why: ${code}.`, code);
+  const lost = new SignalRHubError("SignalR connection closed.");
+  const sentIds = () => vi.mocked(api.drinkPotion).mock.calls.map(([, , id]) => id);
+  let potionCount = 0;
+  let potion: InventoryItem;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    clearFloorCache();
+    vi.mocked(api.joinDungeon).mockResolvedValue(hurt);
+    vi.mocked(api.fetchDungeonMap).mockResolvedValue(map);
+    // The ids kept for a retry outlive an explorer: each test has its own potion.
+    potion = {
+      id: `potion-${++potionCount}`,
+      type: "POTION",
+      name: "Health potion",
+      rarity: "Common",
+      state: "AVAILABLE",
+      quantity: 1,
+      isEquipped: false,
+      isReserved: false,
+    };
+  });
+
+  async function explore() {
+    const explorer = useDungeonExplorer(initialRun.id);
+    await explorer.start();
+    return explorer;
+  }
+
+  it("says what the own hero gained and follows the snapshot", async () => {
+    vi.mocked(api.drinkPotion).mockResolvedValue(healed);
+    const explorer = await explore();
+
+    expect(await explorer.drinkPotion("lyra", potion)).toEqual({
+      tone: FeedbackTone.SUCCESS,
+      message: "Health potion: +25 HP.",
+    });
+    expect(api.drinkPotion).toHaveBeenCalledWith(
+      initialRun.id,
+      potion.id,
+      expect.any(String),
+    );
+    expect(explorer.run.value).toEqual(healed);
+    await explorer.drinkPotion("lyra", potion);
+    expect(new Set(sentIds()).size).toBe(2);
+  });
+
+  it("waits for the moves already sent", async () => {
+    let confirmMove!: (run: DungeonRunResponse) => void;
+    vi.mocked(api.moveHero).mockReturnValue(
+      new Promise((resolve) => (confirmMove = resolve)),
+    );
+    vi.mocked(api.drinkPotion).mockResolvedValue(healed);
+    const explorer = await explore();
+
+    explorer.move("south");
+    const answer = explorer.drinkPotion("lyra", potion);
+    await flushPromises();
+    expect(api.drinkPotion).not.toHaveBeenCalled();
+
+    confirmMove(hurt);
+    await answer;
+    expect(api.drinkPotion).toHaveBeenCalledOnce();
+  });
+
+  it.each(["validation", "forbidden", "notFound", "conflict", "inCombat", "refused"])(
+    "shows the message of a %s refusal, and drinks with a new id afterwards",
+    async (code) => {
+      vi.mocked(api.drinkPotion).mockRejectedValue(refusal(code));
+      const explorer = await explore();
+
+      expect(await explorer.drinkPotion("lyra", potion)).toEqual({
+        tone: FeedbackTone.DANGER,
+        message: `Why: ${code}.`,
+      });
+      expect(explorer.unconfirmedDrinks.value).toEqual([]);
+      expect(explorer.errorMessage.value).toBeNull();
+      await explorer.drinkPotion("lyra", potion);
+      expect(new Set(sentIds()).size).toBe(2);
+    },
+  );
+
+  it.each([
+    ["Rewards did not answer", refusal("unavailable")],
+    ["of an internal error", refusal("internal")],
+    ["the connection was lost", lost],
+  ])("claims no failure and keeps the id when %s", async (_, error) => {
+    vi.mocked(api.drinkPotion).mockRejectedValueOnce(error).mockResolvedValue(hurt);
+    const explorer = await explore();
+
+    expect(await explorer.drinkPotion("lyra", potion)).toEqual({
+      tone: FeedbackTone.WARNING,
+      message: unknown,
+    });
+    expect(explorer.unconfirmedDrinks.value).toEqual([potion]);
+
+    // Nothing moved between the snapshots: a replay, whose gain cannot be told.
+    expect((await explorer.drinkPotion("lyra", potion)).message).toBe(
+      "Health potion was drunk.",
+    );
+    expect(explorer.unconfirmedDrinks.value).toEqual([]);
+    const [first, retry] = sentIds();
+    expect(retry).toBe(first);
+  });
+
+  it("keeps the id through a fight and a new page, until the drink is settled", async () => {
+    vi.mocked(api.drinkPotion)
+      .mockRejectedValueOnce(lost)
+      .mockRejectedValueOnce(refusal("inCombat"))
+      .mockRejectedValueOnce(refusal("refused"))
+      .mockResolvedValue(healed);
+    const before = await explore();
+    await before.drinkPotion("lyra", potion);
+    expect((await before.drinkPotion("lyra", potion)).message).toBe("Why: inCombat.");
+    before.dispose();
+
+    const after = await explore();
+    expect(after.unconfirmedDrinks.value).toEqual([potion]);
+    expect(useDungeonExplorer("another-run").unconfirmedDrinks.value).toEqual([]);
+    await after.drinkPotion("lyra", potion);
+    expect(after.unconfirmedDrinks.value).toEqual([]);
+    await after.drinkPotion("lyra", potion);
+
+    const [first, second, third, fourth] = sentIds();
+    expect([second, third]).toEqual([first, first]);
+    expect(fourth).not.toBe(first);
+  });
+
+  it("sends one drink for two clicks before the answer", async () => {
+    vi.mocked(api.drinkPotion).mockResolvedValue(healed);
+    const explorer = await explore();
+
+    await Promise.all([
+      explorer.drinkPotion("lyra", potion),
+      explorer.drinkPotion("lyra", potion),
+    ]);
+
+    expect(new Set(sentIds()).size).toBe(1);
+  });
+
+  it("gives up a drink that never answers, and lets the hero move again", async () => {
+    vi.useFakeTimers();
+    vi.mocked(api.drinkPotion).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(api.moveHero).mockResolvedValue(hurt);
+    const explorer = await explore();
+
+    const answer = explorer.drinkPotion("lyra", potion);
+    explorer.move("south");
+    await vi.advanceTimersByTimeAsync(DRINK_REQUEST_TIMEOUT_MS);
+
+    expect((await answer).message).toBe(unknown);
+    expect(api.moveHero).toHaveBeenCalledOnce();
+    expect(explorer.unconfirmedDrinks.value).toEqual([potion]);
+    vi.useRealTimers();
+  });
+});
 
 describe("useDungeonExplorer with Combat on", () => {
   const directions = ["north", "east", "south", "west"] as const;

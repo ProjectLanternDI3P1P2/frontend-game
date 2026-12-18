@@ -1,10 +1,13 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import HeroGauges from "~/features/dungeon/components/HeroGauges.vue";
+import type { DungeonRunResponse } from "~/features/dungeon/types";
 import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
 import DungeonPage from "~/pages/dungeon/[runId].vue";
 
 const runStatus = ref("active");
+const party = ref<Pick<DungeonRunResponse, "heroes" | "combatEnabled">>({});
 vi.mock("~/features/reward/api/marketplaceApi", () => ({
   useMarketplaceApi: () => ({ listActiveListings: vi.fn() }),
 }));
@@ -21,6 +24,7 @@ vi.mock("~/features/dungeon/composables/useDungeonExplorer", () => ({
       currentFloor: 0,
       floorCount: 1,
       turn: 0,
+      ...party.value,
     })),
     loaded: ref({ floor: { rooms: [] } }),
     status: ref("ready"),
@@ -52,11 +56,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it.each([
-  ["active", "fight"],
-  ["lost", null],
-])("in a run %s, follows the XP of the fight left: %s", async (status, followed) => {
-  runStatus.value = status;
+async function openPage() {
   const page = mount(DungeonPage, {
     global: {
       stubs: {
@@ -68,11 +68,56 @@ it.each([
         UiButton: true,
         UiModal: true,
         SelectedHeroXp: true,
+        HeroGauges: true,
       },
     },
   });
   await flushPromises();
+  return page;
+}
+
+it.each([
+  ["active", "fight"],
+  ["lost", null],
+])("in a run %s, follows the XP of the fight left: %s", async (status, followed) => {
+  runStatus.value = status;
+  const page = await openPage();
 
   expect(page.getComponent(SelectedHeroXp).props("afterCombat")).toBe(followed);
+  page.unmount();
+});
+
+const lyra = { heroId: "lyra", currentHp: 57, currentMana: 12 };
+const aldric = { heroId: "aldric", currentHp: 3, currentMana: null };
+
+it("shows the gauges of the player's own hero, up to date with each snapshot", async () => {
+  party.value = { combatEnabled: true, heroes: [aldric, lyra] };
+  const page = await openPage();
+  expect(page.findComponent(HeroGauges).exists()).toBe(false);
+
+  page.getComponent(SelectedHeroXp).vm.$emit("selected", "lyra");
+  await nextTick();
+  expect(page.getComponent(HeroGauges).props("hero")).toEqual(lyra);
+
+  const healed = { ...lyra, currentHp: 82 };
+  party.value = { combatEnabled: true, heroes: [aldric, healed] };
+  await nextTick();
+  expect(page.getComponent(HeroGauges).props("hero")).toEqual(healed);
+  page.unmount();
+});
+
+it.each([
+  ["no hero is selected", { combatEnabled: true, heroes: [lyra] }, null],
+  ["the hero is not in the run", { combatEnabled: true, heroes: [aldric] }, "lyra"],
+  ["the run names no hero", { combatEnabled: true }, "lyra"],
+  ["the run has no fights", { combatEnabled: false, heroes: [lyra] }, "lyra"],
+])("shows no gauge when %s", async (_, runParty, selected) => {
+  party.value = runParty;
+  const page = await openPage();
+  page.getComponent(SelectedHeroXp).vm.$emit("selected", selected);
+  await nextTick();
+
+  expect(page.findComponent(HeroGauges).exists()).toBe(false);
+  expect(page.find(".dungeon-page__hud").exists()).toBe(true);
   page.unmount();
 });

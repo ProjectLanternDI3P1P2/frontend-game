@@ -29,7 +29,8 @@ hero id:
 
 `HeroXpBar` draws one hero, in full or `compact`. `SelectedHeroXp` finds the hero selected in
 the roster, with a link to its inventory (hidden in the dungeon HUD: `inventoryLink`
-false, the link would leave the run): site header and dungeon HUD. An XP bar is never
+false, the link would leave the run): site header and dungeon HUD. It tells its parent which
+hero that is (`selected`), so that the dungeon HUD does not look for it again. An XP bar is never
 essential: when a request fails there is no bar and no error message.
 
 ## Hero stats
