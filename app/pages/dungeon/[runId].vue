@@ -22,6 +22,7 @@ import { PlayerHubClient, playerHubUrl } from "~/features/player/api/playerHub";
 import ChestLootModal from "~/features/reward/components/ChestLootModal.vue";
 import MarketplaceModal from "~/features/reward/components/MarketplaceModal.vue";
 import { useMarketplace } from "~/features/reward/composables/useMarketplace";
+import RunBagModal from "~/features/reward/components/RunBagModal.vue";
 import AudioMuteToggle from "~/shared/audio/AudioMuteToggle.vue";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
 import { ModalSize } from "~/shared/ui/UiModal.vue";
@@ -80,6 +81,20 @@ const {
 const mustAbandon = computed(
   () => run.value?.status === "active" && Boolean(run.value.heroes?.length),
 );
+
+/** The hero whose bag opens. Runs are solo for now; a run started without a hero has no bag. */
+const bagHeroId = computed(() => run.value?.heroes?.[0]?.heroId ?? null);
+const bagOpen = ref(false);
+
+function openBag(): void {
+  if (bagHeroId.value && !movementBlocked.value) bagOpen.value = true;
+}
+
+/** From the loot of a chest: the chest closes first, it blocks every other action. */
+function openBagFromChest(): void {
+  explorer.closeChestLoot();
+  openBag();
+}
 
 async function openLeave(): Promise<void> {
   leaveError.value = "";
@@ -223,12 +238,12 @@ onMounted(async () => {
 });
 
 /**
- * The arrow keys are heard on the board only. The chest modal takes the focus and, once
- * closed, leaves it on <body>: without this the hero no longer answers the keyboard and
+ * The arrow keys are heard on the board only. The chest and the bag take the focus and, once
+ * closed, leave it on <body>: without this the hero no longer answers the keyboard and
  * the game looks frozen after every chest.
  */
 watch(
-  () => chestLoot.value === null,
+  () => chestLoot.value === null && !bagOpen.value,
   async (closed, wasClosed) => {
     if (!closed || wasClosed) return;
     await nextTick();
@@ -260,11 +275,17 @@ function spawnAt(position: Position) {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (leaveOpen.value || marketplaceOpen.value) return;
+  if (leaveOpen.value || marketplaceOpen.value || bagOpen.value) return;
   if (event.code === "KeyB") {
     if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
     event.preventDefault();
     if (canBrowse.value && !event.repeat) marketplace.open();
+    return;
+  }
+  if (event.code === "KeyI") {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+    event.preventDefault();
+    if (!event.repeat) openBag();
     return;
   }
   if (event.code === "KeyM") {
@@ -379,6 +400,17 @@ async function copyShareLink() {
           :inventory-link="false"
         />
         <div class="dungeon-page__links">
+          <UiButton
+            v-if="bagHeroId"
+            :variant="ButtonVariant.GHOST"
+            :size="ButtonSize.SM"
+            :disabled="movementBlocked"
+            aria-keyshortcuts="I"
+            data-cy="open-bag"
+            @click="openBag"
+          >
+            Inventory (I)
+          </UiButton>
           <AudioMuteToggle />
           <UiButton
             :variant="ButtonVariant.GHOST"
@@ -473,9 +505,9 @@ async function copyShareLink() {
 
       <p id="dungeon-help" class="visually-hidden">
         Arrow keys, WASD or ZQSD to move, one tile per turn. Press E while standing on
-        or next to a chest to open it. Press B to browse the marketplace. Press M to
-        mute or unmute the sound. Walk into the boss of the floor to fight it; once it
-        is defeated, walk into the gate behind it to go down.
+        or next to a chest to open it. Press I to open your inventory. Press B to browse
+        the marketplace. Press M to mute or unmute the sound. Walk into the boss of the
+        floor to fight it; once it is defeated, walk into the gate behind it to go down.
       </p>
       <p class="visually-hidden" aria-live="polite">{{ announcement }}</p>
 
@@ -516,6 +548,12 @@ async function copyShareLink() {
         @claimed="explorer.markChestClaimed"
         @retry="explorer.retryChestLoot"
         @close="explorer.closeChestLoot"
+        @open-bag="openBagFromChest"
+      />
+      <RunBagModal
+        v-if="bagOpen && bagHeroId"
+        :hero-id="bagHeroId"
+        @close="bagOpen = false"
       />
       <UiModal
         :model-value="leaveOpen"

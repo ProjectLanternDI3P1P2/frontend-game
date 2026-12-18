@@ -124,6 +124,12 @@ describe("ChestLootModal — taking the loot", () => {
     expect(wrapper.emitted("claimed")).toEqual([[19]]);
     expect(wrapper.text()).toContain("The loot is in your bag.");
     expect(wrapper.text()).not.toContain("Take the loot");
+
+    await wrapper
+      .findAll("button")
+      .find((b) => b.text() === "Open the bag")!
+      .trigger("click");
+    expect(wrapper.emitted("openBag")).toHaveLength(1);
   });
 
   it("shows why the loot could not be taken", async () => {

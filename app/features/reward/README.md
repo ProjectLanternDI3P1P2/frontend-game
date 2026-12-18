@@ -51,6 +51,10 @@ reason of a refusal.
 | --------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | `/players/:playerId/heroes/:heroId/inventory` | CSR (covered by `/players/**`) | Authenticated, personal, mutable game state with no SEO value (ADR-FE-004, `docs/rendering-modes.md`). |
 
+The same bag opens in the dungeon (`RunBagModal`: the **Inventory** button, the **I** key, or
+**Open the bag** after taking the loot of a chest), without the page header. Equipment
+changed there counts from the next fight.
+
 ### APIs consumed
 
 | Call           | Gateway route                                              | Resolved at |

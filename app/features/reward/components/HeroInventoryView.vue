@@ -29,6 +29,8 @@ const props = defineProps<{
   heroId: string;
   /** Who wears the equipment; drawn with the default look while it is unknown. */
   hero?: Pick<HeroSheet, "name" | "classCode" | "appearance"> | null;
+  /** Opened from the dungeon: no page header, the way back is the dungeon. */
+  inRun?: boolean;
 }>();
 
 const {
@@ -145,7 +147,7 @@ function act(item: InventoryItem) {
 
 <template>
   <div class="hero-inventory">
-    <header class="hero-inventory__header">
+    <header v-if="!inRun" class="hero-inventory__header">
       <h1 class="hero-inventory__title">Inventory</h1>
       <NuxtLink class="hero-inventory__back" :to="heroPath">Back to hero</NuxtLink>
     </header>

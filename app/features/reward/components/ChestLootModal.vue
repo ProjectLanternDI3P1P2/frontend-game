@@ -16,6 +16,7 @@ const emit = defineEmits<{
   claimed: [elementId: string | number];
   retry: [];
   close: [];
+  openBag: [];
 }>();
 
 const title = computed(() =>
@@ -147,6 +148,12 @@ async function claim(): Promise<void> {
         :disabled="claimStatus === 'busy'"
         @click="claim"
         >Take the loot</UiButton
+      >
+      <UiButton
+        v-if="claimStatus === 'done'"
+        :variant="ButtonVariant.SECONDARY"
+        @click="$emit('openBag')"
+        >Open the bag</UiButton
       >
       <UiButton @click="$emit('close')">Close</UiButton>
     </template>
