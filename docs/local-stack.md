@@ -374,7 +374,7 @@ Pour essayer les contrats avant leur publication, utiliser les branches
 correspondantes des dépôts voisins et les `Dockerfile.dev`. Compose fournit à
 Player, Combat et Reward le contexte `dungeon-contracts`. Leaderboard utilise
 `reward-contracts` et `player-contracts`. Le dépôt voisin `../player-backend`
-doit fournir `Player.Contracts` 8.0.0 avec `ResolvePlayerId`.
+doit fournir `Player.Contracts` 9.0.0 avec `ResolvePlayerId`.
 Ces builds ne nécessitent pas
 `GITHUB_PACKAGES_CREDENTIALS`. Relancer la construction après un changement
 de code ou de contrat.
@@ -400,3 +400,28 @@ docker compose -f compose.backend.yaml up -d --build --wait
 
 Pour la stack complète, utiliser `docker compose up -d --build --wait` avec la
 même variable d'environnement pour les services qui en ont besoin.
+
+## Suppression de compte
+
+Avant le premier import du realm Keycloak, générer un secret et renseigner
+`KEYCLOAK_ACCOUNT_DELETION_SECRET` dans l’environnement Compose. Pour un realm
+existant, créer ou mettre à jour le client confidentiel
+`lantern-account-deletion` avec le même secret. Activer son compte de service et
+lui attribuer le rôle `manage-users` de `realm-management`. Réserver ce rôle au
+compte de service. Ajouter `kc-admin-api` aux scopes par défaut du client pour
+l’accès à l’API d’administration de Keycloak 26.8.2 et versions ultérieures.
+
+Compose transmet le secret à Player via `KeycloakAccountDeletion__ClientSecret`.
+En production, injecter cette valeur depuis le gestionnaire de secrets et
+configurer `KeycloakAccountDeletion__BaseAddress` ainsi que le realm.
+
+Player utilise `Leaderboard.Contracts` 3.0.0. La stack de développement
+construit ce paquet depuis `../leaderboard-backend`. Le build standard le
+récupère sur GitHub Packages.
+
+En local, `deploy/rabbitmq/definitions.json` relie `player.account-deleted.v1`
+sur `player.events` à la file `reward.account-deleted` et crée sa file de rejet
+`reward.account-deleted.dead`. Hors Compose, provisionner cette route et ces
+deux files, accorder au compte RabbitMQ de Rewards la lecture de la file
+principale et appliquer la migration Rewards avant d’activer
+`RabbitMq__ConsumeAccountDeletions`.
