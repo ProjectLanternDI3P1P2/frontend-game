@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.15.0...v0.16.0) (2026-12-18)
+
+
+### Added
+
+* **dungeon:** open the bag and drink potions during a run ([6d4e99b](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/6d4e99b3db271251a81c9adfe05e3dc3f48ea038))
+
 ## [0.15.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.14.0...v0.15.0) (2026-12-18)
 
 
