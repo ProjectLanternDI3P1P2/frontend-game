@@ -374,7 +374,10 @@ async function copyShareLink() {
         </dl>
         <!-- The page is mounted again on the way back from a fight: so is the XP. Only a
              won fight gives XP: a lost run has none to wait for. -->
-        <SelectedHeroXp :after-combat="isLost ? null : leftCombatId" />
+        <SelectedHeroXp
+          :after-combat="isLost ? null : leftCombatId"
+          :inventory-link="false"
+        />
         <div class="dungeon-page__links">
           <AudioMuteToggle />
           <UiButton

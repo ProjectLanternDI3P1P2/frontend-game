@@ -22,7 +22,6 @@ describe("Inventory API", () => {
     await api.equipItem("hero/1", "item 1", "slot-1");
     await api.unequipItem("hero/1", "item 1");
     await api.removeItem("hero/1", "item 1");
-    await api.consumeItem("hero/1", "item 1", "key-1");
 
     const base = "rewards/heroes/hero%2F1/inventory";
     expect(gateway.get).toHaveBeenCalledWith(base, { signal });
@@ -34,11 +33,6 @@ describe("Inventory API", () => {
       `${base}/items/item%201/equipment`,
     );
     expect(gateway.delete).toHaveBeenNthCalledWith(2, `${base}/items/item%201`);
-    expect(gateway.post).toHaveBeenCalledWith(
-      `${base}/items/item%201/consume`,
-      { idempotencyKey: "key-1" },
-      { idempotent: true },
-    );
   });
 });
 

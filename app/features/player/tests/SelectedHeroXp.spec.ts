@@ -26,8 +26,10 @@ const xp = (lastCombatId: string | null = null) => [
 ];
 const route = reactive({ path: "/home" });
 
+const NuxtLink = { props: ["to"], template: '<a :href="to"><slot /></a>' };
+
 async function show(props = {}) {
-  const wrapper = mount(SelectedHeroXp, { props });
+  const wrapper = mount(SelectedHeroXp, { props, global: { stubs: { NuxtLink } } });
   await flushPromises();
   return wrapper;
 }
@@ -55,6 +57,20 @@ describe("SelectedHeroXp", () => {
 
     expect(getProgress.mock.calls[0]![0]).toEqual(["lyra"]);
     expect(wrapper.get(".selected-hero-xp__name").text()).toBe("lyra");
+    expect(wrapper.text()).toContain("340 / 2200 XP");
+  });
+
+  it("links to the inventory of the selected hero", async () => {
+    const link = (await show()).get(".selected-hero-xp__inventory");
+
+    expect(link.text()).toBe("Inventory");
+    expect(link.attributes("href")).toBe("/players/me/heroes/lyra/inventory");
+  });
+
+  it("hides the inventory link in a run, which it would leave", async () => {
+    const wrapper = await show({ inventoryLink: false });
+
+    expect(wrapper.find(".selected-hero-xp__inventory").exists()).toBe(false);
     expect(wrapper.text()).toContain("340 / 2200 XP");
   });
 
@@ -99,7 +115,10 @@ describe("SelectedHeroXp", () => {
     vi.useFakeTimers();
     try {
       getProgress.mockResolvedValueOnce(xp("older")).mockResolvedValue(xp("fight"));
-      mount(SelectedHeroXp, { props: { afterCombat: "fight" } });
+      mount(SelectedHeroXp, {
+        props: { afterCombat: "fight" },
+        global: { stubs: { NuxtLink } },
+      });
       await vi.advanceTimersByTimeAsync(5000);
 
       expect(getProgress).toHaveBeenCalledTimes(2);

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.13.0...v0.14.0) (2026-12-18)
+
+
+### Added
+
+* **game:** show hero stats and item sheets ([06715cf](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/06715cfa27abea9e88bcbb85e7512db9f07e15e1))
+
 ## [0.13.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.12.0...v0.13.0) (2026-12-18)
 
 

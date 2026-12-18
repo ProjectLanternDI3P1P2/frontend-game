@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Name and XP of the hero selected in the roster, read again on each page change. Shows
- * nothing without a selected hero, or when one of the two requests fails.
+ * Name, XP and inventory link of the hero selected in the roster, read again on each page
+ * change. Shows nothing without a selected hero, or when one of the two requests fails.
  */
 import { usePlayerApi } from "../api/playerApi";
 import { useHeroProgress } from "../composables/useHeroProgress";
@@ -9,10 +9,15 @@ import type { HeroSummary } from "../types";
 import { findSelectedHeroId } from "../utils/selectedHero";
 import HeroXpBar from "./HeroXpBar.vue";
 
-const props = defineProps<{
-  /** The fight just left: its XP may still be on its way. */
-  afterCombat?: string | null;
-}>();
+const props = withDefaults(
+  defineProps<{
+    /** The fight just left: its XP may still be on its way. */
+    afterCombat?: string | null;
+    /** False in a run: the link would take the player out of it. */
+    inventoryLink?: boolean;
+  }>(),
+  { afterCombat: null, inventoryLink: true },
+);
 
 const route = useRoute();
 const playerApi = usePlayerApi();
@@ -41,13 +46,22 @@ watch(
 <template>
   <div v-if="hero && xp" class="selected-hero-xp">
     <span class="selected-hero-xp__name">{{ hero.name }}</span>
-    <HeroXpBar :progress="xp" compact />
+    <NuxtLink
+      v-if="inventoryLink"
+      class="selected-hero-xp__inventory"
+      :to="`/players/me/heroes/${encodeURIComponent(hero.id)}/inventory`"
+      >Inventory</NuxtLink
+    >
+    <HeroXpBar class="selected-hero-xp__xp" :progress="xp" compact />
   </div>
 </template>
 
 <style scoped lang="scss">
 .selected-hero-xp {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+  align-items: baseline;
   inline-size: 12rem;
   color: var(--color-text-primary);
 
@@ -57,6 +71,15 @@ watch(
     font-weight: var(--font-weight-bold);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  &__inventory {
+    color: var(--color-text-highlight);
+    font-size: var(--font-size-xs);
+  }
+
+  &__xp {
+    grid-column: 1 / -1;
   }
 }
 </style>
