@@ -40,18 +40,24 @@ export function createPlayerApi(client: GatewayClient) {
       _playerId: string,
       request: CreateHeroRequest,
     ): Promise<CreateHeroResponse> {
-      return client.post<CreateHeroResponse>(heroesPath(), request);
+      // The request carries its idempotency key: a retry cannot create a second hero.
+      return client.post<CreateHeroResponse>(heroesPath(), request, {
+        idempotent: true,
+      });
     },
 
     selectHero(_playerId: string, heroId: string): Promise<undefined> {
       return client.put<undefined>(
         `${heroesPath()}/${encodeURIComponent(heroId)}/selection`,
+        undefined,
+        { idempotent: true },
       );
     },
 
     deselectHero(_playerId: string, heroId: string): Promise<undefined> {
       return client.delete<undefined>(
         `${heroesPath()}/${encodeURIComponent(heroId)}/selection`,
+        { idempotent: true },
       );
     },
 
@@ -62,6 +68,7 @@ export function createPlayerApi(client: GatewayClient) {
     deleteHero(_playerId: string, heroId: string): Promise<DeleteHeroResponse> {
       return client.delete<DeleteHeroResponse>(
         `${heroesPath()}/${encodeURIComponent(heroId)}`,
+        { idempotent: true },
       );
     },
   };

@@ -67,6 +67,7 @@ Installed by `npm install` (the `prepare` script runs husky). Nothing else to do
 | ------------ | --------------------------------------------------------------------------------------------- |
 | `pre-commit` | lint-staged: `eslint --fix` then `prettier --write` on staged files, re-staged automatically. |
 | `commit-msg` | Conventional Commits check in plain `sh` (`.husky/commit-msg`).                               |
+| `pre-push`   | `npm run test:unit` (ADR-FE-021). Feedback only: CI runs the same tests.                      |
 
 Hooks can be skipped with `--no-verify`.
 

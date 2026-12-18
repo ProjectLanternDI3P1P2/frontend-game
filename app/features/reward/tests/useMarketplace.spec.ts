@@ -31,7 +31,8 @@ describe("Marketplace", () => {
       fetchImpl: fetcher,
       getToken: () => "player-token",
     });
-    const signal = new AbortController().signal;
+    const caller = new AbortController();
+    const signal = caller.signal;
 
     expect(await createMarketplaceApi(gateway).listActiveListings(signal)).toEqual([
       listing,
@@ -41,11 +42,15 @@ describe("Marketplace", () => {
       "https://gateway.test/api/rewards/v1/marketplace/listings",
       expect.objectContaining({
         method: "GET",
-        signal,
+        // ADR-FE-017: the caller's signal is combined with the attempt timeout.
+        signal: expect.any(AbortSignal),
         cache: "no-store",
         headers: expect.objectContaining({ Authorization: "Bearer player-token" }),
       }),
     );
+    const sent = fetcher.mock.calls[0]![1].signal as AbortSignal;
+    caller.abort();
+    expect(sent.aborted).toBe(true);
   });
 
   it("rejects invalid data instead of reporting an empty market", async () => {

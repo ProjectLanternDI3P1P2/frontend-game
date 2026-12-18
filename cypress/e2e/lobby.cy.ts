@@ -2,14 +2,14 @@
 describe("lobby", () => {
   beforeEach(() => cy.login());
 
-  it("asks for a hero before creating a lobby", () => {
+  it("US-PLAYER-11 / CA1 — asks for a hero before creating a lobby", () => {
     cy.createHero();
     cy.visitSignedIn("/players/play");
     cy.contains("h2", "No hero selected").should("be.visible");
     cy.getByCy("create-lobby").should("be.disabled");
   });
 
-  it("selects a hero from the hero picker", () => {
+  it("US-PLAYER-08 / CA3 — selects a hero from the hero picker", () => {
     cy.createHero().then(({ name }) => {
       cy.visitSignedIn("/players/play");
       cy.contains("button", "Choose a hero").click();
@@ -19,7 +19,7 @@ describe("lobby", () => {
     cy.getByCy("create-lobby").should("be.enabled");
   });
 
-  it("blocks the lobby on a replay seed that cannot exist", () => {
+  it("NO-US / seed — blocks the lobby on a replay seed that cannot exist", () => {
     cy.createHero({ select: true });
     cy.visitSignedIn("/players/play");
     cy.get("#dungeon-seed").type("z");
@@ -27,14 +27,14 @@ describe("lobby", () => {
     cy.getByCy("create-lobby").should("be.disabled");
   });
 
-  it("counts the characters a replay seed still lacks", () => {
+  it("NO-US / seed — counts the characters a replay seed still lacks", () => {
     cy.createHero({ select: true });
     cy.visitSignedIn("/players/play");
     cy.get("#dungeon-seed").type("0KX4");
     cy.get("#dungeon-seed-hint").should("contain", "9 more characters.");
   });
 
-  it("opens a solo lobby led by the selected hero", () => {
+  it("US-PLAYER-11 / CA2 — opens a solo lobby led by the selected hero", () => {
     cy.createHero({ select: true }).then(({ name }) => {
       cy.visitSignedIn("/players/play");
       cy.getByCy("create-lobby").should("be.enabled").click();
@@ -44,7 +44,7 @@ describe("lobby", () => {
     cy.contains("Lobby creator").should("be.visible");
   });
 
-  it("goes back to Join a game from the lobby", () => {
+  it("US-PLAYER-11 / CA2 — goes back to Join a game from the lobby", () => {
     cy.createHero({ select: true });
     cy.visitSignedIn("/players/play");
     cy.getByCy("create-lobby").should("be.enabled").click();
