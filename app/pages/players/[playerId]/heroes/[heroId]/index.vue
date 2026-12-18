@@ -11,7 +11,9 @@ import ItemIcon from "~/features/reward/components/ItemIcon.vue";
 import { ATTRIBUTE_ICONS } from "~/features/reward/itemLooks";
 import type { InventoryItem } from "~/features/reward/types";
 import HeroDeletionModal from "~/features/player/components/HeroDeletionModal.vue";
+import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import { useHeroDeletion } from "~/features/player/composables/useHeroDeletion";
+import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
 import type {
   HeroAbility,
   HeroClassOption,
@@ -36,6 +38,7 @@ const loading = ref(true);
 const updatingSelection = ref(false);
 const error = ref("");
 const { success } = useToast();
+const { progress, refresh: refreshProgress } = useHeroProgress();
 
 const isSelected = computed(() => heroSummary.value?.isSelected ?? false);
 const activeSession = computed(() => heroSummary.value?.activeSession ?? null);
@@ -84,6 +87,7 @@ async function refreshHero() {
 async function load() {
   loading.value = true;
   error.value = "";
+  void refreshProgress([heroId.value]);
   try {
     await refreshHero();
   } catch (cause) {
@@ -188,6 +192,7 @@ onMounted(load);
               :label="hero.name + ' portrait'"
             />
           </DungeonHall>
+          <HeroXpBar v-if="progress[hero.id]" :progress="progress[hero.id]!" />
           <dl>
             <div>
               <dt>Class</dt>

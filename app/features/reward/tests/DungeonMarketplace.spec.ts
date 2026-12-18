@@ -75,6 +75,7 @@ async function startDungeon() {
         DungeonControls: true,
         NuxtLink: true,
         AudioMuteToggle: true,
+        SelectedHeroXp: true,
       },
     },
   });

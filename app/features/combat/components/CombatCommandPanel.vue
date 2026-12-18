@@ -13,11 +13,15 @@ import {
   partyTone,
 } from "../combatRules";
 import type { Ability, Combatant, CombatItem, FightResponse } from "../types";
+import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
+import type { HeroProgress } from "~/features/player/types";
 import CombatEffects from "./CombatEffects.vue";
 
 const props = defineProps<{
   fight: FightResponse;
   gauges: Record<string, Gauges>;
+  /** XP by Player hero id (`externalId`); a hero without any has no bar. */
+  progress?: Record<string, HeroProgress>;
   /** The hero who must act; undefined while the monsters play or the fight is over. */
   hero: Combatant | undefined;
   shownTurnId: string | null;
@@ -122,6 +126,12 @@ const bag = computed(() => {
             {{ gauge(member).mana }}/{{ member.maxMana }}
           </span>
         </span>
+        <HeroXpBar
+          v-if="progress?.[member.externalId]"
+          class="combat-panel__xp"
+          :progress="progress[member.externalId]!"
+          compact
+        />
         <CombatEffects
           v-if="member.effects.length > 0"
           class="combat-panel__effects"
@@ -285,7 +295,7 @@ const bag = computed(() => {
     display: grid;
     grid-template-columns: 5rem 1fr auto;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-1) var(--space-2);
     padding: 2px var(--space-2);
     border-radius: var(--radius-sm, 4px);
 
@@ -366,6 +376,7 @@ const bag = computed(() => {
   }
 
   // Under the gauges, aligned with them.
+  &__xp,
   &__effects {
     grid-column: 2 / -1;
   }

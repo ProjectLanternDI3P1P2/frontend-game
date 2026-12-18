@@ -54,12 +54,18 @@ export class GatewayError extends Error {
 export interface GatewayRequest {
   path: string;
   method?: HttpMethod;
-  query?: Record<string, QueryValue>;
+  /** A list repeats its key: `heroId=a&heroId=b`. */
+  query?: Record<string, QueryValue | QueryValue[]>;
   body?: unknown;
   signal?: AbortSignal;
   cache?: RequestCache;
   /** Overrides the client-level token for a single call. */
   token?: string | null;
+  /**
+   * The page works without it: a 401 is thrown as is, without `onUnauthorized`, so that
+   * it never ends the session.
+   */
+  optional?: boolean;
 }
 
 export interface GatewayClientOptions {
@@ -131,13 +137,15 @@ export function buildGatewayUrl(
   const isRelativeBase = normalisedBase === "" || normalisedBase.startsWith("/");
   const [service, ...servicePath] = normalisedPath.split("/");
   const apiPath =
-    service === "player" || service === "rewards"
+    service === "player" || service === "rewards" || service === "leaderboard"
       ? `/api/${service}/${apiVersion}/${servicePath.join("/")}`
       : `/api/${apiVersion}/${normalisedPath}`;
   const url = new URL(`${normalisedBase}${apiPath}`, "https://local-gateway.invalid");
 
-  for (const [key, value] of Object.entries(query ?? {})) {
-    if (value !== undefined) url.searchParams.set(key, String(value));
+  for (const [key, values] of Object.entries(query ?? {})) {
+    for (const value of [values].flat()) {
+      if (value !== undefined) url.searchParams.append(key, String(value));
+    }
   }
   return isRelativeBase ? `${url.pathname}${url.search}` : url.toString();
 }
@@ -192,7 +200,7 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
     const payload = await response.json().catch(() => null);
 
     if (!response.ok) {
-      if (response.status === 401) {
+      if (response.status === 401 && !req.optional) {
         const refreshed = await options.onUnauthorized?.(afterRefreshRetry);
         if (refreshed && !afterRefreshRetry) {
           return request<TResponse>(req, true);

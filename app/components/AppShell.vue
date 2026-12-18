@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useAuth } from "~/features/auth/composables/useAuth";
 import { keycloakRedirectUrl } from "~/features/auth/keycloakRedirectUrl";
+import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
 
 const props = withDefaults(
@@ -52,6 +53,7 @@ const brandTo = computed(() => (isAuthenticated.value ? "/home" : "/auth"));
       :items="navigationItems"
     >
       <template #actions>
+        <SelectedHeroXp v-if="isAuthenticated" />
         <span v-if="isAuthenticated" class="site-shell__identity">
           {{ user?.username }}
         </span>

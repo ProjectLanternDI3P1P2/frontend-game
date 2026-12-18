@@ -1,0 +1,5 @@
+# The game requires a sign-in and has nothing to index.
+# Crawlers only read /robots.txt at the root of the origin, which the public site
+# serves (it disallows /game/); this copy covers a direct access to /game/robots.txt.
+User-agent: *
+Disallow: /

@@ -56,7 +56,7 @@ describe("heroes", () => {
   it("lists a hero in the roster", () => {
     cy.createHero().then(({ name }) => {
       cy.visitSignedIn("/players/me/heroes");
-      cy.get(`a[aria-label="View ${name}'s hero sheet"]`).should("be.visible");
+      cy.get(`a[aria-label^="View ${name}'s hero sheet"]`).should("be.visible");
     });
     cy.contains("strong", "1/10").should("be.visible");
   });
