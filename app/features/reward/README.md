@@ -32,6 +32,23 @@ The board is inert while browsing. Escape or **Back to dungeon** restores board
 focus. Chest interactions, encounters and ended runs prevent opening the market.
 Closing or leaving the page cancels pending reads.
 
+## The bag during a run
+
+From the active dungeon, choose **Inventory** or press **I** on the board:
+`HeroInventoryModal.vue` shows the bag of the player's own hero, with its health and mana in
+the header. It opens, closes and gives the focus back like the marketplace.
+
+It is the `HeroInventoryView` of the inventory page, given a `drink` function. Only then:
+
+- a consumable that restores health or mana offers **Drink**, also on a double click; any
+  other one says `Only works in a fight.`;
+- the title and the link back to the hero are gone, and the panel says
+  `Your next fight uses this equipment.`
+
+Dungeon applies the potion, never Reward directly: see **Drinking a potion** in the dungeon
+README. The bag is then read again. When the outcome is unknown and the last unit has left
+the bag, a notice keeps offering **Try again** (`unconfirmedDrinks`).
+
 ## Hero inventory (US-INV-01, 05 to 09)
 
 > **Owner squad:** Rewards
@@ -106,4 +123,5 @@ not send shows nothing.
 | Unit  | `tests/useHeroInventory.spec.ts`    | Load states, re-read after actions, uncertain outcome, double click |
 | Unit  | `tests/InventoryItemDetail.spec.ts` | Display, item sheet, blocked items, removal, reserved and locked    |
 | Unit  | `tests/HeroInventoryView.spec.ts`   | Squares, worn slots, double click, blocked squares, no use          |
+| Unit  | `tests/DungeonInventory.spec.ts`    | The bag over the dungeon: button, key, focus, encounter, no hero    |
 | Unit  | `tests/itemLooks.spec.ts`           | Every worn piece exists in the art, effects by consumable           |

@@ -12,6 +12,10 @@ import UiProgressBar, { ProgressTone } from "~/shared/ui/UiProgressBar.vue";
 import type { DungeonHeroState } from "../types";
 
 const props = defineProps<{ hero: DungeonHeroState }>();
+const emit = defineEmits<{
+  /** The sheet just read: the page also draws the hero from it. */
+  sheet: [sheet: HeroSheet];
+}>();
 
 const HP_TONES: Record<HpTone, ProgressTone> = {
   high: ProgressTone.SUCCESS,
@@ -22,7 +26,10 @@ const HP_TONES: Record<HpTone, ProgressTone> = {
 const sheet = ref<HeroSheet>();
 usePlayerApi()
   .getHeroSheet("me", props.hero.heroId)
-  .then((answer) => (sheet.value = answer))
+  .then((answer) => {
+    sheet.value = answer;
+    emit("sheet", answer);
+  })
   .catch(() => undefined);
 
 const gauges = computed(() => {

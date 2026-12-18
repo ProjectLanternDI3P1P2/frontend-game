@@ -24,6 +24,7 @@ import {
 import {
   InventoryAction,
   InventoryLoadStatus,
+  type DrinkPotion,
   type HeroInventory,
   type InventoryFeedback,
   type InventoryItem,
@@ -94,9 +95,8 @@ export function useHeroInventory(
   }
 
   async function run(
-    action: InventoryAction,
     item: InventoryItem,
-    call: () => Promise<unknown>,
+    call: () => Promise<InventoryFeedback>,
   ): Promise<void> {
     if (
       pendingItemId.value ||
@@ -107,8 +107,7 @@ export function useHeroInventory(
     pendingItemId.value = item.id;
     feedback.value = null;
     try {
-      await call();
-      feedback.value = successFeedback(action, item.name);
+      feedback.value = await call();
     } catch (cause) {
       feedback.value = describeActionError(cause);
     } finally {
@@ -119,15 +118,26 @@ export function useHeroInventory(
   }
 
   const equip = (item: InventoryItem, slotId: string) =>
-    run(InventoryAction.EQUIP, item, () =>
-      api.equipItem(toValue(heroId), item.id, slotId),
-    );
+    run(item, async () => {
+      await api.equipItem(toValue(heroId), item.id, slotId);
+      return successFeedback(InventoryAction.EQUIP, item.name);
+    });
 
   const unequip = (item: InventoryItem) =>
-    run(InventoryAction.UNEQUIP, item, () => api.unequipItem(toValue(heroId), item.id));
+    run(item, async () => {
+      await api.unequipItem(toValue(heroId), item.id);
+      return successFeedback(InventoryAction.UNEQUIP, item.name);
+    });
 
   const remove = (item: InventoryItem) =>
-    run(InventoryAction.REMOVE, item, () => api.removeItem(toValue(heroId), item.id));
+    run(item, async () => {
+      await api.removeItem(toValue(heroId), item.id);
+      return successFeedback(InventoryAction.REMOVE, item.name);
+    });
+
+  /** The run owns the potion's effect: it drinks, the bag is only read again. */
+  const drink = (item: InventoryItem, drinkPotion: DrinkPotion) =>
+    run(item, () => drinkPotion(item));
 
   const dismissFeedback = () => {
     feedback.value = null;
@@ -153,6 +163,7 @@ export function useHeroInventory(
     equip,
     unequip,
     remove,
+    drink,
     dismissFeedback,
   };
 }

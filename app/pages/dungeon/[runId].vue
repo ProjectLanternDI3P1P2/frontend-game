@@ -18,11 +18,14 @@ import {
 import { SANDBOX_SEED } from "~/features/dungeon/seed";
 import { JOIN_GAME_PATH } from "~/features/player/lobbyClosure";
 import type { Direction, EnemyKindName, Position } from "~/features/dungeon/types";
+import type { HeroSheet } from "~/features/player/types";
 import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
 import { PlayerHubClient, playerHubUrl } from "~/features/player/api/playerHub";
 import ChestLootModal from "~/features/reward/components/ChestLootModal.vue";
+import HeroInventoryModal from "~/features/reward/components/HeroInventoryModal.vue";
 import MarketplaceModal from "~/features/reward/components/MarketplaceModal.vue";
 import { useMarketplace } from "~/features/reward/composables/useMarketplace";
+import type { InventoryItem } from "~/features/reward/types";
 import AudioMuteToggle from "~/shared/audio/AudioMuteToggle.vue";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
 import { ModalSize } from "~/shared/ui/UiModal.vue";
@@ -76,6 +79,7 @@ const {
   movementBlocked,
   chestLoot,
   encounter,
+  unconfirmedDrinks,
 } = explorer;
 
 const mustAbandon = computed(
@@ -89,6 +93,8 @@ const ownHero = computed(() =>
     ? run.value.heroes?.find(({ heroId }) => heroId === selectedHeroId.value)
     : undefined,
 );
+/** Read by the gauges; the bag draws the hero from it. */
+const heroSheet = ref<HeroSheet | null>(null);
 
 async function openLeave(): Promise<void> {
   leaveError.value = "";
@@ -207,16 +213,32 @@ const viewport = useBoardViewport(board);
 const marketplace = useMarketplace();
 const { isOpen: marketplaceOpen, listings, status: marketStatus } = marketplace;
 const canBrowse = computed(() => !movementBlocked.value && !leaveOpen.value);
-const controlsBlocked = computed(() => !canBrowse.value || marketplaceOpen.value);
+const inventoryOpen = ref(false);
+const browsing = computed(() => marketplaceOpen.value || inventoryOpen.value);
+const controlsBlocked = computed(() => !canBrowse.value || browsing.value);
 
 function closeMarketplace() {
   marketplace.close();
   void nextTick(() => board.value?.focus());
 }
 
+function openInventory() {
+  if (ownHero.value) inventoryOpen.value = true;
+}
+
+function closeInventory() {
+  inventoryOpen.value = false;
+  void nextTick(() => board.value?.focus());
+}
+
+const drinkPotion = (item: InventoryItem) =>
+  explorer.drinkPotion(ownHero.value!.heroId, item);
+
 // A party encounter can start while another player is browsing.
 watch(canBrowse, (available) => {
-  if (!available && marketplaceOpen.value) marketplace.close();
+  if (available) return;
+  if (marketplaceOpen.value) marketplace.close();
+  inventoryOpen.value = false;
 });
 const copied = ref(false);
 const isSandbox = computed(() => import.meta.dev && run.value?.seed === SANDBOX_SEED);
@@ -269,11 +291,13 @@ function spawnAt(position: Position) {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (leaveOpen.value || marketplaceOpen.value) return;
-  if (event.code === "KeyB") {
+  if (leaveOpen.value || browsing.value) return;
+  if (event.code === "KeyB" || event.code === "KeyI") {
     if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
     event.preventDefault();
-    if (canBrowse.value && !event.repeat) marketplace.open();
+    if (!canBrowse.value || event.repeat) return;
+    if (event.code === "KeyB") marketplace.open();
+    else openInventory();
     return;
   }
   if (event.code === "KeyM") {
@@ -307,7 +331,7 @@ async function copyShareLink() {
 </script>
 
 <template>
-  <div class="dungeon-page" :inert="marketplaceOpen">
+  <div class="dungeon-page" :inert="browsing">
     <p v-if="status === 'loading'" class="dungeon-page__status">Opening the dungeon…</p>
 
     <p v-else-if="status === 'error'" class="dungeon-page__status" role="alert">
@@ -388,9 +412,26 @@ async function copyShareLink() {
           :inventory-link="false"
           @selected="selectedHeroId = $event"
         />
-        <HeroGauges v-if="ownHero" :key="ownHero.heroId" :hero="ownHero" />
+        <HeroGauges
+          v-if="ownHero"
+          :key="ownHero.heroId"
+          :hero="ownHero"
+          @sheet="heroSheet = $event"
+        />
         <div class="dungeon-page__links">
           <AudioMuteToggle />
+          <UiButton
+            v-if="ownHero"
+            :variant="ButtonVariant.GHOST"
+            :size="ButtonSize.SM"
+            :disabled="!canBrowse"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="I"
+            title="Inventory (I)"
+            @click="openInventory"
+          >
+            Inventory
+          </UiButton>
           <UiButton
             :variant="ButtonVariant.GHOST"
             :size="ButtonSize.SM"
@@ -484,9 +525,11 @@ async function copyShareLink() {
 
       <p id="dungeon-help" class="visually-hidden">
         Arrow keys, WASD or ZQSD to move, one tile per turn. Press E while standing on
-        or next to a chest to open it. Press B to browse the marketplace. Press M to
-        mute or unmute the sound. Walk into the boss of the floor to fight it; once it
-        is defeated, walk into the gate behind it to go down.
+        or next to a chest to open it.
+        <template v-if="ownHero">Press I to open the bag of your hero.</template>
+        Press B to browse the marketplace. Press M to mute or unmute the sound. Walk
+        into the boss of the floor to fight it; once it is defeated, walk into the gate
+        behind it to go down.
       </p>
       <p class="visually-hidden" aria-live="polite">{{ announcement }}</p>
 
@@ -521,6 +564,16 @@ async function copyShareLink() {
         @refresh="marketplace.refresh"
         @close="closeMarketplace"
       />
+      <HeroInventoryModal
+        v-if="inventoryOpen && ownHero"
+        :hero-id="ownHero.heroId"
+        :hero="heroSheet"
+        :drink="drinkPotion"
+        :unconfirmed-drinks="unconfirmedDrinks"
+        @close="closeInventory"
+      >
+        <template #gauges><HeroGauges :hero="ownHero" /></template>
+      </HeroInventoryModal>
       <ChestLootModal
         v-if="chestLoot"
         :interaction="chestLoot"

@@ -17,6 +17,7 @@ import {
   FeedbackTone,
   InventoryAction,
   InventoryLoadStatus,
+  type DrinkPotion,
   type InventoryItem,
 } from "../types";
 import EquippedHero from "./EquippedHero.vue";
@@ -29,6 +30,10 @@ const props = defineProps<{
   heroId: string;
   /** Who wears the equipment; drawn with the default look while it is unknown. */
   hero?: Pick<HeroSheet, "name" | "classCode" | "appearance"> | null;
+  /** Given during a run only: potions can be drunk, and nothing leads out of the page. */
+  drink?: DrinkPotion;
+  /** Potions of the run whose last drink has no known outcome. */
+  unconfirmedDrinks?: InventoryItem[];
 }>();
 
 const {
@@ -42,6 +47,7 @@ const {
   equip,
   unequip,
   remove,
+  drink: drinkWith,
 } = useHeroInventory(() => props.heroId);
 
 const heroPath = computed(
@@ -133,19 +139,31 @@ async function onEquip(item: InventoryItem, slotId: string) {
   if (feedback.value?.tone === FeedbackTone.SUCCESS) effectKey.value++;
 }
 
+function onDrink(item: InventoryItem) {
+  if (props.drink) void drinkWith(item, props.drink);
+}
+
+/** The last unit may be gone with its square: the player must still be able to try again. */
+const goneUnconfirmed = computed(() =>
+  (props.unconfirmedDrinks ?? []).filter(
+    ({ id }) => !allItems.value.some((item) => item.id === id),
+  ),
+);
+
 /** Double click: the obvious thing to do with the item, never its removal. */
 function act(item: InventoryItem) {
   if (pendingItemId.value || stale.value) return;
-  const actions = availableActions(item, isConsumable(item));
+  const actions = availableActions(item, isConsumable(item), Boolean(props.drink));
   const slot = defaultSlot(item, allItems.value);
-  if (actions.includes(InventoryAction.UNEQUIP)) void unequip(item);
+  if (actions.includes(InventoryAction.DRINK)) onDrink(item);
+  else if (actions.includes(InventoryAction.UNEQUIP)) void unequip(item);
   else if (actions.includes(InventoryAction.EQUIP) && slot) void onEquip(item, slot.id);
 }
 </script>
 
 <template>
   <div class="hero-inventory">
-    <header class="hero-inventory__header">
+    <header v-if="!drink" class="hero-inventory__header">
       <h1 class="hero-inventory__title">Inventory</h1>
       <NuxtLink class="hero-inventory__back" :to="heroPath">Back to hero</NuxtLink>
     </header>
@@ -180,6 +198,25 @@ function act(item: InventoryItem) {
         >
       </UiNotice>
 
+      <UiNotice
+        v-for="item in goneUnconfirmed"
+        :key="item.id"
+        :tone="NoticeTone.WARNING"
+        :title="`${item.name} may have been drunk`"
+      >
+        <p>
+          It is no longer in the bag, but we do not know if your hero got its effect.
+          Trying again is safe.
+        </p>
+        <UiButton
+          :variant="ButtonVariant.SECONDARY"
+          :busy="pendingItemId === item.id"
+          :disabled="isLocked(item)"
+          @click="onDrink(item)"
+          >Try again</UiButton
+        >
+      </UiNotice>
+
       <div class="hero-inventory__layout">
         <section class="hero-inventory__hero" aria-label="Worn equipment">
           <DungeonHall class="hero-inventory__hall" torches>
@@ -208,6 +245,9 @@ function act(item: InventoryItem) {
               </span>
             </li>
           </ul>
+          <p v-if="drink && !isEmpty" class="hero-inventory__next-fight">
+            Your next fight uses this equipment.
+          </p>
         </section>
 
         <div class="hero-inventory__bags">
@@ -260,12 +300,15 @@ function act(item: InventoryItem) {
             :all-items="allItems"
             :busy="pendingItemId === picked.id"
             :locked="isLocked(picked)"
+            :in-run="Boolean(drink)"
             @equip="(slotId) => onEquip(picked!, slotId)"
             @unequip="unequip(picked!)"
             @remove="remove(picked!)"
+            @drink="onDrink(picked!)"
           />
           <p v-else-if="!isEmpty" class="hero-inventory__status">
-            Pick an item to see what it does. A double click equips it.
+            Pick an item to see what it does. A double click equips
+            {{ drink ? "or drinks it" : "it" }}.
           </p>
           <p
             class="hero-inventory__feedback"
@@ -340,6 +383,12 @@ function act(item: InventoryItem) {
       justify-items: center;
       gap: var(--space-1);
     }
+  }
+
+  &__next-fight {
+    padding: 0 var(--space-4) var(--space-4);
+    color: var(--color-text-muted);
+    text-align: center;
   }
 
   &__slot-name {

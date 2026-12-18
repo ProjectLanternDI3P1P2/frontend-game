@@ -18,6 +18,17 @@ type DungeonAcknowledgement = {
   snapshot: DungeonRunResponse | null;
 };
 
+/** A refusal of the Dungeon service, with its machine code. */
+export class DungeonCommandRefusedError extends SignalRHubError {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "DungeonCommandRefusedError";
+  }
+}
+
 export class DungeonHubClient {
   private readonly hub: SignalRHubClient;
 
@@ -45,6 +56,24 @@ export class DungeonHubClient {
         commandId: crypto.randomUUID(),
         dungeonId,
         direction,
+      }),
+    );
+  }
+
+  /**
+   * Out of a fight, the player's hero drinks a potion of their bag; it costs no turn. The
+   * caller owns `commandId`: after an uncertain outcome, only the same one is safe to send.
+   */
+  async drinkPotion(
+    dungeonId: string,
+    itemInstanceId: string,
+    commandId: string,
+  ): Promise<DungeonRunResponse> {
+    return this.accept(
+      await this.hub.invoke<DungeonAcknowledgement>("DrinkPotion", {
+        commandId,
+        dungeonId,
+        itemInstanceId,
       }),
     );
   }
@@ -87,8 +116,9 @@ export class DungeonHubClient {
 
   private accept(acknowledgement: DungeonAcknowledgement): DungeonRunResponse {
     if (!acknowledgement.accepted || !acknowledgement.snapshot) {
-      throw new SignalRHubError(
+      throw new DungeonCommandRefusedError(
         acknowledgement.error?.message ?? "The dungeon command was rejected.",
+        acknowledgement.error?.code,
       );
     }
     return acknowledgement.snapshot;
