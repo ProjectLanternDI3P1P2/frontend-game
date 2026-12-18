@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.15.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.14.0...v0.15.0) (2026-12-18)
+
+
+### Added
+
+* maj compose et env ([8d63178](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/8d63178b91e61e4793b407ddec580be4df6d04a8))
+* maj compose et env ([40f05d4](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/40f05d43589c94c8cc1b94790814899fae727553))
+
+
+### Fixed
+
+* **compose:** provision the account deletion route before starting E2E services ([e6b7851](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/e6b7851b82f4c44213e519ac240af5a8efd2adb0))
+
 ## [0.14.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.13.0...v0.14.0) (2026-12-18)
 
 
