@@ -66,12 +66,13 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
       KC_HEALTH_ENABLED: "true"
+      KEYCLOAK_ACCOUNT_DELETION_SECRET: ${KEYCLOAK_ACCOUNT_DELETION_SECRET:-}
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"
     volumes:
       - ./keycloak/realm:/opt/keycloak/data/import:ro
       - ./keycloak/themes/lantern:/opt/keycloak/themes/lantern:ro
-    networks: [web]
+    networks: [web, backend]
     healthcheck:
       test:
         - CMD-SHELL
@@ -203,6 +204,8 @@ services:
       <<: [*api-environment, *grpc-environment]
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=player;Username=player;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
       OTEL_SERVICE_NAME: player
+      KeycloakAccountDeletion__BaseAddress: http://keycloak:8080
+      KeycloakAccountDeletion__ClientSecret: ${KEYCLOAK_ACCOUNT_DELETION_SECRET:-}
       RabbitMq__ExchangeName: player.events
       RabbitMq__LevelUpQueueName: player.level-up
       RabbitMq__QueueName: player.events.v1
@@ -251,6 +254,7 @@ services:
       <<: [*api-environment, *grpc-environment]
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=reward;Username=reward;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
       OTEL_SERVICE_NAME: rewards
+      RabbitMq__ConsumeAccountDeletions: "true"
       Grpc__Player__UseDevelopmentMock: "false"
       RabbitMq__ExchangeName: rewards.events
       RabbitMq__ConsumeCombatXp: "true"
