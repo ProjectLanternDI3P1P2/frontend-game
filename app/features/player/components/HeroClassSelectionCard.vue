@@ -36,7 +36,10 @@ defineEmits<{ select: [] }>();
     />
     <strong>{{ heroClass.label }}</strong>
     <span>{{ heroClass.description }}</span>
-    <small>Base health {{ heroClass.baseHealth }}</small>
+    <small v-if="heroClass.startingHealth != null"
+      >Starting HP {{ heroClass.startingHealth
+      }}{{ heroClass.startingMana ? ` · MP ${heroClass.startingMana}` : "" }}</small
+    >
   </label>
 </template>
 

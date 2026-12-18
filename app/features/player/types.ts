@@ -18,6 +18,12 @@ export interface HeroClassOption {
   label: string;
   description: string;
   baseHealth: number;
+  /**
+   * HP and mana of a new hero of this class: null for an unknown class, absent on older
+   * Player versions.
+   */
+  startingHealth?: number | null;
+  startingMana?: number | null;
 }
 
 export interface HeroSummary {
@@ -112,6 +118,10 @@ export interface HeroSheet {
   createdAt: string;
   attributes: HeroAttributes;
   maximumHealth: number;
+  /** Grow with the level, like the health; absent on older Player versions. */
+  maximumMana?: number;
+  attack?: number;
+  speed?: number;
   abilities: HeroAbility[];
   appearance?: HeroAppearance;
 }

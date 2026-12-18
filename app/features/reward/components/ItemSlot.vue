@@ -18,13 +18,15 @@ defineEmits<{ select: []; act: [] }>();
 
 const label = computed(() => {
   if (!props.item) return "";
-  const { name, rarity, quantity, isEquipped, isReserved } = props.item;
+  const { name, rarity, quantity, isEquipped, isReserved, equipBlockReason } =
+    props.item;
   return [
     name,
     rarity,
     quantity > 1 && `quantity ${quantity}`,
     isEquipped && "equipped",
     isReserved && "reserved",
+    equipBlockReason,
   ]
     .filter(Boolean)
     .join(", ");
@@ -38,11 +40,17 @@ const label = computed(() => {
     class="item-slot item-slot--filled"
     :class="[
       `item-slot--${rarityTone(item.rarity)}`,
-      { 'item-slot--reserved': item.isReserved, 'item-slot--busy': busy },
+      {
+        'item-slot--reserved': item.isReserved,
+        'item-slot--busy': busy,
+        'item-slot--blocked': item.equipBlockReason,
+      },
     ]"
     :aria-label="label"
     :aria-pressed="selected"
-    :title="item.name"
+    :title="
+      item.equipBlockReason ? `${item.name}: ${item.equipBlockReason}` : item.name
+    "
     @click="$emit('select')"
     @dblclick="$emit('act')"
   >
@@ -116,6 +124,26 @@ const label = computed(() => {
   &--reserved,
   &--busy {
     opacity: 0.5;
+  }
+
+  // Cannot be equipped by this hero: greyed out under a red cross, as in the fight panel.
+  // The reason is written in the label, the tooltip and the item's details.
+  &--blocked {
+    --cross: var(--color-danger-strong) 44% 56%;
+
+    .item-slot__icon {
+      filter: grayscale(1);
+      opacity: 0.5;
+    }
+
+    &::after {
+      position: absolute;
+      inset: var(--space-2);
+      background:
+        linear-gradient(45deg, transparent 44%, var(--cross), transparent 56%),
+        linear-gradient(-45deg, transparent 44%, var(--cross), transparent 56%);
+      content: "";
+    }
   }
 
   // The cells of the sheet have a margin: centred, it may stick out of a small square.

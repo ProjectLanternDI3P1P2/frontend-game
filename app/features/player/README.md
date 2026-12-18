@@ -28,8 +28,15 @@ hero id:
   for 15 seconds at most, then sets `isLate`.
 
 `HeroXpBar` draws one hero, in full or `compact`. `SelectedHeroXp` finds the hero selected in
-the roster: site header and dungeon HUD. An XP bar is never essential: when a request fails
-there is no bar and no error message.
+the roster, with a link to its inventory (hidden in the dungeon HUD: `inventoryLink`
+false, the link would leave the run): site header and dungeon HUD. An XP bar is never
+essential: when a request fails there is no bar and no error message.
+
+## Hero stats
+
+Player computes the stats from the level; the client shows them as sent. The class picker
+shows `startingHealth` and `startingMana` (mana only above 0), the hero sheet `maximumMana`,
+`attack` and `speed` beside the health. A field an older Player does not send shows nothing.
 
 ## Hero appearance
 

@@ -39,7 +39,9 @@ Closing or leaving the page cancels pending reads.
 ### Purpose
 
 Shows a hero's bag (items, consumables, rarity, state, equipped slot, capacity)
-and lets the player equip, unequip, remove and use items. The Reward service
+and lets the player equip, unequip and remove items. Consumables are not used here: the
+HP are only kept in a run, so the bag offers only their removal (potions will be drunk
+through a run-scoped API). The Reward service
 decides every rule; the screen only offers what makes sense and shows the
 reason of a refusal.
 
@@ -57,13 +59,18 @@ reason of a refusal.
 | Equip          | `PUT .../items/{itemId}/equipment` `{ slotId }`            | Client      |
 | Unequip        | `DELETE .../items/{itemId}/equipment`                      | Client      |
 | Remove         | `DELETE .../items/{itemId}`                                | Client      |
-| Use consumable | `POST .../items/{itemId}/consume` `{ idempotencyKey }`     | Client      |
 | Claim chest    | `POST heroes/{heroId}/runs/{runId}/chests/{chestId}/claim` | Client      |
 
 `capacity`, `equippedSlots` and `compatibleSlots` (and `stats`, the bonuses an item gives once
 equipped: ATTACK, DEFENSE, MAX_HP, MAX_MANA, SPEED) come from the Reward
 inventory read model extension (reward-backend ADR-0037). Older Reward versions
 omit them: the screen then hides the counters and the equip action.
+
+The item sheet adds `description`, `levelRequired` (shown only above 1), `effects` (what a
+consumable gives: `Restores 25% HP`, `+20% attack for 3 turns`) and `equipBlockReason`. An
+item this hero cannot equip shows its reason instead of `Level N required`, greyed out under a red cross, as in the fight panel, with its
+reason in words (detail, square label and tooltip), and offers no equip. A field Reward does
+not send shows nothing.
 
 ### The bag and the hero
 
@@ -73,8 +80,7 @@ omit them: the screen then hides the counters and the equip action.
 - `itemLooks.ts` decides what an item looks like, from its type, name and rarity: its icon,
   and the piece of the art it puts on the hero (`EquippedHero.vue`, on the hero sheet and
   here). Rings and amulets glint. The dungeon and the fights do not draw this equipment.
-- `HeroEffect.vue` plays a burst on the hero once Reward has accepted the use of a
-  consumable: red for health, blue for mana, and one of its own for each other effect.
+- `HeroEffect.vue` plays a burst on the hero once Reward has accepted a piece put on.
 - The icons are drawn by `scripts/item-icons/build.py` from the sheets the hero wears. To
   add one, draw it there, then give it its cell in `itemLooks.ts`.
 
@@ -87,19 +93,17 @@ omit them: the screen then hides the counters and the equip action.
 - **Refresh failure** keeps a read-only copy of the previous list with a retry button
   for transient errors. Only `INVENTORY_NOT_CREATED` indicates a hero without a bag.
 - **No double submission:** one action at a time; buttons are busy/disabled.
-- **Idempotent use:** each "Use" sends a fresh idempotency key, so a replayed
-  request never consumes twice.
 - **Removal** needs a second, explicit click.
 - **Full bag:** the `INVENTORY_CAPACITY_INSUFFICIENT` code is turned into a clear
   message.
 
 ### Test coverage
 
-| Level | File                                | What it proves                                                       |
-| ----- | ----------------------------------- | -------------------------------------------------------------------- |
-| Unit  | `tests/inventoryRules.spec.ts`      | Offered actions, free-slot choice, error messages                    |
-| Unit  | `tests/inventoryApi.spec.ts`        | Routes, identifier encoding, idempotency key                         |
-| Unit  | `tests/useHeroInventory.spec.ts`    | Load states, re-read after actions, uncertain outcome, double click  |
-| Unit  | `tests/InventoryItemDetail.spec.ts` | Display, equip slot, removal confirmation, reserved and locked items |
-| Unit  | `tests/HeroInventoryView.spec.ts`   | Squares, worn slots, double click, effect only once accepted         |
-| Unit  | `tests/itemLooks.spec.ts`           | Every worn piece exists in the art, effects by consumable            |
+| Level | File                                | What it proves                                                      |
+| ----- | ----------------------------------- | ------------------------------------------------------------------- |
+| Unit  | `tests/inventoryRules.spec.ts`      | Offered actions, free-slot choice, error messages, effect labels    |
+| Unit  | `tests/inventoryApi.spec.ts`        | Routes, identifier encoding, chest claim                            |
+| Unit  | `tests/useHeroInventory.spec.ts`    | Load states, re-read after actions, uncertain outcome, double click |
+| Unit  | `tests/InventoryItemDetail.spec.ts` | Display, item sheet, blocked items, removal, reserved and locked    |
+| Unit  | `tests/HeroInventoryView.spec.ts`   | Squares, worn slots, double click, blocked squares, no use          |
+| Unit  | `tests/itemLooks.spec.ts`           | Every worn piece exists in the art, effects by consumable           |

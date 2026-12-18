@@ -57,6 +57,24 @@ export interface InventoryItem {
   compatibleSlots?: InventorySlot[];
   /** Bonuses the item gives once equipped; absent on older Reward versions. */
   stats?: InventoryItemStat[];
+  /** Item sheet; absent on older Reward versions. */
+  description?: string | null;
+  levelRequired?: number;
+  /** What a consumable gives; empty for other items. */
+  effects?: InventoryItemEffect[];
+  /** Why this hero cannot equip the item (`Requires level 5`), or null. */
+  equipBlockReason?: string | null;
+}
+
+/** One effect of a consumable. */
+export interface InventoryItemEffect {
+  /** RESTORE_HP, RESTORE_MANA, REGEN_HP, BUFF_ATTACK, BUFF_DEFENSE */
+  effect: string;
+  /** FLAT or PERCENT. */
+  valueType: string;
+  value: number;
+  /** 0 for an immediate effect. */
+  durationTurns: number;
 }
 
 /** One bonus of an item, named like the stats Combat fights with. */
@@ -95,12 +113,6 @@ export interface HeroInventory {
   capacity?: InventoryCapacity | null;
 }
 
-export interface ConsumeConsumableResult {
-  itemInstanceId: string;
-  remainingQuantity: number;
-  alreadyConsumed: boolean;
-}
-
 export enum InventoryLoadStatus {
   LOADING = "loading",
   READY = "ready",
@@ -113,7 +125,6 @@ export enum InventoryAction {
   EQUIP = "equip",
   UNEQUIP = "unequip",
   REMOVE = "remove",
-  CONSUME = "consume",
 }
 
 export enum FeedbackTone {
