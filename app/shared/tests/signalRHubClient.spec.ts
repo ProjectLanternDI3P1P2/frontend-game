@@ -62,3 +62,45 @@ it("keeps an idle connection alive after handshake and clears the timer on close
   await client.disconnect();
   expect(vi.getTimerCount()).toBe(0);
 });
+
+it("rejoins only after the replacement socket completes its handshake", async () => {
+  vi.useFakeTimers();
+  const first = new TestWebSocket();
+  const second = new TestWebSocket();
+  const sockets = [first, second];
+  const createSocket = vi.fn(function () {
+    return sockets.shift();
+  });
+  vi.stubGlobal("WebSocket", Object.assign(createSocket, { OPEN: TestWebSocket.OPEN }));
+  vi.stubGlobal("fetch", async () => Response.json({ connectionToken: "connection" }));
+  const client = new SignalRHubClient(
+    "https://api.lantern.test/hubs/dungeons",
+    {},
+    () => null,
+  );
+  const rejoin = vi.fn();
+  const unsubscribe = client.onReconnected(rejoin);
+  const initial = client.invoke("JoinDungeon");
+  await vi.advanceTimersByTimeAsync(0);
+  first.open();
+  first.receive("{}\u001e");
+  await vi.advanceTimersByTimeAsync(0);
+  first.receive('{"type":3,"invocationId":"1","result":"joined"}\u001e');
+  await initial;
+  first.close();
+  await vi.advanceTimersByTimeAsync(0);
+  second.open();
+  const move = client.invoke("MoveHero");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(second.send).toHaveBeenCalledOnce();
+  expect(rejoin).not.toHaveBeenCalled();
+  second.receive("{}\u001e");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(rejoin).toHaveBeenCalledOnce();
+  second.receive('{"type":3,"invocationId":"2","result":"ok"}\u001e');
+  await expect(move).resolves.toBe("ok");
+  unsubscribe();
+  second.close();
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(createSocket).toHaveBeenCalledTimes(2);
+});

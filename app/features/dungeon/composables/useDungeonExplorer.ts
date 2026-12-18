@@ -204,6 +204,7 @@ export function useDungeonExplorer(
   let heroAppearanceAbortController: AbortController | null = null;
   let disposed = false;
   /** Stops listening to the Hub when the explorer leaves the page. */
+  let delayedState: DungeonRunResponse | null = null;
   let unsubscribers: (() => void)[] = [];
 
   /** What the server wants the player to know, e.g. back after a long absence. */
@@ -309,13 +310,14 @@ export function useDungeonExplorer(
     // Read alongside the run, so the hero shows with its look from the first frame.
     const heroLook = loadHeroAppearance();
     try {
+      listenToTheParty();
       const state = await joinDungeon(runId);
       await enterFloor(state);
       // Never rejects, and bounded by HERO_APPEARANCE_TIMEOUT_MS.
       await heroLook;
       if (disposed) return;
       status.value = "ready";
-      listenToTheParty();
+      flushBroadcast();
     } catch (error) {
       if (disposed) return;
       status.value = "error";
@@ -456,6 +458,7 @@ export function useDungeonExplorer(
         await resynchronise(error);
       } finally {
         pendingMoves.value--;
+        flushBroadcast();
       }
     });
   }
@@ -477,6 +480,7 @@ export function useDungeonExplorer(
         await resynchronise(error);
       } finally {
         pendingMoves.value--;
+        flushBroadcast();
       }
     });
   }
@@ -551,6 +555,7 @@ export function useDungeonExplorer(
       await resynchronise(error);
     } finally {
       pendingMoves.value--;
+      flushBroadcast();
     }
   }
 
@@ -669,23 +674,6 @@ export function useDungeonExplorer(
       void refreshRunAfterChestFailure(requestGeneration);
     } finally {
       clearTimeout(timeout);
-    }
-  }
-
-  /** The refusals of the Hub, said for the player. */
-  function describeChestFailure(error: unknown): string {
-    if (!(error instanceof DungeonHubError)) return describe(error);
-    switch (error.code) {
-      case "refused":
-        return /already opened/i.test(error.message)
-          ? "This chest is already open: another member of the party opened it."
-          : error.message;
-      case "unavailable":
-        return "The rewards could not be prepared. The chest is still closed: try again.";
-      case "inCombat":
-        return "The party is in a fight: open the chest once it is over.";
-      default:
-        return error.message;
     }
   }
 
@@ -866,6 +854,7 @@ export function useDungeonExplorer(
     closeChestLoot();
     for (const unsubscribe of unsubscribers) unsubscribe();
     unsubscribers = [];
+    delayedState = null;
   }
 
   /**
@@ -880,14 +869,23 @@ export function useDungeonExplorer(
     ];
   }
 
-  /**
-   * A snapshot pushed by the server. While moves of this player are on their way, their
-   * answers will bring the state: the push is skipped rather than undoing the prediction.
-   */
+  // The party can move again before our own reply arrives. Keep the latest snapshot
+  // until local predictions settle, then discard it if the reply was newer.
+  function flushBroadcast(): void {
+    if (!delayedState || pendingMoves.value > 0) return;
+    const state = delayedState;
+    delayedState = null;
+    void applyBroadcast(state);
+  }
+
   async function applyBroadcast(state: DungeonRunResponse): Promise<void> {
+    if (disposed) return;
     const current = run.value;
-    if (disposed || status.value !== "ready" || !current) return;
-    if (pendingMoves.value > 0 || state.turn < current.turn) return;
+    if (current && state.turn < current.turn) return;
+    if (status.value !== "ready" || !current || pendingMoves.value > 0) {
+      if (!delayedState || state.turn >= delayedState.turn) delayedState = state;
+      return;
+    }
     if (state.currentFloor !== current.currentFloor) {
       generation++;
       await enterFloor(state);
@@ -1079,4 +1077,21 @@ function describeBoss(floor: DecodedFloor): string {
 
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : "Unexpected error.";
+}
+
+/** The refusals of the Hub, said for the player. */
+function describeChestFailure(error: unknown): string {
+  if (!(error instanceof DungeonHubError)) return describe(error);
+  switch (error.code) {
+    case "refused":
+      return /already opened/i.test(error.message)
+        ? "This chest is already open: another member of the party opened it."
+        : error.message;
+    case "unavailable":
+      return "The rewards could not be prepared. The chest is still closed: try again.";
+    case "inCombat":
+      return "The party is in a fight: open the chest once it is over.";
+    default:
+      return error.message;
+  }
 }

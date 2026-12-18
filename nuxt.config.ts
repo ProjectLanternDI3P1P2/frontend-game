@@ -48,6 +48,8 @@ export default defineNuxtConfig({
   },
 
   nitro: {
+    // Serve compressed client bundles from the Node image, including without a reverse proxy.
+    compressPublicAssets: { gzip: true, brotli: false },
     debug: false,
     timing: false,
     errorHandler: "./server/error-handler",

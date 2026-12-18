@@ -35,6 +35,7 @@ export class SignalRHubClient {
   private nextInvocationId = 0;
   private readonly completions = new Map<string, Completion>();
   private closedOnPurpose = false;
+  private generation = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly reconnectedListeners = new Set<() => void>();
 
@@ -72,6 +73,7 @@ export class SignalRHubClient {
 
   disconnect(): Promise<void> {
     this.closedOnPurpose = true;
+    this.generation++;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     for (const completion of this.completions.values())
@@ -85,16 +87,18 @@ export class SignalRHubClient {
 
   private async connect(): Promise<void> {
     this.closedOnPurpose = false;
-    if (!this.connecting && this.socket?.readyState === WebSocket.OPEN) return;
-    this.connecting ??= this.openWebSocket();
+    if (this.connecting !== null) return this.connecting;
+    if (this.socket?.readyState === WebSocket.OPEN) return;
+    const generation = this.generation;
+    this.connecting = this.openWebSocket(generation);
     try {
       await this.connecting;
     } finally {
-      this.connecting = null;
+      if (generation === this.generation) this.connecting = null;
     }
   }
 
-  private async openWebSocket(): Promise<void> {
+  private async openWebSocket(generation: number): Promise<void> {
     const token = this.getToken();
     const response = await fetch(
       `${this.hubUrl.replace(/\/$/, "")}/negotiate?negotiateVersion=1`,
@@ -109,6 +113,8 @@ export class SignalRHubClient {
     if (!response.ok)
       throw new SignalRHubError("Unable to negotiate the SignalR connection.");
     const { connectionToken } = (await response.json()) as { connectionToken?: string };
+    if (generation !== this.generation)
+      throw new SignalRHubError("SignalR disconnected.");
     if (!connectionToken)
       throw new SignalRHubError("The SignalR hub returned an invalid connection.");
 
@@ -120,6 +126,7 @@ export class SignalRHubClient {
         socket.send(`{"protocol":"json","version":1}${recordSeparator}`),
       );
       socket.addEventListener("message", (event) => {
+        if (this.socket !== socket) return;
         for (const payload of String(event.data)
           .split(recordSeparator)
           .filter(Boolean)) {
@@ -166,12 +173,17 @@ export class SignalRHubClient {
 
   /** Opens the connection again after a drop, waiting longer after each failure. */
   private scheduleReconnect(attempt: number): void {
-    if (this.reconnectTimer || this.reconnectedListeners.size === 0) return;
+    if (
+      this.closedOnPurpose ||
+      this.reconnectTimer ||
+      this.reconnectedListeners.size === 0
+    )
+      return;
     const delay =
       RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)] ?? 0;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      if (this.closedOnPurpose) return;
+      if (this.closedOnPurpose || this.reconnectedListeners.size === 0) return;
       this.connect().then(
         () => {
           for (const listener of this.reconnectedListeners) listener();
