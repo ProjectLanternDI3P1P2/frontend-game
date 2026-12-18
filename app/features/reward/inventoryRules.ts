@@ -11,6 +11,7 @@ import {
   type CapacityUsage,
   type InventoryFeedback,
   type InventoryItem,
+  type InventoryItemEffect,
   type InventoryItemStat,
   type InventorySlot,
 } from "./types";
@@ -50,20 +51,20 @@ export function slotLabel(slotName: string): string {
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }
 
-/** Actions the screen offers for one item. A reserved item offers none. */
+/**
+ * Actions the screen offers for one item. A reserved item offers none. A consumable is not
+ * used here: the HP are only kept in a run. An item this hero cannot equip is not offered.
+ */
 export function availableActions(
   item: InventoryItem,
   isConsumable: boolean,
 ): InventoryAction[] {
   if (item.isReserved) return [];
-  if (isConsumable) {
-    return item.quantity > 0
-      ? [InventoryAction.CONSUME, InventoryAction.REMOVE]
-      : [InventoryAction.REMOVE];
-  }
+  if (isConsumable) return [InventoryAction.REMOVE];
   if (item.isEquipped) return [InventoryAction.UNEQUIP];
   const actions: InventoryAction[] = [];
-  if ((item.compatibleSlots ?? []).length > 0) actions.push(InventoryAction.EQUIP);
+  if ((item.compatibleSlots ?? []).length > 0 && !item.equipBlockReason)
+    actions.push(InventoryAction.EQUIP);
   actions.push(InventoryAction.REMOVE);
   return actions;
 }
@@ -92,7 +93,6 @@ const SUCCESS_MESSAGES: Record<InventoryAction, (name: string) => string> = {
   [InventoryAction.EQUIP]: (name) => `${name} is now equipped.`,
   [InventoryAction.UNEQUIP]: (name) => `${name} is back in the bag.`,
   [InventoryAction.REMOVE]: (name) => `${name} was removed from the inventory.`,
-  [InventoryAction.CONSUME]: (name) => `${name} was used.`,
 };
 
 export function successFeedback(
@@ -182,6 +182,25 @@ export function statLabel(stat: InventoryItemStat): string {
   const sign = stat.value < 0 ? "−" : "+";
   const unit = stat.type === "PERCENT" ? "%" : "";
   return `${name} ${sign}${Math.abs(stat.value)}${unit}`;
+}
+
+const EFFECT_LABELS: Record<string, (amount: string) => string> = {
+  RESTORE_HP: (amount) => `Restores ${amount} HP`,
+  RESTORE_MANA: (amount) => `Restores ${amount} MP`,
+  REGEN_HP: (amount) => `+${amount} HP per turn`,
+  BUFF_ATTACK: (amount) => `+${amount} attack`,
+  BUFF_DEFENSE: (amount) => `+${amount} defense`,
+};
+
+/** "Restores 25% HP", "+20% attack for 3 turns"; null for an effect the screen does not know. */
+export function effectLabel(effect: InventoryItemEffect): string | null {
+  const label = EFFECT_LABELS[effect.effect];
+  if (!label) return null;
+  const turns = effect.durationTurns;
+  const duration = turns > 0 ? ` for ${turns} turn${turns === 1 ? "" : "s"}` : "";
+  return (
+    label(`${effect.value}${effect.valueType === "PERCENT" ? "%" : ""}`) + duration
+  );
 }
 
 /** Explains why the loot of a chest could not be put in the hero's bag. */

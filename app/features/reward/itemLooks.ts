@@ -8,7 +8,7 @@
 import type { HeroPiece } from "~/features/player/appearance";
 import type { InventoryItem } from "./types";
 
-type Look = Pick<InventoryItem, "type" | "name" | "rarity">;
+type Look = Pick<InventoryItem, "type" | "name" | "rarity" | "effects">;
 
 /** A cell of the icon sheet. */
 export interface IconCell {
@@ -23,7 +23,7 @@ export interface HeroGear {
   shield?: HeroPiece;
 }
 
-/** What drinking a consumable shows on the hero. */
+/** The liquid drawn in a consumable's icon. */
 export type ConsumableEffect =
   "health" | "mana" | "regeneration" | "strength" | "protection" | "mystery";
 
@@ -129,12 +129,24 @@ const EFFECT_NAMES: readonly [RegExp, ConsumableEffect][] = [
   [/protect|defen[cs]e/i, "protection"],
 ];
 
+const EFFECT_CODES: Record<string, ConsumableEffect> = {
+  RESTORE_HP: "health",
+  RESTORE_MANA: "mana",
+  REGEN_HP: "regeneration",
+  BUFF_ATTACK: "strength",
+  BUFF_DEFENSE: "protection",
+};
+
 /**
- * shortcut: told by the name, the inventory contract has no effect code; read the code
- * once Reward sends it (`ConsumableEffectCode`).
+ * Told by the first effect Reward sends. shortcut: told by the name when there is none
+ * (older Reward versions, chest loot) or its code is unknown.
  */
 export function consumableEffect(item: Look): ConsumableEffect {
-  return EFFECT_NAMES.find(([name]) => name.test(item.name))?.[1] ?? "mystery";
+  const code = item.effects?.[0]?.effect;
+  return (
+    (code && EFFECT_CODES[code]) ||
+    (EFFECT_NAMES.find(([name]) => name.test(item.name))?.[1] ?? "mystery")
+  );
 }
 
 const LIQUID_COLUMNS: Record<ConsumableEffect, number> = {

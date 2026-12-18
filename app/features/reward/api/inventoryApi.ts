@@ -8,14 +8,9 @@
  *   PUT    heroes/{heroId}/inventory/items/{itemId}/equipment   { slotId }
  *   DELETE heroes/{heroId}/inventory/items/{itemId}/equipment
  *   DELETE heroes/{heroId}/inventory/items/{itemId}
- *   POST   heroes/{heroId}/inventory/items/{itemId}/consume     { idempotencyKey }
  *   POST   heroes/{heroId}/runs/{runId}/chests/{chestId}/claim  (chest loot → bag)
  */
-import type {
-  ClaimChestContentsResult,
-  ConsumeConsumableResult,
-  HeroInventory,
-} from "../types";
+import type { ClaimChestContentsResult, HeroInventory } from "../types";
 import { useGateway } from "~/shared/composables/useGateway";
 import type { GatewayClient } from "~/shared/utils/gateway";
 
@@ -42,23 +37,6 @@ export function createInventoryApi(client: GatewayClient) {
 
     removeItem(heroId: string, itemId: string): Promise<undefined> {
       return client.delete<undefined>(itemPath(heroId, itemId));
-    },
-
-    /**
-     * The idempotency key makes a retry after an uncertain outcome safe: the
-     * Reward service never consumes the same request twice.
-     */
-    consumeItem(
-      heroId: string,
-      itemId: string,
-      idempotencyKey: string,
-    ): Promise<ConsumeConsumableResult> {
-      return client.post<ConsumeConsumableResult>(
-        `${itemPath(heroId, itemId)}/consume`,
-        {
-          idempotencyKey,
-        },
-      );
     },
 
     /**

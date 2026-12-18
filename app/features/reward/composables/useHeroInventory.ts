@@ -29,12 +29,9 @@ import {
   type InventoryItem,
 } from "../types";
 import { GatewayError } from "~/shared/utils/gateway";
-import { createIdempotencyKey } from "~/shared/utils/idempotency";
 
 export interface HeroInventoryOptions {
   api?: InventoryApi;
-  /** Injected for tests; defaults to createIdempotencyKey. */
-  newIdempotencyKey?: () => string;
   immediate?: boolean;
 }
 
@@ -43,7 +40,6 @@ export function useHeroInventory(
   options: HeroInventoryOptions = {},
 ) {
   const api = options.api ?? useInventoryApi();
-  const newIdempotencyKey = options.newIdempotencyKey ?? createIdempotencyKey;
 
   const status = ref<InventoryLoadStatus>(InventoryLoadStatus.LOADING);
   const inventory = ref<HeroInventory | null>(null);
@@ -133,13 +129,6 @@ export function useHeroInventory(
   const remove = (item: InventoryItem) =>
     run(InventoryAction.REMOVE, item, () => api.removeItem(toValue(heroId), item.id));
 
-  const consume = (item: InventoryItem) => {
-    const idempotencyKey = newIdempotencyKey();
-    return run(InventoryAction.CONSUME, item, () =>
-      api.consumeItem(toValue(heroId), item.id, idempotencyKey),
-    );
-  };
-
   const dismissFeedback = () => {
     feedback.value = null;
   };
@@ -164,7 +153,6 @@ export function useHeroInventory(
     equip,
     unequip,
     remove,
-    consume,
     dismissFeedback,
   };
 }

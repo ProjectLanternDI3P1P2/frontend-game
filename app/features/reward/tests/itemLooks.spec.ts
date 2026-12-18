@@ -58,6 +58,30 @@ describe("item looks", () => {
     expect(consumableEffect(look("VIAL", name))).toBe(effect);
   });
 
+  it("draws the liquid of the first effect Reward sends, before the name", () => {
+    const effect = (code: string) => [
+      { effect: code, valueType: "PERCENT", value: 10, durationTurns: 3 },
+    ];
+    expect(
+      consumableEffect({
+        ...look("POTION", "Health potion"),
+        effects: effect("BUFF_ATTACK"),
+      }),
+    ).toBe("strength");
+    expect(
+      itemIcon({ ...look("VIAL", "Odd vial"), effects: effect("BUFF_DEFENSE") }),
+    ).toEqual(itemIcon(look("VIAL", "Protection vial")));
+    expect(
+      consumableEffect({
+        ...look("POTION", "Mana potion"),
+        effects: effect("TELEPORT"),
+      }),
+    ).toBe("mana");
+    expect(consumableEffect({ ...look("POTION", "Mana potion"), effects: [] })).toBe(
+      "mana",
+    );
+  });
+
   it("shows a bag for a type it does not know", () => {
     expect(itemIcon(look("SADDLE"))).toEqual({ column: 4, row: 14 });
   });

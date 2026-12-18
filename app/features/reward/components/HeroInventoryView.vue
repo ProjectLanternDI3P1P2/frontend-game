@@ -12,12 +12,7 @@ import UiNotice from "~/shared/ui/UiNotice.vue";
 import { ButtonVariant, NoticeTone } from "~/shared/ui/ui.types";
 import { useHeroInventory } from "../composables/useHeroInventory";
 import { availableActions, defaultSlot, isFull, slotLabel } from "../inventoryRules";
-import {
-  consumableEffect,
-  itemIcon,
-  type ConsumableEffect,
-  type IconCell,
-} from "../itemLooks";
+import { itemIcon, type IconCell } from "../itemLooks";
 import {
   FeedbackTone,
   InventoryAction,
@@ -47,7 +42,6 @@ const {
   equip,
   unequip,
   remove,
-  consume,
 } = useHeroInventory(() => props.heroId);
 
 const heroPath = computed(
@@ -131,21 +125,12 @@ const isConsumable = (item: InventoryItem) => consumables.value.includes(item);
 const isLocked = (item: InventoryItem) =>
   stale.value || (pendingItemId.value !== null && pendingItemId.value !== item.id);
 
-/** The burst on the hero: a new `key` plays it again. */
-const effect = ref<{ kind: ConsumableEffect | "equip"; key: number } | null>(null);
-function play(kind: ConsumableEffect | "equip") {
-  if (feedback.value?.tone !== FeedbackTone.SUCCESS) return;
-  effect.value = { kind, key: (effect.value?.key ?? 0) + 1 };
-}
+/** The burst on the hero once a piece is put on: a new key plays it again. */
+const effectKey = ref(0);
 
 async function onEquip(item: InventoryItem, slotId: string) {
   await equip(item, slotId);
-  play("equip");
-}
-
-async function onConsume(item: InventoryItem) {
-  await consume(item);
-  play(consumableEffect(item));
+  if (feedback.value?.tone === FeedbackTone.SUCCESS) effectKey.value++;
 }
 
 /** Double click: the obvious thing to do with the item, never its removal. */
@@ -153,8 +138,7 @@ function act(item: InventoryItem) {
   if (pendingItemId.value || stale.value) return;
   const actions = availableActions(item, isConsumable(item));
   const slot = defaultSlot(item, allItems.value);
-  if (actions.includes(InventoryAction.CONSUME)) void onConsume(item);
-  else if (actions.includes(InventoryAction.UNEQUIP)) void unequip(item);
+  if (actions.includes(InventoryAction.UNEQUIP)) void unequip(item);
   else if (actions.includes(InventoryAction.EQUIP) && slot) void onEquip(item, slot.id);
 }
 </script>
@@ -205,7 +189,7 @@ function act(item: InventoryItem) {
               :equipped="equipped"
               :label="`${hero?.name ?? 'The hero'}, wearing the equipment below`"
             >
-              <HeroEffect v-if="effect" :key="effect.key" :kind="effect.kind" />
+              <HeroEffect v-if="effectKey" :key="effectKey" />
             </EquippedHero>
           </DungeonHall>
           <ul class="hero-inventory__worn" aria-label="Equipment slots">
@@ -279,10 +263,9 @@ function act(item: InventoryItem) {
             @equip="(slotId) => onEquip(picked!, slotId)"
             @unequip="unequip(picked!)"
             @remove="remove(picked!)"
-            @consume="onConsume(picked!)"
           />
           <p v-else-if="!isEmpty" class="hero-inventory__status">
-            Pick an item to see what it does. A double click equips or uses it.
+            Pick an item to see what it does. A double click equips it.
           </p>
           <p
             class="hero-inventory__feedback"
