@@ -58,7 +58,7 @@ again and the server passes the expired turn. The hero is drawn with the Player 
 | `combatChoreography.ts`              | How each beat is staged: run in, strike, react, run back.    |
 | `components/CombatEffect.vue`        | Slash, claws, fireball, frost, heal, shield, smoke (CSS).    |
 | `components/CombatScene.vue`         | The room (dungeon tiles) and the fighters in their slots.    |
-| `components/CombatFighter.vue`       | One fighter: sprite, name, level, HP/mana gauges, numbers.   |
+| `components/CombatFighter.vue`       | One fighter: sprite, name, level, odds, gauges, numbers.     |
 | `components/CombatCommandPanel.vue`  | The parchment: party gauges, commands, last log line.        |
 | `components/CombatEffects.vue`       | The active buffs and debuffs of a hero, with the turns left. |
 
@@ -90,6 +90,16 @@ runs or shakes.
   out. The HP bar is green above 50 %, yellow above 20 %, then red (`hpTone`), on the
   board and in the party list alike. They follow the replayed `gauges`, not the snapshot.
 - **Name and level:** over every fighter still standing, e.g. `Cave Goblin Lv 3`.
+- **Odds:** badges over the name, sent by the service and never computed here. Over a
+  monster: a burst with its chance of a critical blow, a curved arrow with its chance to
+  dodge the blow of the active hero, a shield with the active hero's chance to dodge its
+  blow (`Critical 15%, dodge 8%, you dodge 6%` for screen readers, `describeOdds`). Over
+  a hero: the burst alone. A value the service does not send has no badge. During a
+  replay both dodge chances stay those of the hero who struck.
+- **XP:** a bar under the gauges of each hero of the panel, by `externalId`, and what a won
+  fight gave in the end-of-fight dialog: `+118 XP`, `Level up!`, or `XP on its way…` after
+  15 seconds. Read and followed by the Player feature (`useHeroProgress`); without an answer
+  the fight is played as usual.
 - **Items:** "Object" lists everything the hero carries, with what each item gives to this
   hero (`describeItem`, e.g. `+25 HP`).
 - **Blocked items:** greyed out beside a red cross, with the reason in words
@@ -117,7 +127,7 @@ light could no longer blend with the room. The camera (`combat-scene__camera`) i
 single isolated group; elements inside stack themselves (fighters by row, light at 800,
 effects at 900).
 
-The service adds critical hits (10 %, x1.5, `isCritical`) and dodges (`Missed`, 3 to
+The service adds critical hits (x1.5, `isCritical`; `criticalChance` per fighter) and dodges (`Missed`, 3 to
 20 % from the speed gap); the turn order of the round shows at the top
 (`CombatTurnOrder.vue`).
 
@@ -132,4 +142,6 @@ Giving a type its own animated sheet is one entry there.
 | Level     | File                               | What it proves                                                                              |
 | --------- | ---------------------------------- | ------------------------------------------------------------------------------------------- |
 | Unit      | `tests/combatRules.spec.ts`        | Active hero, targets per action, gauge replay, HP tones, item texts and block reasons, log. |
+| Component | `tests/CombatFighter.spec.ts`      | Gauges, name, level and odds over a fighter, label of a target.                             |
+| Component | `tests/CombatPageXp.spec.ts`       | XP in the panel and at the end of a fight: late, never there, level gained, defeat.         |
 | Component | `tests/CombatCommandPanel.spec.ts` | Commands, party gauges, item list, a blocked item deaf to clicks.                           |

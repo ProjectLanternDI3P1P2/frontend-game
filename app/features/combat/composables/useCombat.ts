@@ -268,8 +268,23 @@ export function useCombat(fightId: string) {
   /** Stages the events of the last action beat by beat, then settles on the new state. */
   async function replay(updated: FightResponse): Promise<void> {
     const nameOf = (id: string | null) => findCombatant(updated, id)?.name ?? "";
-    // Names and sprites of the new state; gauges still those before the action.
-    fight.value = { ...updated, activeCombatantId: shownTurnId.value };
+    const before = fight.value;
+    // Names and sprites of the new state; gauges still those before the action, and so are the
+    // dodge chances: the new ones are against the next hero, who is not playing yet.
+    fight.value = {
+      ...updated,
+      activeCombatantId: shownTurnId.value,
+      monsters: updated.monsters.map((monster) => {
+        const shown = before?.monsters.find(
+          (m) => m.combatantId === monster.combatantId,
+        );
+        return {
+          ...monster,
+          dodgeChance: shown?.dodgeChance ?? null,
+          heroDodgeChance: shown?.heroDodgeChance ?? null,
+        };
+      }),
+    };
 
     const context = {
       fight: updated,

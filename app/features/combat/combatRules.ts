@@ -95,6 +95,25 @@ export function targetsFor(
   }
 }
 
+/**
+ * The odds of a fighter in words, e.g. "Critical 15%, dodge 8%, you dodge 6%"; empty when
+ * none is known.
+ */
+export function describeOdds({
+  criticalChance,
+  dodgeChance,
+  heroDodgeChance,
+}: Pick<Combatant, "criticalChance" | "dodgeChance" | "heroDodgeChance">): string {
+  const words = [
+    criticalChance !== null && `critical ${criticalChance}%`,
+    dodgeChance !== null && `dodge ${dodgeChance}%`,
+    heroDodgeChance !== null && `you dodge ${heroDodgeChance}%`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export function canAfford(hero: Combatant, ability: Ability): boolean {
   return hero.mana >= ability.manaCost;
 }

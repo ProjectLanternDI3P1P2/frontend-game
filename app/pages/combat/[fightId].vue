@@ -13,6 +13,8 @@ import {
 } from "~/features/combat/combatRules";
 import { useCombat } from "~/features/combat/composables/useCombat";
 import { useMotionPreference } from "~/features/combat/composables/useMotionPreference";
+import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
+import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
 
 definePageMeta({ layout: "game" });
 useHead({ title: "Fight" });
@@ -56,6 +58,25 @@ const continueTo = computed(() =>
 const targetIds = computed(() => targets.value.map((c) => c.combatantId));
 const { reduced: reducedMotion, toggle: toggleMotion } = useMotionPreference();
 
+// --- XP of the party -------------------------------------------------------------------------
+
+const { progress, isLate, refresh, followCombat } = useHeroProgress();
+const heroIds = computed(() => fight.value?.heroes.map((h) => h.externalId) ?? []);
+watch(status, (value) => {
+  if (value === "ready" && !isOver.value) void refresh(heroIds.value);
+});
+
+/** What the won fight gave to each hero; null until Leaderboard has credited it. */
+const xpGains = computed(() =>
+  (fight.value?.heroes ?? []).map(({ externalId, name }) => {
+    const xp = progress.value[externalId];
+    const gained = xp?.lastCombatId === fight.value?.fightId ? xp?.lastCombatXp : null;
+    // More XP won than the level now holds: the fight crossed its threshold.
+    const isLevelUp = Boolean(gained && gained > xp!.xpIntoLevel);
+    return { externalId, name, xp, gained, isLevelUp };
+  }),
+);
+
 /** The end-of-fight dialog takes the focus, on its only way out. */
 const continueLink = ref<{ $el: HTMLElement } | null>(null);
 const showOutcome = computed(() => isOver.value && !busy.value);
@@ -63,6 +84,8 @@ watch(
   showOutcome,
   async (shown) => {
     if (!shown) return;
+    if (fight.value?.status === "Victory")
+      void followCombat(fight.value.fightId, heroIds.value);
     await nextTick();
     continueLink.value?.$el.focus();
   },
@@ -122,6 +145,7 @@ onMounted(() => combat.start());
         <CombatCommandPanel
           :fight="fight"
           :gauges="gauges"
+          :progress="progress"
           :hero="hero"
           :shown-turn-id="shownTurnId"
           :step="step"
@@ -155,6 +179,23 @@ onMounted(() => combat.start());
             {{ fight.heroes.filter((h) => !h.isKnockedOut).length }} /
             {{ fight.heroes.length }} heroes standing after {{ fight.round }} rounds.
           </p>
+          <div
+            v-if="fight.status === 'Victory'"
+            class="combat-page__xp"
+            aria-live="polite"
+          >
+            <div v-for="gain in xpGains" :key="gain.externalId">
+              <template v-if="gain.xp || isLate">
+                <p>
+                  <strong>{{ gain.name }}</strong>
+                  <template v-if="gain.gained"> +{{ gain.gained }} XP</template>
+                  <template v-else-if="isLate"> XP on its way…</template>
+                  <strong v-if="gain.isLevelUp"> Level up!</strong>
+                </p>
+                <HeroXpBar v-if="gain.xp" :progress="gain.xp" compact />
+              </template>
+            </div>
+          </div>
           <NuxtLink ref="continueLink" :to="continueTo" class="combat-page__continue">
             Continue
           </NuxtLink>
@@ -293,6 +334,12 @@ onMounted(() => combat.start());
     &--defeat h1 {
       color: var(--palette-blood-600);
     }
+  }
+
+  &__xp {
+    display: grid;
+    gap: var(--space-2);
+    inline-size: 100%;
   }
 
   &__continue {

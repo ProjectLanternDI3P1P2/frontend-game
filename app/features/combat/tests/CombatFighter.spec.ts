@@ -24,6 +24,9 @@ const combatant = (side: Combatant["side"]): Combatant => ({
   attack: 10,
   defense: 5,
   speed: 5,
+  criticalChance: null,
+  dodgeChance: null,
+  heroDodgeChance: null,
   isDefending: false,
   effects: [],
   isKnockedOut: false,
@@ -40,11 +43,19 @@ const combatant = (side: Combatant["side"]): Combatant => ({
 
 const mountFighter = (
   side: Combatant["side"],
-  { hp = 50, mana = 0, isTurn = false, isTargetable = false } = {},
+  {
+    hp = 50,
+    mana = 0,
+    isTurn = false,
+    isTargetable = false,
+    criticalChance = null as number | null,
+    dodgeChance = null as number | null,
+    heroDodgeChance = null as number | null,
+  } = {},
 ) =>
   mount(CombatFighter, {
     props: {
-      combatant: combatant(side),
+      combatant: { ...combatant(side), criticalChance, dodgeChance, heroDodgeChance },
       sprite: side === "Hero" ? HERO_BOX : monsterSprite("cave-goblin"),
       hp,
       mana,
@@ -109,5 +120,76 @@ describe("CombatFighter", () => {
     expect(target.attributes("aria-label")).toBe(
       "Target Cave Goblin, level 3, 50 of 50 HP",
     );
+  });
+
+  describe("odds", () => {
+    const both = { criticalChance: 15, dodgeChance: 8 };
+    const all = { ...both, heroDodgeChance: 6 };
+    const badges = (...args: Parameters<typeof mountFighter>) =>
+      mountFighter(...args)
+        .findAll(".combat-fighter__odd")
+        .map((badge) => badge.text());
+
+    it("shows both over a monster, critical first, and says them in words", () => {
+      const odds = mountFighter("Monster", both).get(".combat-fighter__odds");
+
+      expect(badges("Monster", both)).toEqual(["15%", "8%"]);
+      expect(odds.attributes("role")).toBe("img");
+      expect(odds.attributes("aria-label")).toBe("Critical 15%, dodge 8%");
+    });
+
+    it.each([
+      [{ criticalChance: 15 }, "15%", "Critical 15%"],
+      [{ dodgeChance: 8 }, "8%", "Dodge 8%"],
+      [{ criticalChance: 0 }, "0%", "Critical 0%"],
+      [{ heroDodgeChance: 6 }, "6%", "You dodge 6%"],
+    ])("shows the only one known: %o", (known, badge, words) => {
+      expect(badges("Monster", known)).toEqual([badge]);
+      expect(
+        mountFighter("Monster", known)
+          .get(".combat-fighter__odds")
+          .attributes("aria-label"),
+      ).toBe(words);
+    });
+
+    it.each([
+      ["a monster without any", "Monster", {}],
+      ["a hero without any", "Hero", {}],
+      ["a monster knocked out", "Monster", { ...all, hp: 0 }],
+      ["a hero knocked out", "Hero", { criticalChance: 10, hp: 0 }],
+    ] as const)("shows none over %s", (_, side, options) => {
+      expect(mountFighter(side, options).find(".combat-fighter__odds").exists()).toBe(
+        false,
+      );
+    });
+
+    it("adds the hero's chance to dodge a monster as a third badge", () => {
+      const odds = mountFighter("Monster", all).get(".combat-fighter__odds");
+
+      expect(badges("Monster", all)).toEqual(["15%", "8%", "6%"]);
+      expect(odds.attributes("aria-label")).toBe(
+        "Critical 15%, dodge 8%, you dodge 6%",
+      );
+    });
+
+    it("shows its critical chance over a hero, for the eye only like its name", () => {
+      const hero = mountFighter("Hero", { criticalChance: 10, isTurn: true });
+      const label = hero.get(".combat-fighter__label");
+
+      expect(badges("Hero", { criticalChance: 10 })).toEqual(["10%"]);
+      expect(label.get(".combat-fighter__odds").attributes("aria-label")).toBe(
+        "Critical 10%",
+      );
+      expect(label.attributes("aria-hidden")).toBe("true");
+      expect(label.find(".combat-fighter__marker").exists()).toBe(true);
+    });
+
+    it("says them on a target, whose label replaces its content", () => {
+      const target = mountFighter("Monster", { ...all, isTargetable: true });
+
+      expect(target.attributes("aria-label")).toBe(
+        "Target Cave Goblin, level 3, 50 of 50 HP, Critical 15%, dodge 8%, you dodge 6%",
+      );
+    });
   });
 });

@@ -26,6 +26,9 @@ const combatant = (id: string, side: Combatant["side"], hp = 50): Combatant => (
   attack: 10,
   defense: 5,
   speed: 5,
+  criticalChance: null,
+  dodgeChance: null,
+  heroDodgeChance: null,
   isDefending: false,
   effects: [],
   isKnockedOut: hp === 0,
@@ -150,6 +153,47 @@ describe("useCombat", () => {
       expect(combat.gauges.value.aldric?.hp).toBe(38);
       expect(combat.log.value).toContain("goblin attacks aldric.");
       expect(combat.hero.value?.combatantId).toBe("aldric");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the dodge chances of the hero who struck until the replay is over", async () => {
+    vi.useFakeTimers();
+    try {
+      const monsters = (dodgeChance: number) => [
+        {
+          ...combatant("goblin", "Monster"),
+          dodgeChance,
+          heroDodgeChance: dodgeChance - 2,
+        },
+      ];
+      const event = { sequence: 1, turn: 1, amount: 0, label: null, isCritical: false };
+      vi.mocked(api.fetchFight).mockResolvedValue(fight({ monsters: monsters(8) }));
+      vi.mocked(api.submitFightAction).mockResolvedValue(
+        fight({
+          turn: 2,
+          monsters: monsters(20),
+          events: [
+            { ...event, type: "Attacked", actorId: "aldric", targetId: "goblin" },
+          ],
+        }),
+      );
+      const combat = scope.run(() => useCombat("f"))!;
+      await combat.start();
+      const shown = () => {
+        const goblin = combat.fight.value?.monsters[0];
+        return [goblin?.dodgeChance, goblin?.heroDodgeChance];
+      };
+
+      const action = combat.defend();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(combat.fight.value?.turn).toBe(2);
+      expect(shown()).toEqual([8, 6]);
+
+      await vi.advanceTimersByTimeAsync(5000);
+      await action;
+      expect(shown()).toEqual([20, 18]);
     } finally {
       vi.useRealTimers();
     }
