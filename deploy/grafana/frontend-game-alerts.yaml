@@ -1,0 +1,189 @@
+# ADR-FE-019: Grafana alert rules for the game client, on Loki.
+#
+# Grafana file provisioning. Set LOKI_UID to the uid of the Loki data source and adjust the
+# stream selector (here `{container=~".*frontend-game.*"}`) to the platform's collector.
+# Written against the log shape of docs/container-logging.md; not yet loaded into a live
+# Grafana. Import it in a test folder and check each query against real data before
+# routing the alerts to a pager.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: frontend-game
+    folder: Frontend game
+    interval: 1m
+    rules:
+      - uid: fg-run-start-success
+        title: "Run start success below 98 %"
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+          service: frontend-game
+        annotations:
+          summary: "Fewer than 98 % of lobby-to-dungeon starts succeed over 1 h."
+          runbook: "Check Player and Dungeon health, compare failures by version, roll back the release if it correlates with a deploy (ADR-FE-019)."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: ${LOKI_UID}
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({container=~".*frontend-game.*"} | json | service="frontend-game" | origin="browser" | properties_name="journey.run-start" | properties_rating="started" [1h])) / sum(count_over_time({container=~".*frontend-game.*"} | json | service="frontend-game" | origin="browser" | properties_name="journey.run-start" [1h]))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: lt, params: [0.98] }
+      - uid: fg-retry-surge
+        title: "Gateway retries tripled against last week"
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          service: frontend-game
+        annotations:
+          summary: "Automatic retries are three times more frequent than a week ago: a backend is degraded and the retries hide it."
+          runbook: "Group the retries by cause on the dashboard, then open an incident with the owning squad (ADR-FE-017, ADR-FE-019)."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: ${LOKI_UID}
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({container=~".*frontend-game.*"} | json | service="frontend-game" | origin="browser" | properties_name="gateway.retry" [15m])) > 10 and sum(count_over_time({container=~".*frontend-game.*"} | json | service="frontend-game" | origin="browser" | properties_name="gateway.retry" [15m])) / (sum(count_over_time({container=~".*frontend-game.*"} | json | service="frontend-game" | origin="browser" | properties_name="gateway.retry" [15m] offset 7d)) + 1) > 3'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      - uid: fg-browser-errors
+        title: "Browser errors above 10 per 15 min"
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          service: frontend-game
+        annotations:
+          summary: "More than 10 browser errors in 15 minutes."
+          runbook: "Group by version and name on the dashboard; roll back if a new version appears (ADR-FE-013)."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: ${LOKI_UID}
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({container=~".*frontend-game.*"} | json | service="frontend-game" | origin="browser" | properties_eventType="browser-error" [15m]))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [10] }
+      - uid: fg-lcp-p75
+        title: "LCP p75 above 2.5 s"
+        condition: C
+        for: 30m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+          service: frontend-game
+        annotations:
+          summary: "Largest Contentful Paint at the 75th percentile exceeds the 2.5 s budget."
+          runbook: "Find the route and version, then act on bundle size or the screen (ADR-FE-014)."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: ${LOKI_UID}
+            model:
+              refId: A
+              queryType: instant
+              expr: 'quantile_over_time(0.75, {container=~".*frontend-game.*"} | json | service="frontend-game" | origin="browser" | properties_eventType="web-vital" | properties_name="LCP" | unwrap properties_value [6h])'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [2500] }
+      - uid: fg-server-exceptions
+        title: "Frontend server exceptions"
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+          service: frontend-game
+        annotations:
+          summary: "The Nuxt Node server logged an exception."
+          runbook: "Read the exception type in the logs and page the frontend owner (docs/container-logging.md)."
+        data:
+          - refId: A
+            relativeTimeRange: { from: 3600, to: 0 }
+            datasourceUid: ${LOKI_UID}
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({container=~".*frontend-game.*"} | json | service="frontend-game" | origin="server" | level=~"error|fatal" [15m]))'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0] }

@@ -9,8 +9,7 @@
 		<source src="${url.resourcesPath}/video/dungeon-party-loop.webm" type="video/webm" />
 	</video>
 	<div class="auth__side auth__side--left">
-		<p class="auth__eyebrow">LANTERN · SECURE ACCESS</p>
-		<h1 class="auth__title">LANTERN</h1>
+		<h1 class="auth__title">Project Lantern</h1>
 		<h3 class="auth__tagline">Build your party, descend into the dungeon, return a legend.</h3>
 		<div class="auth__gallery">
 			<div class="auth__gallery-item">
@@ -26,7 +25,6 @@
 				<span class="auth__gallery-label">Mage</span>
 			</div>
 		</div>
-		<h5 class="auth__caption">Keycloak theme customized for Lantern</h5>
 	</div>
 
 	<@layout.registrationLayout displayMessage=messagesPerField.exists('global') displayRequiredFields=true; section>
@@ -38,8 +36,7 @@
 			</#if>
 		<#elseif section = "form">
 			<div class="auth-form__header">
-				<p class="auth-form__eyebrow">REGISTER</p>
-				<h1 class="auth-form__title">CREATE YOUR ACCOUNT</h1>
+				<h1 class="auth-form__title">Create your account</h1>
 				<p class="auth-form__description">One account for all your heroes and games.</p>
 			</div>
 			<div id="kc-form" class="auth-form">
@@ -126,7 +123,7 @@
 
 						<div id="kc-form-options" class="auth-form__footer">
 							<a class="auth-form__back-link" href="${url.loginUrl}">${msg("backToLogin")}</a>
-							<h5 class="auth-form__security-note">Secured by Keycloak · auth.lantern.gg</h5>
+							<h5 class="auth-form__security-note">Secured by Keycloak</h5>
 						</div>
 					</div>
 				</form>

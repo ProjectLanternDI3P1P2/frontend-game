@@ -1,4 +1,5 @@
 const recordSeparator = "\u001e";
+const keepAliveIntervalMs = 15_000;
 
 /** Waits before each attempt to open a lost connection again. */
 const RECONNECT_DELAYS_MS = [0, 1000, 2000, 5000, 10000] as const;
@@ -73,6 +74,9 @@ export class SignalRHubClient {
     this.closedOnPurpose = true;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
+    for (const completion of this.completions.values())
+      completion.reject(new SignalRHubError("SignalR disconnected."));
+    this.completions.clear();
     this.socket?.close();
     this.socket = null;
     this.connecting = null;
@@ -81,7 +85,7 @@ export class SignalRHubClient {
 
   private async connect(): Promise<void> {
     this.closedOnPurpose = false;
-    if (this.socket?.readyState === WebSocket.OPEN) return;
+    if (!this.connecting && this.socket?.readyState === WebSocket.OPEN) return;
     this.connecting ??= this.openWebSocket();
     try {
       await this.connecting;
@@ -111,6 +115,7 @@ export class SignalRHubClient {
     await new Promise<void>((resolve, reject) => {
       const socket = new WebSocket(toWebSocketUrl(this.hubUrl, connectionToken, token));
       let handshaken = false;
+      let keepAlive: ReturnType<typeof setInterval> | undefined;
       socket.addEventListener("open", () =>
         socket.send(`{"protocol":"json","version":1}${recordSeparator}`),
       );
@@ -120,9 +125,18 @@ export class SignalRHubClient {
           .filter(Boolean)) {
           const message = JSON.parse(payload) as HubMessage;
           if (!handshaken) {
+            if (message.error) {
+              socket.close();
+              reject(new SignalRHubError(message.error));
+              return;
+            }
             handshaken = true;
-            if (message.error) reject(new SignalRHubError(message.error));
-            else resolve();
+            keepAlive = setInterval(() => {
+              if (this.socket === socket && socket.readyState === WebSocket.OPEN) {
+                socket.send(`{"type":6}${recordSeparator}`);
+              }
+            }, keepAliveIntervalMs);
+            resolve();
           } else {
             this.dispatch(message);
           }
@@ -132,7 +146,10 @@ export class SignalRHubClient {
         reject(new SignalRHubError("SignalR connection failed.")),
       );
       socket.addEventListener("close", () => {
-        if (this.socket === socket) this.socket = null;
+        clearInterval(keepAlive);
+        if (!handshaken) reject(new SignalRHubError("SignalR handshake interrupted."));
+        if (this.socket !== socket) return;
+        this.socket = null;
         for (const completion of this.completions.values())
           completion.reject(
             new SignalRHubError(

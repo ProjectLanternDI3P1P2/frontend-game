@@ -18,6 +18,12 @@ export interface HeroClassOption {
   label: string;
   description: string;
   baseHealth: number;
+  /**
+   * HP and mana of a new hero of this class: null for an unknown class, absent on older
+   * Player versions.
+   */
+  startingHealth?: number | null;
+  startingMana?: number | null;
 }
 
 export interface HeroSummary {
@@ -33,6 +39,17 @@ export interface HeroSummary {
   appearance?: HeroAppearance;
   /** Open session holding the hero, if any: a lobby can be closed, a running dungeon cannot. */
   activeSession?: HeroActiveSession | null;
+}
+
+/** XP of a hero, as computed by Leaderboard: `GET leaderboard/heroes/progress`. */
+export interface HeroProgress {
+  heroId: string;
+  level: number;
+  xpIntoLevel: number;
+  xpForNextLevel: number;
+  /** The last fight credited and its XP; both null for a hero without XP. */
+  lastCombatId: string | null;
+  lastCombatXp: number | null;
 }
 
 /** The open session a hero is engaged in (see `isOpenSessionState`). */
@@ -101,6 +118,10 @@ export interface HeroSheet {
   createdAt: string;
   attributes: HeroAttributes;
   maximumHealth: number;
+  /** Grow with the level, like the health; absent on older Player versions. */
+  maximumMana?: number;
+  attack?: number;
+  speed?: number;
   abilities: HeroAbility[];
   appearance?: HeroAppearance;
 }

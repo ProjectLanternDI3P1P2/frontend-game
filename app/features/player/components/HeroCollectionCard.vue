@@ -1,12 +1,24 @@
 <script setup lang="ts">
-import type { HeroSummary } from "../types";
-import HeroPortraitPlaceholder from "./HeroPortraitPlaceholder.vue";
+import type { HeroProgress, HeroSummary } from "../types";
+import DungeonHall from "~/components/DungeonHall.vue";
+import HeroSprite from "./HeroSprite.vue";
+import HeroXpBar from "./HeroXpBar.vue";
 
 const props = defineProps<{
   hero: HeroSummary;
+  progress?: HeroProgress;
   selected?: boolean;
   to: string;
 }>();
+
+/** The level of Leaderboard when it answered, Player's otherwise: never both. */
+const label = computed(() => {
+  const { name, level } = props.hero;
+  const xp = props.progress;
+  return xp
+    ? `View ${name}'s hero sheet, level ${xp.level}, ${xp.xpIntoLevel} / ${xp.xpForNextLevel} XP`
+    : `View ${name}'s hero sheet, level ${level}`;
+});
 
 const createdAt = computed(() => {
   if (!props.hero.createdAt) return null;
@@ -29,23 +41,29 @@ const createdAt = computed(() => {
       'hero-collection-card--engaged': hero.isEngagedInActiveSession,
     }"
     :to="to"
-    :aria-label="`View ${hero.name}'s hero sheet`"
+    :aria-label="label"
   >
-    <span class="hero-collection-card__flag">
-      {{ selected ? "Selected" : hero.isEngagedInActiveSession ? "In session" : "" }}
-    </span>
-    <span class="hero-collection-card__portrait">
-      <HeroPortraitPlaceholder
+    <DungeonHall class="hero-collection-card__portrait">
+      <HeroSprite
         :class-code="hero.classCode"
         :appearance="hero.appearance"
+        :scale="3"
         :label="`${hero.name} portrait`"
       />
+    </DungeonHall>
+    <span
+      v-if="selected || hero.isEngagedInActiveSession"
+      class="hero-collection-card__flag"
+    >
+      {{ selected ? "Selected" : "In session" }}
     </span>
     <span class="hero-collection-card__name">{{ hero.name }}</span>
     <span class="hero-collection-card__class">{{ hero.classCode }}</span>
     <span class="hero-collection-card__details">
-      Level {{ hero.level }} · {{ hero.maximumHealth }} HP
+      <template v-if="!progress">Level {{ hero.level }}, </template
+      >{{ hero.maximumHealth }} HP
     </span>
+    <HeroXpBar v-if="progress" :progress="progress" compact />
     <span class="hero-collection-card__created">{{
       createdAt ? `Created ${createdAt}` : "Created —"
     }}</span>
@@ -57,78 +75,75 @@ const createdAt = computed(() => {
   position: relative;
   display: grid;
   min-width: 0;
-  min-height: 10.25rem;
   align-content: start;
-  gap: var(--space-1);
-  border: 1px solid var(--color-border-subtle);
-  padding: var(--space-3);
+  padding-bottom: var(--space-4);
   background: var(--color-surface-raised);
+  box-shadow: var(--frame-subtle);
   color: var(--color-text-primary);
   text-decoration: none;
-  transition:
-    border-color var(--duration-fast) var(--easing-standard),
-    background-color var(--duration-fast) var(--easing-standard);
+  transition: background-color var(--duration-fast) var(--easing-standard);
 
   &:hover {
-    border-color: var(--color-accent-strong);
-    background: var(--color-surface-base);
+    background: var(--color-surface-overlay);
+    box-shadow: var(--frame-strong);
+    color: var(--color-text-primary);
   }
 
-  &--selected {
-    border-color: var(--color-accent);
-    box-shadow: var(--shadow-gold);
+  &--selected,
+  &--selected:hover {
+    box-shadow: var(--frame-accent);
   }
 
-  &--engaged:not(&--selected) {
-    border-color: var(--color-arcane);
+  &:focus-visible {
+    outline-offset: 5px;
   }
 
-  &__flag {
-    min-height: 1rem;
-    color: var(--color-text-highlight);
-    font-size: 0.625rem;
-    font-weight: var(--font-weight-bold);
-    letter-spacing: 0.12em;
-    line-height: 1;
-    text-transform: uppercase;
+  > span {
+    padding-inline: var(--space-4);
   }
 
   &__portrait {
-    display: grid;
-    min-height: 5.5rem;
-    margin-block: var(--space-1) var(--space-2);
-    place-items: center;
-    background: var(--color-surface-overlay);
+    --hall-pixel: 3px;
+    --hall-floor: 18;
+
+    height: 10.5rem;
+    margin-bottom: var(--space-3);
+    padding-bottom: 0.75rem;
+  }
+
+  > .hero-collection-card__flag {
+    position: absolute;
+    top: var(--space-2);
+    left: var(--space-2);
+    padding: 0 var(--space-2);
+    background: var(--color-arcane);
+    color: var(--color-text-inverse);
+    font-family: var(--font-family-display);
+  }
+
+  &--selected > .hero-collection-card__flag {
+    background: var(--color-accent);
   }
 
   &__name {
     overflow: hidden;
-    color: var(--color-text-primary);
     font-family: var(--font-family-display);
-    font-size: var(--font-size-md);
-    font-weight: var(--font-weight-bold);
+    font-size: var(--font-size-lg);
+    line-height: var(--line-height-tight);
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  &__class,
-  &__details,
-  &__created {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-xs);
-    line-height: var(--line-height-tight);
   }
 
   &__class {
     text-transform: capitalize;
   }
 
-  &__details {
-    margin-top: var(--space-1);
-  }
-
+  &__class,
+  &__details,
   &__created {
-    margin-top: auto;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    line-height: 1.45;
   }
 }
 </style>

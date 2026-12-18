@@ -11,10 +11,11 @@ import {
   type CapacityUsage,
   type InventoryFeedback,
   type InventoryItem,
+  type InventoryItemEffect,
   type InventoryItemStat,
   type InventorySlot,
 } from "./types";
-import { ItemRarity, ProgressTone } from "~/shared/ui/ui.types";
+import { ItemRarity } from "~/shared/ui/ui.types";
 import { GatewayError } from "~/shared/utils/gateway";
 
 /** Machine-readable code returned by Reward when the bag is full. */
@@ -50,20 +51,31 @@ export function slotLabel(slotName: string): string {
   return sentence.charAt(0).toUpperCase() + sentence.slice(1);
 }
 
-/** Actions the screen offers for one item. A reserved item offers none. */
+/** Out of a fight only these effects apply: vials and regeneration need turns. */
+export function worksOutOfFight(item: InventoryItem): boolean {
+  return (item.effects ?? []).some(({ effect }) =>
+    ["RESTORE_HP", "RESTORE_MANA"].includes(effect),
+  );
+}
+
+/**
+ * Actions the screen offers for one item. A reserved item offers none. A potion is drunk in
+ * a run only: the HP are not kept outside. An item this hero cannot equip is not offered.
+ */
 export function availableActions(
   item: InventoryItem,
   isConsumable: boolean,
+  inRun = false,
 ): InventoryAction[] {
   if (item.isReserved) return [];
-  if (isConsumable) {
-    return item.quantity > 0
-      ? [InventoryAction.CONSUME, InventoryAction.REMOVE]
+  if (isConsumable)
+    return inRun && worksOutOfFight(item)
+      ? [InventoryAction.DRINK, InventoryAction.REMOVE]
       : [InventoryAction.REMOVE];
-  }
   if (item.isEquipped) return [InventoryAction.UNEQUIP];
   const actions: InventoryAction[] = [];
-  if ((item.compatibleSlots ?? []).length > 0) actions.push(InventoryAction.EQUIP);
+  if ((item.compatibleSlots ?? []).length > 0 && !item.equipBlockReason)
+    actions.push(InventoryAction.EQUIP);
   actions.push(InventoryAction.REMOVE);
   return actions;
 }
@@ -84,12 +96,6 @@ export function defaultSlot(
   return compatible.find((slot) => !occupied.has(slot.id)) ?? compatible[0]!;
 }
 
-/** A full bag is shown in danger, a nearly full one (≥ 80 %) as a warning. */
-export function capacityTone(usage: CapacityUsage): ProgressTone {
-  if (usage.limit <= 0 || usage.used >= usage.limit) return ProgressTone.DANGER;
-  return usage.used / usage.limit >= 0.8 ? ProgressTone.ARCANE : ProgressTone.SUCCESS;
-}
-
 export function isFull(usage: CapacityUsage): boolean {
   return usage.used >= usage.limit;
 }
@@ -98,7 +104,7 @@ const SUCCESS_MESSAGES: Record<InventoryAction, (name: string) => string> = {
   [InventoryAction.EQUIP]: (name) => `${name} is now equipped.`,
   [InventoryAction.UNEQUIP]: (name) => `${name} is back in the bag.`,
   [InventoryAction.REMOVE]: (name) => `${name} was removed from the inventory.`,
-  [InventoryAction.CONSUME]: (name) => `${name} was used.`,
+  [InventoryAction.DRINK]: (name) => `${name} was drunk.`,
 };
 
 export function successFeedback(
@@ -188,6 +194,25 @@ export function statLabel(stat: InventoryItemStat): string {
   const sign = stat.value < 0 ? "−" : "+";
   const unit = stat.type === "PERCENT" ? "%" : "";
   return `${name} ${sign}${Math.abs(stat.value)}${unit}`;
+}
+
+const EFFECT_LABELS: Record<string, (amount: string) => string> = {
+  RESTORE_HP: (amount) => `Restores ${amount} HP`,
+  RESTORE_MANA: (amount) => `Restores ${amount} MP`,
+  REGEN_HP: (amount) => `+${amount} HP per turn`,
+  BUFF_ATTACK: (amount) => `+${amount} attack`,
+  BUFF_DEFENSE: (amount) => `+${amount} defense`,
+};
+
+/** "Restores 25% HP", "+20% attack for 3 turns"; null for an effect the screen does not know. */
+export function effectLabel(effect: InventoryItemEffect): string | null {
+  const label = EFFECT_LABELS[effect.effect];
+  if (!label) return null;
+  const turns = effect.durationTurns;
+  const duration = turns > 0 ? ` for ${turns} turn${turns === 1 ? "" : "s"}` : "";
+  return (
+    label(`${effect.value}${effect.valueType === "PERCENT" ? "%" : ""}`) + duration
+  );
 }
 
 /** Explains why the loot of a chest could not be put in the hero's bag. */

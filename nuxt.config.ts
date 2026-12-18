@@ -19,6 +19,10 @@ export default defineNuxtConfig({
   // ADR-FE-003: every non-default route declares its rendering mode here and is
   // justified in docs/rendering-modes.md.
   routeRules: {
+    // The game requires a sign-in and has no SEO value: ask every crawler to stay
+    // out, whatever the route. The public site's robots.txt disallows /game/ too.
+    "/**": { headers: { "x-robots-tag": "noindex, nofollow" } },
+
     // Authentication is restored from sessionStorage by Keycloak in the browser.
     // The root route stays static so its shell remains readable before hydration.
     "/": { ssr: false },
@@ -79,7 +83,17 @@ export default defineNuxtConfig({
     baseURL: process.env.NUXT_APP_BASE_URL || "/game/",
     head: {
       htmlAttrs: { lang: "en" },
-      meta: [{ name: "viewport", content: "width=device-width, initial-scale=1" }],
+      meta: [
+        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { name: "theme-color", content: "#18141d" },
+      ],
+      link: [
+        {
+          rel: "icon",
+          type: "image/png",
+          href: `${process.env.NUXT_APP_BASE_URL || "/game/"}favicon.png`,
+        },
+      ],
     },
   },
 
@@ -103,6 +117,8 @@ export default defineNuxtConfig({
       keycloakRealm: "lantern",
       keycloakClientId: "lantern-public",
       siteUrl: "",
+      // The public site: the root of the same origin in production.
+      publicSiteUrl: "/",
     },
   },
 

@@ -1,0 +1,224 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
+import DungeonPage from "~/pages/dungeon/[runId].vue";
+import UiButton from "~/shared/ui/UiButton.vue";
+import UiIconButton from "~/shared/ui/UiIconButton.vue";
+import UiModal from "~/shared/ui/UiModal.vue";
+import { FeedbackTone, type InventoryFeedback } from "../types";
+
+const move = vi.fn();
+const drinkPotion = vi.fn();
+const getInventory = vi.fn();
+const movementBlocked = ref(false);
+const lyra = { heroId: "lyra", currentHp: 57, currentMana: null };
+const run = ref();
+
+const potion = {
+  id: "potion",
+  type: "POTION",
+  name: "Health potion",
+  rarity: "Common",
+  state: "AVAILABLE",
+  quantity: 2,
+  isEquipped: false,
+  isReserved: false,
+  effects: [{ effect: "RESTORE_HP", valueType: "FLAT", value: 25, durationTurns: 0 }],
+};
+
+vi.mock("../api/inventoryApi", () => ({ useInventoryApi: () => ({ getInventory }) }));
+vi.mock("../api/marketplaceApi", () => ({
+  useMarketplaceApi: () => ({ listActiveListings: vi.fn().mockResolvedValue([]) }),
+}));
+vi.mock("~/features/player/api/playerApi", () => ({
+  usePlayerApi: () => ({
+    getHeroSheet: async () => ({ id: "lyra", name: "Lyra", maximumHealth: 99 }),
+  }),
+}));
+vi.mock("~/features/dungeon/audio/useDungeonAudio", () => ({
+  useDungeonAudio: () => ({ startAmbience: vi.fn(), stopAmbience: vi.fn() }),
+}));
+vi.mock("~/features/dungeon/composables/useBoardViewport", () => ({
+  useBoardViewport: () => ({}),
+}));
+vi.mock("~/features/dungeon/composables/useDungeonExplorer", () => ({
+  useDungeonExplorer: () => ({
+    run,
+    loaded: ref({ floor: { rooms: [] } }),
+    status: ref("ready"),
+    visitedRoomIds: ref([]),
+    party: ref([]),
+    notice: ref(null),
+    encounter: ref(null),
+    chestLoot: ref(null),
+    unconfirmedDrinks: ref([]),
+    movementBlocked,
+    start: vi.fn(),
+    dispose: vi.fn(),
+    drinkPotion,
+    move,
+  }),
+}));
+
+beforeEach(() => {
+  movementBlocked.value = false;
+  run.value = {
+    status: "active",
+    currentFloor: 0,
+    floorCount: 1,
+    turn: 0,
+    combatEnabled: true,
+    heroes: [{ heroId: "aldric", currentHp: 3, currentMana: 3 }, lyra],
+  };
+  getInventory.mockResolvedValue({ heroId: "lyra", items: [], consumables: [potion] });
+  for (const [name, value] of Object.entries({
+    ref,
+    computed,
+    watch,
+    onBeforeUnmount,
+    onMounted,
+    nextTick,
+    definePageMeta: vi.fn(),
+    useNuxtApp: () => ({}),
+    useRuntimeConfig: () => ({}),
+    useRouter: () => ({}),
+    useHead: vi.fn(),
+    useRoute: () => ({ params: { runId: "run-1" }, query: {} }),
+  }))
+    vi.stubGlobal(name, value);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+  document.body.replaceChildren();
+});
+
+async function startDungeon(selected: string | null = "lyra") {
+  const page = mount(DungeonPage, {
+    attachTo: document.body,
+    global: {
+      components: { UiButton, UiIconButton, UiModal },
+      stubs: {
+        DungeonViewport: true,
+        DungeonMinimap: true,
+        DungeonControls: true,
+        NuxtLink: true,
+        AudioMuteToggle: true,
+        SelectedHeroXp: true,
+        EquippedHero: true,
+      },
+    },
+  });
+  page.getComponent(SelectedHeroXp).vm.$emit("selected", selected);
+  await flushPromises();
+  return { page, board: page.get('[role="application"]') };
+}
+
+const bag = () => document.querySelector('dialog[aria-label="Inventory"]');
+const bagButton = (label: string) =>
+  [...bag()!.querySelectorAll("button")].find(
+    (button) => button.textContent.trim() === label,
+  )!;
+
+describe("The bag in the dungeon", () => {
+  it("opens on the button with the bag and the gauges of the own hero", async () => {
+    const { page } = await startDungeon();
+    await page.get('[aria-keyshortcuts="I"]').trigger("click");
+    await flushPromises();
+
+    expect(getInventory).toHaveBeenCalledWith("lyra", expect.any(AbortSignal));
+    expect(bag()!.querySelector("header")!.textContent).toContain("HP 57 / 99");
+    expect(bag()!.textContent).toContain("Your next fight uses this equipment.");
+    expect(bag()!.querySelector("a, nuxt-link-stub")).toBeNull();
+    expect(page.get(".dungeon-page").attributes("inert")).toBeDefined();
+    page.unmount();
+  });
+
+  it("opens on I, blocks the board, and gives the focus back on Escape", async () => {
+    const { page, board } = await startDungeon();
+    for (const ignored of [
+      { ctrlKey: true },
+      { altKey: true },
+      { metaKey: true },
+      { isComposing: true },
+      { repeat: true },
+    ])
+      await board.trigger("keydown", { code: "KeyI", ...ignored });
+    expect(bag()).toBeNull();
+
+    await board.trigger("keydown", { code: "KeyI" });
+    await flushPromises();
+    expect(document.activeElement).toBe(bag());
+    await board.trigger("keydown", { code: "ArrowRight" });
+    await board.trigger("keydown", { code: "KeyB" });
+    expect(move).not.toHaveBeenCalled();
+    expect(document.querySelectorAll("dialog")).toHaveLength(1);
+
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await flushPromises();
+    expect(bag()).toBeNull();
+    expect(document.activeElement).toBe(board.element);
+    page.unmount();
+  });
+
+  it.each([
+    ["no hero is selected", null, {}],
+    ["the hero is not in the run", "other", {}],
+    ["the run has no fights", "lyra", { combatEnabled: false }],
+  ])("has no button and no key when %s", async (_, selected, changes) => {
+    run.value = { ...run.value, ...changes };
+    const { page, board } = await startDungeon(selected);
+
+    expect(page.find('[aria-keyshortcuts="I"]').exists()).toBe(false);
+    await board.trigger("keydown", { code: "KeyI" });
+    expect(bag()).toBeNull();
+    expect(page.get(".dungeon-page").attributes("inert")).toBeUndefined();
+    page.unmount();
+  });
+
+  it("closes on an encounter, even with a drink in flight, and stays closed", async () => {
+    let answer!: (feedback: InventoryFeedback) => void;
+    drinkPotion.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { page, board } = await startDungeon();
+    await board.trigger("keydown", { code: "KeyI" });
+    await flushPromises();
+    bag()!.querySelector<HTMLElement>('button[title="Health potion"]')!.click();
+    await nextTick();
+    bagButton("Drink").click();
+    expect(drinkPotion).toHaveBeenCalledExactlyOnceWith("lyra", potion);
+
+    movementBlocked.value = true;
+    await flushPromises();
+    expect(bag()).toBeNull();
+    answer({ tone: FeedbackTone.DANGER, message: "A fight is in progress." });
+    await flushPromises();
+    expect(page.get('[aria-keyshortcuts="I"]').attributes("disabled")).toBeDefined();
+    await board.trigger("keydown", { code: "KeyI" });
+    expect(bag()).toBeNull();
+
+    movementBlocked.value = false;
+    await flushPromises();
+    expect(bag()).toBeNull();
+    page.unmount();
+  });
+
+  it("drinks, says what was gained, and the gauges follow the snapshot", async () => {
+    drinkPotion.mockImplementation(async () => {
+      run.value = { ...run.value, heroes: [{ ...lyra, currentHp: 82 }] };
+      return { tone: FeedbackTone.SUCCESS, message: "Health potion: +25 HP." };
+    });
+    const { page, board } = await startDungeon();
+    await board.trigger("keydown", { code: "KeyI" });
+    await flushPromises();
+    bag()!.querySelector<HTMLElement>('button[title="Health potion"]')!.click();
+    await nextTick();
+    bagButton("Drink").click();
+    await flushPromises();
+
+    expect(bag()!.textContent).toContain("Health potion: +25 HP.");
+    expect(bag()!.querySelector("header")!.textContent).toContain("HP 82 / 99");
+    expect(getInventory).toHaveBeenCalledTimes(2);
+    page.unmount();
+  });
+});

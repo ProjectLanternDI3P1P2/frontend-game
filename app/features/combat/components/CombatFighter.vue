@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /**
- * One combatant on the board: its animated sprite in its current stance, a small HP gauge
- * and the numbers popping over it. Presentational: the stage decides where it stands and
- * how; moving `x`/`y` makes it run there (a CSS transition).
+ * One combatant on the board: its animated sprite in its current stance, its name and level,
+ * its odds, its small HP and mana gauges and the numbers popping over it. Presentational: the stage
+ * decides where it stands and how; moving `x`/`y` makes it run there (a CSS transition).
  */
 import type { CombatSprite } from "../combatSprites";
 import { spriteStyle } from "../combatSprites";
 import type { PartyTone } from "../combatRules";
+import { describeOdds, hpTone } from "../combatRules";
 import type { FloatingText, Stance } from "../composables/useBattleStage";
 import type { Combatant } from "../types";
 import CombatHeroSprite from "./CombatHeroSprite.vue";
@@ -16,6 +17,7 @@ const props = defineProps<{
   combatant: Combatant;
   sprite: CombatSprite;
   hp: number;
+  mana: number;
   /** Feet of the fighter on the board, in source pixels. */
   x: number;
   y: number;
@@ -46,6 +48,9 @@ const playerLook = computed(() =>
     : null,
 );
 const isDown = computed(() => props.stance === "down" || props.hp <= 0);
+
+/** In words; the service sends no dodge chance for a hero, so a hero shows its critical alone. */
+const odds = computed(() => describeOdds(props.combatant));
 
 /**
  * A beaten monster dissolves: a noise mask eats it away (an SVG filter of its own, so that
@@ -96,7 +101,8 @@ const style = computed(() => {
     :style="style"
     :aria-label="
       isTargetable
-        ? `Target ${combatant.name}, ${hp} of ${combatant.maxHp} HP`
+        ? `Target ${combatant.name}, level ${combatant.level}, ${hp} of ${combatant.maxHp} HP` +
+          (odds && `, ${odds}`)
         : undefined
     "
     @click="isTargetable && $emit('pick', combatant)"
@@ -149,14 +155,65 @@ const style = computed(() => {
         :class="'combat-fighter__sprite--' + sprite.sheet"
       />
     </span>
-    <span v-if="!isHero && !isDown" class="combat-fighter__gauge" aria-hidden="true">
+    <span v-if="!isDown" class="combat-fighter__gauges" aria-hidden="true">
       <span
-        class="combat-fighter__gauge-fill"
-        :style="{ inlineSize: `${(hp / combatant.maxHp) * 100}%` }"
-      />
+        class="combat-fighter__gauge"
+        :class="'combat-fighter__gauge--' + hpTone(hp, combatant.maxHp)"
+      >
+        <span
+          class="combat-fighter__gauge-fill"
+          :style="{ inlineSize: `${(hp / combatant.maxHp) * 100}%` }"
+        />
+      </span>
+      <span
+        v-if="combatant.maxMana > 0"
+        class="combat-fighter__gauge combat-fighter__gauge--mana"
+      >
+        <span
+          class="combat-fighter__gauge-fill"
+          :style="{ inlineSize: `${(mana / combatant.maxMana) * 100}%` }"
+        />
+      </span>
     </span>
-    <span v-if="isTurn && !isDown" class="combat-fighter__marker" aria-hidden="true" />
-    <span v-if="isTargetable" class="combat-fighter__name">{{ combatant.name }}</span>
+    <!-- The command panel already reads the heroes out: only a monster's label is spoken. -->
+    <span
+      v-if="!isDown"
+      class="combat-fighter__label"
+      :aria-hidden="isHero || undefined"
+    >
+      <span v-if="isTurn" class="combat-fighter__marker" aria-hidden="true" />
+      <span class="combat-fighter__name">{{ combatant.name }}</span>
+      <span>{{ ` Lv ${combatant.level}` }}</span>
+      <span v-if="odds" class="combat-fighter__odds" role="img" :aria-label="odds">
+        <span v-if="combatant.criticalChance !== null" class="combat-fighter__odd">
+          <!-- A four-pointed burst. -->
+          <svg viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M6 0 7.5 4.5 12 6 7.5 7.5 6 12 4.5 7.5 0 6 4.5 4.5Z" />
+          </svg>
+          {{ combatant.criticalChance }}%
+        </span>
+        <span v-if="combatant.dodgeChance !== null" class="combat-fighter__odd">
+          <!-- An arrow curving around. -->
+          <svg viewBox="0 0 12 12" aria-hidden="true">
+            <path
+              d="M1.5 10.5C1 4.5 4.5 2 8.5 4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+            />
+            <path d="M8.5 0.5 12 5.5 6 6.5Z" />
+          </svg>
+          {{ combatant.dodgeChance }}%
+        </span>
+        <span v-if="combatant.heroDodgeChance !== null" class="combat-fighter__odd">
+          <!-- A small shield: the active hero's chance to dodge this monster. -->
+          <svg viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M6 0.5 11 2.5V6C11 9 8.8 11 6 11.8 3.2 11 1 9 1 6V2.5Z" />
+          </svg>
+          {{ combatant.heroDodgeChance }}%
+        </span>
+      </span>
+    </span>
     <span
       v-for="text in floating"
       :key="text.key"
@@ -193,6 +250,11 @@ const style = computed(() => {
     left 360ms cubic-bezier(0.45, 0, 0.3, 1),
     top 360ms cubic-bezier(0.45, 0, 0.3, 1),
     opacity 500ms ease-in;
+
+  // Heroes are drawn taller than their box says, the mage's hat above all.
+  &--hero {
+    --head: calc(9 * var(--u));
+  }
 
   &--monster {
     --forward: -1;
@@ -390,49 +452,134 @@ const style = computed(() => {
     --filter: hue-rotate(80deg);
   }
 
-  &__gauge {
+  // The mana gauge grows downwards, away from the label above.
+  &__gauges {
     position: absolute;
     left: 20%;
     top: calc(var(--head) - 4 * var(--u));
+    display: grid;
+    gap: 1px;
     inline-size: 60%;
+  }
+
+  // The hero box is much wider than its drawing: the gauges stay over the body.
+  &--hero &__gauges {
+    left: 30%;
+    inline-size: 40%;
+  }
+
+  &__gauge {
     block-size: calc(2 * var(--u));
     min-block-size: 3px;
     background: var(--color-surface-base);
     outline: 1px solid rgb(0 0 0 / 60%);
+
+    &--high {
+      --gauge: var(--color-success);
+    }
+
+    &--medium {
+      --gauge: var(--color-accent);
+    }
+
+    &--low {
+      --gauge: var(--color-danger);
+    }
+
+    &--mana {
+      --gauge: var(--color-arcane);
+
+      block-size: var(--u);
+      min-block-size: 2px;
+    }
   }
 
   &__gauge-fill {
     display: block;
     block-size: 100%;
-    background: var(--color-danger);
+    background: var(--gauge);
     transition: inline-size 300ms ease-out;
   }
 
-  // A bobbing golden arrow over the hero who must act.
+  // Held by its bottom edge, just above the gauges: the text keeps its size when the board
+  // shrinks, so it grows upwards. Monsters of one row stand 52 units apart: the width stays
+  // under that, the name giving way before the level.
+  &__label {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% - var(--head) + 4 * var(--u) + 2px);
+    display: flex;
+    max-inline-size: calc(50 * var(--u));
+    translate: -50% 0;
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-base);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-xs);
+    line-height: var(--line-height-tight);
+    // Keeps the space before the level.
+    white-space: pre;
+  }
+
+  &--targetable &__label {
+    background: var(--color-accent);
+    color: var(--color-text-inverse);
+  }
+
+  &__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  // Over the name, in the same small text: no wider than the label, so a third badge goes
+  // to a second line rather than over a neighbour.
+  &__odds {
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 var(--space-1);
+    inline-size: max-content;
+    max-inline-size: calc(50 * var(--u));
+    translate: -50% 0;
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-base);
+    color: var(--color-text-primary);
+    white-space: nowrap;
+  }
+
+  &__odd {
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+
+    svg {
+      inline-size: 0.8em;
+      block-size: 0.8em;
+      fill: currentcolor;
+    }
+  }
+
+  // A bobbing golden arrow over the label of the hero who must act.
   &__marker {
     position: absolute;
     left: 50%;
-    top: calc(var(--head) - 9 * var(--u));
+    bottom: calc(100% + var(--u));
     inline-size: 0;
     block-size: 0;
     border-inline: calc(3 * var(--u)) solid transparent;
-    border-top: calc(4 * var(--u)) solid var(--palette-gold-400);
+    border-top: calc(4 * var(--u)) solid var(--color-accent);
     filter: drop-shadow(0 1px 0 #000);
     translate: -50% 0;
     animation: fighter-marker 700ms ease-in-out infinite alternate;
   }
 
-  &__name {
-    position: absolute;
-    left: 50%;
-    top: calc(var(--head) - 13 * var(--u));
-    translate: -50% 0;
-    padding: 0 var(--space-1);
-    border-radius: var(--radius-sm, 4px);
-    background: rgb(0 0 0 / 70%);
-    color: var(--color-text-primary);
-    font-size: var(--font-size-xs);
-    white-space: nowrap;
+  // A hero's critical badge sits where the arrow was: the arrow goes over it.
+  &__label:has(.combat-fighter__odds) &__marker {
+    bottom: calc(100% + 1lh + var(--u));
   }
 
   // Damage pops out big, settles, then floats away.

@@ -6,6 +6,8 @@ import { useAuth } from "~/features/auth/composables/useAuth";
  * ADR-FE-015 — Landmarks and the skip link live in the layout so every public
  * page inherits them. The public site targets RGAA compliance with no expected
  * exception: nothing here is a gameplay constraint.
+ *
+ * A page that draws its own full-width scene sets `fullBleed` in its meta.
  */
 const route = useRoute();
 const { isAuthenticated } = useAuth();
@@ -16,7 +18,10 @@ const shouldHoldRootContent = computed(
 </script>
 
 <template>
-  <AppShell :hold-content="shouldHoldRootContent">
+  <AppShell
+    :hold-content="shouldHoldRootContent"
+    :full-bleed="Boolean(route.meta?.fullBleed)"
+  >
     <slot />
   </AppShell>
 </template>

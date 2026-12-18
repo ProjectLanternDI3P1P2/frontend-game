@@ -48,23 +48,22 @@ export enum NoticeTone {
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
-  border: 1px solid var(--color-arcane);
-  border-left-width: var(--space-1);
-  border-radius: var(--radius-md);
+  margin: var(--pixel);
   padding: var(--space-3) var(--space-4);
   background-color: var(--color-surface-overlay);
+  box-shadow: var(--frame-strong);
 }
 .ui-notice__content {
   display: grid;
   gap: var(--space-1);
 }
 .ui-notice--success {
-  border-color: var(--color-success);
+  box-shadow: var(--frame-success);
 }
 .ui-notice--warning {
-  border-color: var(--color-accent);
+  box-shadow: var(--frame-accent);
 }
 .ui-notice--danger {
-  border-color: var(--color-danger);
+  box-shadow: var(--frame-danger);
 }
 </style>

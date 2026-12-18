@@ -3,7 +3,7 @@ import { effectScope, type EffectScope } from "vue";
 import { flushPromises } from "@vue/test-utils";
 import * as api from "../api/combatApi";
 import { useCombat } from "../composables/useCombat";
-import type { Combatant, FightResponse } from "../types";
+import type { Combatant, FightEvent, FightResponse } from "../types";
 
 vi.mock("../api/combatApi", () => ({
   fetchFight: vi.fn(),
@@ -26,6 +26,9 @@ const combatant = (id: string, side: Combatant["side"], hp = 50): Combatant => (
   attack: 10,
   defense: 5,
   speed: 5,
+  criticalChance: null,
+  dodgeChance: null,
+  heroDodgeChance: null,
   isDefending: false,
   effects: [],
   isKnockedOut: hp === 0,
@@ -112,6 +115,114 @@ describe("useCombat", () => {
     await action;
 
     expect(combat.fight.value?.round).toBe(5);
+  });
+
+  it("stages the blows of faster monsters before the first command", async () => {
+    vi.useFakeTimers();
+    try {
+      const event = (type: FightEvent["type"], actorId: string, amount = 0) => ({
+        sequence: 1,
+        turn: 1,
+        type,
+        actorId,
+        targetId: type === "TurnStarted" ? null : "aldric",
+        amount,
+        label: null,
+        isCritical: false,
+      });
+      const events = [
+        event("TurnStarted", "goblin"),
+        event("Attacked", "goblin"),
+        event("Damaged", "goblin", 12),
+        event("TurnStarted", "aldric"),
+      ];
+      vi.mocked(api.fetchFight).mockResolvedValue(
+        fight({ turn: 2, heroes: [combatant("aldric", "Hero", 38)], events }),
+      );
+      const combat = scope.run(() => useCombat("f"))!;
+      const started = combat.start();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(combat.status.value).toBe("ready");
+      expect(combat.gauges.value.aldric?.hp).toBe(50);
+      expect(combat.hero.value).toBeUndefined();
+
+      await vi.advanceTimersByTimeAsync(5000);
+      await started;
+
+      expect(combat.gauges.value.aldric?.hp).toBe(38);
+      expect(combat.log.value).toContain("goblin attacks aldric.");
+      expect(combat.hero.value?.combatantId).toBe("aldric");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the dodge chances of the hero who struck until the replay is over", async () => {
+    vi.useFakeTimers();
+    try {
+      const monsters = (dodgeChance: number) => [
+        {
+          ...combatant("goblin", "Monster"),
+          dodgeChance,
+          heroDodgeChance: dodgeChance - 2,
+        },
+      ];
+      const event = { sequence: 1, turn: 1, amount: 0, label: null, isCritical: false };
+      vi.mocked(api.fetchFight).mockResolvedValue(fight({ monsters: monsters(8) }));
+      vi.mocked(api.submitFightAction).mockResolvedValue(
+        fight({
+          turn: 2,
+          monsters: monsters(20),
+          events: [
+            { ...event, type: "Attacked", actorId: "aldric", targetId: "goblin" },
+          ],
+        }),
+      );
+      const combat = scope.run(() => useCombat("f"))!;
+      await combat.start();
+      const shown = () => {
+        const goblin = combat.fight.value?.monsters[0];
+        return [goblin?.dodgeChance, goblin?.heroDodgeChance];
+      };
+
+      const action = combat.defend();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(combat.fight.value?.turn).toBe(2);
+      expect(shown()).toEqual([8, 6]);
+
+      await vi.advanceTimersByTimeAsync(5000);
+      await action;
+      expect(shown()).toEqual([20, 18]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not replay the log of a fight already under way", async () => {
+    const base = { sequence: 1, turn: 1, label: null, isCritical: false, amount: 0 };
+    vi.mocked(api.fetchFight).mockResolvedValue(
+      fight({
+        heroes: [combatant("aldric", "Hero", 38)],
+        events: [
+          { ...base, type: "Defended", actorId: "aldric", targetId: "aldric" },
+          { ...base, type: "Attacked", actorId: "goblin", targetId: "aldric" },
+          {
+            ...base,
+            type: "Damaged",
+            actorId: "goblin",
+            targetId: "aldric",
+            amount: 12,
+          },
+        ],
+      }),
+    );
+    const combat = scope.run(() => useCombat("f"))!;
+    await combat.start();
+
+    expect(combat.gauges.value.aldric?.hp).toBe(38);
+    expect(combat.busy.value).toBe(false);
+    expect(combat.log.value).toEqual([]);
   });
 
   it("shows a push received while idle at once", async () => {

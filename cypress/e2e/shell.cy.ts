@@ -7,7 +7,7 @@
  */
 
 describe("application shell", () => {
-  it("boots and renders the shell landmarks for a signed-in player", () => {
+  it("NO-US / harness — boots and renders the shell landmarks for a signed-in player", () => {
     cy.login();
     cy.visitSignedIn("/");
     cy.location("pathname").should("eq", "/game/");
@@ -15,7 +15,7 @@ describe("application shell", () => {
     cy.contains("a", "Skip to main content").should("exist");
   });
 
-  it("serves the root route as the client-rendered app document", () => {
+  it("NO-US / harness — serves the root route as the client-rendered app document", () => {
     // ADR-FE-003: `/` is declared `ssr: false`, so the server sends the SPA shell.
     cy.request("/")
       .its("body")
@@ -23,7 +23,7 @@ describe("application shell", () => {
       .and("contain", '<div id="__nuxt"></div>');
   });
 
-  it("has no detectable accessibility violation on the sign-in screen", () => {
+  it("NO-US / accessibility — has no detectable accessibility violation on the sign-in screen", () => {
     cy.visit("/auth");
     cy.contains("h1", "Sign in to access the game").should("be.visible");
     cy.injectAxe();

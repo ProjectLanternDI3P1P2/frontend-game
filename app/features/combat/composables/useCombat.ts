@@ -24,6 +24,7 @@ import {
   findCombatant,
   gaugesOf,
   groupIntoBeats,
+  openingGauges,
   targetsFor,
 } from "../combatRules";
 import type {
@@ -34,7 +35,7 @@ import type {
   FightEvent,
   FightResponse,
 } from "../types";
-import { useBattleStage } from "./useBattleStage";
+import { TIMING, useBattleStage } from "./useBattleStage";
 
 export type CombatScreenStatus = "loading" | "ready" | "error";
 
@@ -113,12 +114,32 @@ export function useCombat(fightId: string) {
         if (busy.value) latestPush = pushed;
         else show(pushed);
       });
-      show(await fetchFight(fightId));
+      const state = await fetchFight(fightId);
+      const opening = openingGauges(state);
+      if (!opening) show(state);
       status.value = "ready";
       ticker ??= setInterval(tick, 250);
+      if (opening) await playOpening(state, opening);
     } catch (error) {
       status.value = "error";
       errorMessage.value = describe(error);
+    }
+  }
+
+  /** Faster monsters struck before the first hero's turn: show it, not only its outcome. */
+  async function playOpening(
+    state: FightResponse,
+    before: Record<string, Gauges>,
+  ): Promise<void> {
+    busy.value = true;
+    try {
+      gauges.value = before;
+      fight.value = { ...state, activeCombatantId: null };
+      await stage.wait(TIMING.opening);
+      await replay(state);
+      applyLatestPush();
+    } finally {
+      busy.value = false;
     }
   }
 
@@ -156,7 +177,8 @@ export function useCombat(fightId: string) {
     if (step.value.kind !== "target") {
       step.value = { kind: "root" };
     } else {
-      step.value = step.value.action.type === "Item" ? { kind: "items" } : { kind: "fight" };
+      step.value =
+        step.value.action.type === "Item" ? { kind: "items" } : { kind: "fight" };
     }
   }
 
@@ -246,8 +268,23 @@ export function useCombat(fightId: string) {
   /** Stages the events of the last action beat by beat, then settles on the new state. */
   async function replay(updated: FightResponse): Promise<void> {
     const nameOf = (id: string | null) => findCombatant(updated, id)?.name ?? "";
-    // Names and sprites of the new state; gauges still those before the action.
-    fight.value = { ...updated, activeCombatantId: shownTurnId.value };
+    const before = fight.value;
+    // Names and sprites of the new state; gauges still those before the action, and so are the
+    // dodge chances: the new ones are against the next hero, who is not playing yet.
+    fight.value = {
+      ...updated,
+      activeCombatantId: shownTurnId.value,
+      monsters: updated.monsters.map((monster) => {
+        const shown = before?.monsters.find(
+          (m) => m.combatantId === monster.combatantId,
+        );
+        return {
+          ...monster,
+          dodgeChance: shown?.dodgeChance ?? null,
+          heroDodgeChance: shown?.heroDodgeChance ?? null,
+        };
+      }),
+    };
 
     const context = {
       fight: updated,

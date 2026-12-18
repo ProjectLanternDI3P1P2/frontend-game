@@ -51,9 +51,6 @@ withDefaults(
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-tight);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  box-shadow: var(--shadow-inset);
 
   &--md {
     padding: var(--space-1) var(--space-3);
@@ -65,12 +62,12 @@ withDefaults(
     color: var(--color-text-inverse);
   }
   &--danger {
-    background-color: var(--color-danger);
+    background-color: var(--color-danger-strong);
     color: var(--color-text-primary);
   }
   &--arcane {
     background-color: var(--color-arcane);
-    color: var(--color-text-primary);
+    color: var(--color-text-inverse);
   }
   &--rarity {
     background-color: var(--color-rarity-rare);
@@ -80,6 +77,20 @@ withDefaults(
   &--outlined {
     background-color: transparent;
     border-color: currentcolor;
+    color: var(--color-text-primary);
+
+    &.ui-badge--success {
+      color: var(--color-success);
+    }
+    &.ui-badge--danger {
+      color: var(--color-danger);
+    }
+    &.ui-badge--arcane {
+      color: var(--color-arcane);
+    }
+    &.ui-badge--rarity {
+      color: var(--color-rarity-rare);
+    }
   }
 }
 </style>

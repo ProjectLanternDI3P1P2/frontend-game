@@ -1,0 +1,176 @@
+import { mount } from "@vue/test-utils";
+import { describe, expect, it } from "vitest";
+import InventoryItemDetail from "../components/InventoryItemDetail.vue";
+import type { InventoryItem } from "../types";
+
+const sword: InventoryItem = {
+  id: "sword",
+  type: "SWORD",
+  name: "Iron Sword",
+  rarity: "Rare",
+  state: "AVAILABLE",
+  quantity: 1,
+  isEquipped: false,
+  isReserved: false,
+  equippedSlots: [],
+  compatibleSlots: [{ id: "right", name: "RIGHT_HAND" }],
+};
+
+const stubs = {
+  UiButton: {
+    props: ["disabled", "busy"],
+    emits: ["click"],
+    template:
+      '<button :disabled="disabled || busy" @click="$emit(\'click\')"><slot/></button>',
+  },
+  UiBadge: { template: "<span><slot/></span>" },
+  UiSelect: { props: ["modelValue", "options"], template: "<select />" },
+};
+
+function mountRow(item: InventoryItem, props: Record<string, unknown> = {}) {
+  return mount(InventoryItemDetail, {
+    props: {
+      item,
+      isConsumable: false,
+      allItems: [item],
+      busy: false,
+      locked: false,
+      ...props,
+    },
+    global: { stubs },
+  });
+}
+
+const button = (wrapper: ReturnType<typeof mountRow>, label: string) =>
+  wrapper.findAll("button").find((candidate) => candidate.text() === label);
+
+describe("InventoryItemDetail", () => {
+  it("shows the item identity, rarity and state", () => {
+    const wrapper = mountRow(sword);
+    expect(wrapper.text()).toContain("Iron Sword");
+    expect(wrapper.text()).toContain("Rare");
+    expect(wrapper.text()).toContain("In bag");
+    expect(wrapper.classes()).toContain("inventory-item--rare");
+  });
+
+  it("emits equip with the proposed slot", async () => {
+    const wrapper = mountRow(sword);
+    await button(wrapper, "Equip")!.trigger("click");
+    expect(wrapper.emitted("equip")).toEqual([["right"]]);
+  });
+
+  it("asks for confirmation before removing", async () => {
+    const wrapper = mountRow(sword);
+    await button(wrapper, "Remove")!.trigger("click");
+    expect(wrapper.emitted("remove")).toBeUndefined();
+    await button(wrapper, "Confirm removal")!.trigger("click");
+    expect(wrapper.emitted("remove")).toHaveLength(1);
+  });
+
+  it("shows the occupied slot and only unequip for an equipped item", () => {
+    const wrapper = mountRow({
+      ...sword,
+      isEquipped: true,
+      equippedSlots: [{ id: "right", name: "RIGHT_HAND" }],
+    });
+    expect(wrapper.text()).toContain("Right hand");
+    expect(button(wrapper, "Unequip")).toBeDefined();
+    expect(button(wrapper, "Equip")).toBeUndefined();
+  });
+
+  it("offers no action on a reserved item", () => {
+    const wrapper = mountRow({ ...sword, isReserved: true });
+    expect(wrapper.findAll("button")).toHaveLength(0);
+    expect(wrapper.text()).toContain("Locked by a trade or a sale");
+  });
+
+  it("shows the item sheet: description, level required and effects", () => {
+    const wrapper = mountRow(
+      {
+        ...sword,
+        type: "POTION",
+        name: "Health potion",
+        description: "A bitter red draught.",
+        levelRequired: 5,
+        effects: [
+          { effect: "RESTORE_HP", valueType: "PERCENT", value: 25, durationTurns: 0 },
+          { effect: "BUFF_ATTACK", valueType: "PERCENT", value: 20, durationTurns: 3 },
+        ],
+      },
+      { isConsumable: true },
+    );
+    expect(wrapper.text()).toContain("A bitter red draught.");
+    expect(wrapper.text()).toContain("Level 5 required");
+    expect(wrapper.get('[aria-label="Effects of Health potion"]').text()).toContain(
+      "Restores 25% HP",
+    );
+    expect(wrapper.text()).toContain("+20% attack for 3 turns");
+  });
+
+  it("shows nothing of a sheet Reward does not send, nor a level 1 requirement", () => {
+    const absent = mountRow(sword);
+    expect(absent.find(".inventory-item__description").exists()).toBe(false);
+    expect(absent.text()).not.toContain("required");
+    expect(absent.find('[aria-label="Effects of Iron Sword"]').exists()).toBe(false);
+    expect(absent.find(".inventory-item__blocked").exists()).toBe(false);
+    expect(mountRow({ ...sword, levelRequired: 1 }).text()).not.toContain("required");
+  });
+
+  it("offers remove but not use on a consumable outside a run", () => {
+    const wrapper = mountRow({ ...sword, quantity: 2 }, { isConsumable: true });
+    expect(button(wrapper, "Use")).toBeUndefined();
+    expect(button(wrapper, "Remove")).toBeDefined();
+  });
+
+  it("offers to drink a potion during a run, and says a vial needs a fight", async () => {
+    const giving = (effect: string) => ({
+      ...sword,
+      effects: [{ effect, valueType: "FLAT", value: 25, durationTurns: 0 }],
+    });
+    const potion = mountRow(giving("RESTORE_HP"), { isConsumable: true, inRun: true });
+    await button(potion, "Drink")!.trigger("click");
+    expect(potion.emitted("drink")).toHaveLength(1);
+    expect(potion.text()).not.toContain("Only works in a fight.");
+
+    const vial = mountRow(giving("BUFF_ATTACK"), { isConsumable: true, inRun: true });
+    expect(button(vial, "Drink")).toBeUndefined();
+    expect(vial.text()).toContain("Only works in a fight.");
+
+    const outside = mountRow(giving("BUFF_ATTACK"), { isConsumable: true });
+    expect(outside.text()).not.toContain("Only works in a fight.");
+    expect(mountRow(sword, { inRun: true }).text()).not.toContain("Only works");
+  });
+
+  it("writes why this hero cannot equip the item, and offers no equip", () => {
+    const wrapper = mountRow({ ...sword, equipBlockReason: "Requires level 5" });
+    expect(wrapper.get(".inventory-item__blocked").text()).toBe("Requires level 5");
+    expect(wrapper.classes()).toContain("inventory-item--blocked");
+    expect(button(wrapper, "Equip")).toBeUndefined();
+    expect(button(wrapper, "Remove")).toBeDefined();
+  });
+
+  it("writes only the reason when the item is blocked by its level", () => {
+    const wrapper = mountRow({
+      ...sword,
+      levelRequired: 5,
+      equipBlockReason: "Requires level 5",
+    });
+    expect(wrapper.text()).toContain("Requires level 5");
+    expect(wrapper.text()).not.toContain("Level 5 required");
+  });
+
+  it("keeps the level line when the item is blocked for another reason", () => {
+    const wrapper = mountRow({
+      ...sword,
+      levelRequired: 5,
+      equipBlockReason: "Not for your class",
+    });
+    expect(wrapper.text()).toContain("Not for your class");
+    expect(wrapper.text()).toContain("Level 5 required");
+  });
+
+  it("disables its actions while another item is being updated", () => {
+    const wrapper = mountRow(sword, { locked: true });
+    expect(button(wrapper, "Equip")!.attributes("disabled")).toBeDefined();
+  });
+});

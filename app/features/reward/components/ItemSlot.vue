@@ -1,0 +1,173 @@
+<script setup lang="ts">
+/** One square of the bag or of the hero's equipment. Empty, it is only drawn. */
+import { computed } from "vue";
+import { rarityTone } from "../inventoryRules";
+import { itemIcon, type IconCell } from "../itemLooks";
+import type { InventoryItem } from "../types";
+import ItemIcon from "./ItemIcon.vue";
+
+const props = defineProps<{
+  item?: InventoryItem | null;
+  selected?: boolean;
+  busy?: boolean;
+  /** Faint drawing in an empty square: what it expects, or what keeps it taken. */
+  ghost?: IconCell | null;
+}>();
+
+defineEmits<{ select: []; act: [] }>();
+
+const label = computed(() => {
+  if (!props.item) return "";
+  const { name, rarity, quantity, isEquipped, isReserved, equipBlockReason } =
+    props.item;
+  return [
+    name,
+    rarity,
+    quantity > 1 && `quantity ${quantity}`,
+    isEquipped && "equipped",
+    isReserved && "reserved",
+    equipBlockReason,
+  ]
+    .filter(Boolean)
+    .join(", ");
+});
+</script>
+
+<template>
+  <button
+    v-if="item"
+    type="button"
+    class="item-slot item-slot--filled"
+    :class="[
+      `item-slot--${rarityTone(item.rarity)}`,
+      {
+        'item-slot--reserved': item.isReserved,
+        'item-slot--busy': busy,
+        'item-slot--blocked': item.equipBlockReason,
+      },
+    ]"
+    :aria-label="label"
+    :aria-pressed="selected"
+    :title="
+      item.equipBlockReason ? `${item.name}: ${item.equipBlockReason}` : item.name
+    "
+    @click="$emit('select')"
+    @dblclick="$emit('act')"
+  >
+    <ItemIcon class="item-slot__icon" :icon="itemIcon(item)" :scale="3" />
+    <span v-if="item.quantity > 1" class="item-slot__quantity">{{
+      item.quantity
+    }}</span>
+  </button>
+  <span v-else class="item-slot" aria-hidden="true">
+    <ItemIcon
+      v-if="ghost"
+      class="item-slot__icon item-slot__icon--ghost"
+      :icon="ghost"
+      :scale="3"
+    />
+  </span>
+</template>
+
+<style scoped lang="scss">
+// A hollow in the stone: dark above and on the left, lit below and on the right.
+.item-slot {
+  --slot-tint: transparent;
+
+  position: relative;
+  display: grid;
+  inline-size: 100%;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  background: linear-gradient(var(--slot-tint) 0 0), var(--color-surface-overlay);
+  box-shadow:
+    inset var(--pixel) var(--pixel) rgb(16 13 20 / 55%),
+    inset calc(-1 * var(--pixel)) calc(-1 * var(--pixel)) rgb(255 255 255 / 10%);
+
+  &--filled {
+    cursor: pointer;
+
+    &:hover {
+      background-color: var(--color-border-subtle);
+    }
+
+    &[aria-pressed="true"] {
+      z-index: var(--z-content);
+      box-shadow:
+        inset var(--pixel) var(--pixel) rgb(16 13 20 / 55%),
+        inset calc(-1 * var(--pixel)) calc(-1 * var(--pixel)) rgb(255 255 255 / 10%),
+        var(--frame-accent);
+    }
+
+    &:focus-visible {
+      z-index: var(--z-content);
+      outline-offset: 4px;
+    }
+  }
+
+  // Never the only cue: the rarity is written in the item's details and its label.
+  &--magic {
+    --slot-tint: color-mix(in srgb, var(--color-rarity-magic) 24%, transparent);
+  }
+  &--rare {
+    --slot-tint: color-mix(in srgb, var(--color-rarity-rare) 24%, transparent);
+  }
+  &--legendary {
+    --slot-tint: color-mix(in srgb, var(--color-rarity-legendary) 34%, transparent);
+  }
+  &--mythic {
+    --slot-tint: color-mix(in srgb, var(--color-rarity-mythic) 34%, transparent);
+  }
+
+  &--reserved,
+  &--busy {
+    opacity: 0.5;
+  }
+
+  // Cannot be equipped by this hero: greyed out under a red cross, as in the fight panel.
+  // The reason is written in the label, the tooltip and the item's details.
+  &--blocked {
+    --cross: var(--color-danger-strong) 44% 56%;
+
+    .item-slot__icon {
+      filter: grayscale(1);
+      opacity: 0.5;
+    }
+
+    &::after {
+      position: absolute;
+      inset: var(--space-2);
+      background:
+        linear-gradient(45deg, transparent 44%, var(--cross), transparent 56%),
+        linear-gradient(-45deg, transparent 44%, var(--cross), transparent 56%);
+      content: "";
+    }
+  }
+
+  // The cells of the sheet have a margin: centred, it may stick out of a small square.
+  &__icon {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-start: 50%;
+    translate: -50% -50%;
+
+    &--ghost {
+      filter: grayscale(1);
+      opacity: 0.22;
+    }
+  }
+
+  &__quantity {
+    position: absolute;
+    inset-block-end: var(--space-1);
+    inset-inline-end: var(--space-2);
+    color: var(--color-text-primary);
+    font-family: var(--font-family-display);
+    font-size: 1.25rem;
+    line-height: 1;
+    text-shadow: 2px 2px var(--color-surface-sunken);
+  }
+}
+</style>

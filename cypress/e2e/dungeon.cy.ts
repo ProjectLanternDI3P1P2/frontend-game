@@ -7,24 +7,24 @@ describe("dungeon seed", () => {
     cy.createHero({ select: true });
   });
 
-  it("formats a seed as it is typed", () => {
+  it("NO-US / seed — formats a seed as it is typed", () => {
     cy.visitSignedIn("/players/play");
     cy.get("#dungeon-seed").type("0kx4m2t9qz7pa").should("have.value", SEED);
     cy.get("#dungeon-seed-hint").should("contain", "Ready to replay.");
     cy.getByCy("create-lobby").should("be.enabled");
   });
 
-  it("reads the letters O and I as digits", () => {
+  it("NO-US / seed — reads the letters O and I as digits", () => {
     cy.visitSignedIn("/players/play");
     cy.get("#dungeon-seed").type("oi").should("have.value", "01");
   });
 
-  it("prefills the seed of a shared link", () => {
+  it("NO-US / seed — prefills the seed of a shared link", () => {
     cy.visitSignedIn("/players/play?seed=0kx4m2t9qz7pa");
     cy.get("#dungeon-seed").should("have.value", SEED);
   });
 
-  it("replays a shared seed", () => {
+  it("NO-US / seed — replays a shared seed", () => {
     cy.visitSignedIn(`/players/play?seed=${SEED}`);
     cy.getByCy("create-lobby").should("be.enabled").click();
     cy.getByCy("start-game").should("be.enabled").click();

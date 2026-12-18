@@ -40,6 +40,8 @@ export class DungeonHubError extends SignalRHubError {
   }
 }
 
+export { DungeonHubError as DungeonCommandRefusedError };
+
 /** The answer to `JoinDungeon`: the run, and a notice after a long absence. */
 export interface DungeonJoin {
   run: DungeonRunResponse;
@@ -106,6 +108,24 @@ export class DungeonHubClient {
     if (!acknowledgement.loot)
       throw new DungeonHubError("The chest answer carried no loot.");
     return { run, loot: acknowledgement.loot };
+  }
+
+  /**
+   * Out of a fight, the player's hero drinks a potion of their bag; it costs no turn. The
+   * caller owns `commandId`: after an uncertain outcome, only the same one is safe to send.
+   */
+  async drinkPotion(
+    dungeonId: string,
+    itemInstanceId: string,
+    commandId: string,
+  ): Promise<DungeonRunResponse> {
+    return this.accept(
+      await this.hub.invoke<DungeonAcknowledgement>("DrinkPotion", {
+        commandId,
+        dungeonId,
+        itemInstanceId,
+      }),
+    );
   }
 
   /**

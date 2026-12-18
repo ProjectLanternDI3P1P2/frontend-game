@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { useHeroInventory } from "../composables/useHeroInventory";
-import { slotLabel, statLabel } from "../inventoryRules";
-import { InventoryLoadStatus } from "../types";
+import { rarityTone, slotLabel, statLabel } from "../inventoryRules";
+import { itemIcon } from "../itemLooks";
+import ItemIcon from "./ItemIcon.vue";
+import { InventoryLoadStatus, type InventoryItem } from "../types";
 import UiButton from "~/shared/ui/UiButton.vue";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
 
 const props = defineProps<{ heroId: string }>();
+const emit = defineEmits<{
+  /** What the hero wears, each time it is read. */
+  equipped: [items: InventoryItem[]];
+}>();
 const { inventory, status, errorMessage, retry } = useHeroInventory(() => props.heroId);
 const equipped = computed(
   () => inventory.value?.items.filter((item) => item.isEquipped) ?? [],
 );
+watch(equipped, (items) => emit("equipped", items));
 </script>
 
 <template>
@@ -25,13 +32,18 @@ const equipped = computed(
     <p v-else-if="!equipped.length">No equipment worn.</p>
     <ul v-else aria-label="Equipped items">
       <li v-for="item in equipped" :key="item.id">
-        <strong>{{ item.name }}</strong>
-        <span>{{
-          item.equippedSlots?.map((slot) => slotLabel(slot.name)).join(" + ")
-        }}</span>
-        <small v-if="item.stats?.length">{{
-          item.stats.map(statLabel).join(" · ")
-        }}</small>
+        <ItemIcon :icon="itemIcon(item)" />
+        <div>
+          <strong :style="`color:var(--color-rarity-${rarityTone(item.rarity)})`">{{
+            item.name
+          }}</strong>
+          <span>
+            {{ item.equippedSlots?.map((slot) => slotLabel(slot.name)).join(" + ") }}
+            <em v-if="item.stats?.length">{{
+              item.stats.map(statLabel).join(" · ")
+            }}</em>
+          </span>
+        </div>
       </li>
     </ul>
   </div>
@@ -39,22 +51,49 @@ const equipped = computed(
 
 <style scoped lang="scss">
 .equipment-preview {
-  margin-block: var(--space-3);
+  width: 100%;
+
   ul {
-    list-style: none;
-    padding: 0;
-  }
-  li {
     display: grid;
-    gap: var(--space-1);
-    padding-block: var(--space-2);
-    border-bottom: 1px solid var(--color-border-subtle);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-3) var(--space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  li > div {
+    display: grid;
+    min-width: 0;
+  }
+
+  .item-icon {
+    background-color: var(--color-surface-overlay);
+  }
+
+  strong {
+    font-family: var(--font-family-display);
+    font-size: 1.25rem;
+    font-weight: var(--font-weight-regular);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+  }
+
   span {
     color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
   }
-  small {
-    color: var(--color-text-highlight);
+
+  em {
+    margin-inline-start: var(--space-2);
+    color: var(--color-success);
+    font-style: normal;
   }
 }
 </style>

@@ -34,6 +34,7 @@
     "web-vitals": "^6.2.3"
   },
   "devDependencies": {
+    "@lhci/cli": "0.17.0",
     "@nuxt/eslint": "^1.0.0",
     "@types/jest": "^30.0.0",
     "@types/mocha": "^10.0.10",
@@ -45,10 +46,10 @@
     "eslint": "^9.0.0",
     "eslint-plugin-vuejs-accessibility": "^2.6.3",
     "happy-dom": "^21.0.4",
-    "sass": "^1.109.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
     "prettier": "3.10.2",
+    "sass": "^1.109.0",
     "sass-embedded": "^1.109.0",
     "typescript": "^5.7.0",
     "vitest": "^5.1.2",
@@ -73,5 +74,5 @@
     "*.{js,mjs,ts,vue}": "eslint --fix",
     "*": "prettier --write --ignore-unknown"
   },
-  "version": "0.10.0"
+  "version": "0.16.0"
 }

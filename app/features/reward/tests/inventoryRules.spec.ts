@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   availableActions,
-  capacityTone,
   CAPACITY_ERROR_CODE,
   defaultSlot,
   describeActionError,
   describeClaimError,
   describeLoadError,
+  effectLabel,
   itemStateLabel,
   rarityTone,
   slotLabel,
   statLabel,
 } from "../inventoryRules";
 import { FeedbackTone, InventoryAction, type InventoryItem } from "../types";
-import { ItemRarity, ProgressTone } from "~/shared/ui/ui.types";
+import { ItemRarity } from "~/shared/ui/ui.types";
 import { GatewayError } from "~/shared/utils/gateway";
 
 const RIGHT = { id: "right", name: "RIGHT_HAND" };
@@ -93,14 +93,51 @@ describe("availableActions", () => {
     ]);
   });
 
-  it("offers use only while quantity is positive (US-INV-08)", () => {
+  it("never offers use outside a run: the HP are only kept in a run", () => {
     expect(availableActions(item({ quantity: 2 }), true)).toEqual([
-      InventoryAction.CONSUME,
       InventoryAction.REMOVE,
     ]);
-    expect(availableActions(item({ quantity: 0 }), true)).toEqual([
+  });
+
+  it("offers to drink, during a run, what works out of a fight", () => {
+    const giving = (...effects: string[]) =>
+      item({
+        effects: effects.map((effect) => ({
+          effect,
+          valueType: "FLAT",
+          value: 25,
+          durationTurns: 0,
+        })),
+      });
+    const drinkable = [InventoryAction.DRINK, InventoryAction.REMOVE];
+
+    expect(availableActions(giving("RESTORE_HP"), true, true)).toEqual(drinkable);
+    expect(availableActions(giving("REGEN_HP", "RESTORE_MANA"), true, true)).toEqual(
+      drinkable,
+    );
+    for (const other of [giving("BUFF_ATTACK"), giving("REGEN_HP"), item()])
+      expect(availableActions(other, true, true)).toEqual([InventoryAction.REMOVE]);
+    expect(availableActions(giving("RESTORE_HP"), true)).toEqual([
       InventoryAction.REMOVE,
     ]);
+    expect(
+      availableActions({ ...giving("RESTORE_HP"), isReserved: true }, true, true),
+    ).toEqual([]);
+  });
+
+  it("does not offer equip on an item this hero cannot equip", () => {
+    expect(
+      availableActions(
+        item({ compatibleSlots: [RIGHT], equipBlockReason: "Requires level 5" }),
+        false,
+      ),
+    ).toEqual([InventoryAction.REMOVE]);
+    expect(
+      availableActions(
+        item({ compatibleSlots: [RIGHT], equipBlockReason: null }),
+        false,
+      ),
+    ).toEqual([InventoryAction.EQUIP, InventoryAction.REMOVE]);
   });
 });
 
@@ -119,17 +156,6 @@ describe("defaultSlot", () => {
 
   it("returns null for an item that cannot be equipped", () => {
     expect(defaultSlot(item({ compatibleSlots: undefined }), [])).toBeNull();
-  });
-});
-
-describe("capacityTone (US-INV-09)", () => {
-  it.each([
-    [{ used: 10, limit: 40 }, ProgressTone.SUCCESS],
-    [{ used: 32, limit: 40 }, ProgressTone.ARCANE],
-    [{ used: 40, limit: 40 }, ProgressTone.DANGER],
-    [{ used: 0, limit: 0 }, ProgressTone.DANGER],
-  ])("%o → %s", (usage, tone) => {
-    expect(capacityTone(usage)).toBe(tone);
   });
 });
 
@@ -180,6 +206,27 @@ describe("statLabel", () => {
     expect(statLabel({ stat: "FIRE_RESIST", value: 2, type: "FLAT" })).toBe(
       "Fire resist +2",
     );
+  });
+});
+
+describe("effectLabel", () => {
+  const effect = (
+    code: string,
+    value: number,
+    durationTurns = 0,
+    valueType = "PERCENT",
+  ) => effectLabel({ effect: code, valueType, value, durationTurns });
+
+  it("says what a consumable gives, and for how long", () => {
+    expect(effect("RESTORE_HP", 25)).toBe("Restores 25% HP");
+    expect(effect("RESTORE_MANA", 30, 0, "FLAT")).toBe("Restores 30 MP");
+    expect(effect("REGEN_HP", 10, 3)).toBe("+10% HP per turn for 3 turns");
+    expect(effect("BUFF_ATTACK", 20, 3)).toBe("+20% attack for 3 turns");
+    expect(effect("BUFF_DEFENSE", 15, 1)).toBe("+15% defense for 1 turn");
+  });
+
+  it("says nothing of an effect it does not know", () => {
+    expect(effect("TELEPORT", 1)).toBeNull();
   });
 });
 

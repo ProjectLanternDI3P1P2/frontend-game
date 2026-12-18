@@ -191,11 +191,7 @@ function confirm() {
   }
 
   &__eyebrow {
-    margin: 0 0 var(--space-1);
-    font-size: 0.625rem;
-    font-weight: var(--font-weight-bold);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font-family: var(--font-family-display);
   }
 
   &__eyebrow--danger {
@@ -212,20 +208,12 @@ function confirm() {
     font-family: var(--font-family-display);
     font-size: var(--font-size-xl);
     overflow-wrap: anywhere;
-    text-transform: uppercase;
   }
 
   &__text {
     margin: 0;
     color: var(--color-text-primary);
-    font-size: var(--font-size-sm);
-    line-height: var(--line-height-tight);
-  }
-
-  &__field :deep(.ui-input__label) {
-    font-size: 0.625rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-size: var(--font-size-md);
   }
 
   &__counter {

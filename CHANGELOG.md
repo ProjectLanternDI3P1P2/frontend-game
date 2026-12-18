@@ -1,5 +1,80 @@
 # Changelog
 
+## [0.16.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.15.0...v0.16.0) (2026-12-18)
+
+
+### Added
+
+* **dungeon:** open the bag and drink potions during a run ([6d4e99b](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/6d4e99b3db271251a81c9adfe05e3dc3f48ea038))
+
+## [0.15.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.14.0...v0.15.0) (2026-12-18)
+
+
+### Added
+
+* maj compose et env ([8d63178](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/8d63178b91e61e4793b407ddec580be4df6d04a8))
+* maj compose et env ([40f05d4](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/40f05d43589c94c8cc1b94790814899fae727553))
+
+
+### Fixed
+
+* **compose:** provision the account deletion route before starting E2E services ([e6b7851](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/e6b7851b82f4c44213e519ac240af5a8efd2adb0))
+
+## [0.14.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.13.0...v0.14.0) (2026-12-18)
+
+
+### Added
+
+* **game:** show hero stats and item sheets ([06715cf](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/06715cfa27abea9e88bcbb85e7512db9f07e15e1))
+
+## [0.13.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.12.0...v0.13.0) (2026-12-18)
+
+
+### Added
+
+* **combat:** show the critical and dodge chances over the fighters ([dff0ad2](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/dff0ad2650246f6cbb794d3d80097ff6a4b9b96f))
+* **combat:** show the odds of the fighters and the XP of the heroes ([a749178](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/a749178b4c31f9c6664aa594d8abafc3065cf459))
+* **player:** show the XP of the heroes everywhere ([2a41bb1](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/2a41bb1cf2bfada53b03c60ceda3a885313cd752))
+* **seo:** keep the game client out of search engines ([577717d](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/577717de63132f6ed1226efd7a194c1451fbe741))
+* **seo:** keep the game client out of search engines ([2830682](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/283068238bda10fab3286bd6fb50a77766f5dcc7))
+
+## [0.12.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.11.0...v0.12.0) (2026-12-17)
+
+
+### Added
+
+* **combat:** make the state of a fight readable at a glance ([fb29ce9](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/fb29ce9539c877df9b44ab3da71c04d45d7a6198))
+
+
+### Fixed
+
+* **combat:** stage the opening blows of faster monsters ([5c28198](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/5c281987f7f115259743e29b4aea09ca7692092b))
+
+## [0.11.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.10.0...v0.11.0) (2026-12-17)
+
+
+### Added
+
+* **auth:** give the Keycloak theme the look of the game menus ([7925f05](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/7925f0552d20900a07ed4c86f9139a268c4c631e))
+* **dev:** expose the leaderboard demo switch in Docker Compose ([c2fab37](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/c2fab37d878a1b41ecf9f3f8c8af2a73b300095b))
+* **dev:** expose the leaderboard demo switch in Docker Compose ([00950c6](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/00950c63b3bee9e73a4bec79e1056a408628e5ce))
+* **gateway:** route public leaderboard profiles without a session ([962cf46](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/962cf466983d025c96d6f3a1fee204284d6ca693))
+* **gateway:** route public leaderboard profiles without a session ([a834640](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/a834640ad54962e4058f7487a0355a642935d6d6))
+* **inventory:** show the bag in squares and the equipment on the hero ([9cf9d37](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/9cf9d3718e2d5aa8bb75abe712bf10324ae2fbbd))
+* **player:** choose the gender of a hero at creation ([b67663e](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/b67663e97cc85557bfd618e8a26d8a060592892d))
+* **player:** enter the dungeon in one click from the home ([da3c61a](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/da3c61a2e8cfe688183d1513519b34bd44d0d1cd))
+* **reward:** browse active marketplace listings from the dungeon ([9de3b1b](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/9de3b1b354a7659d3900d3b7b1d412cb4efa1c30))
+* **reward:** browse active marketplace listings from the dungeon ([d9e63d7](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/d9e63d703fb0f361a9675c9621fe371ad8670bf8))
+* **ui:** redraw the game menus from the dungeon's own art ([ddb06c3](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/ddb06c391a5bfea3824f3a1ab8d9a1f0bf3d910f))
+* **ui:** redraw the menus from the dungeon's own art ([a12d33b](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/a12d33b8255b6514d186a4fd677ce85918c8d1a1))
+
+
+### Fixed
+
+* **inventory:** drop a slot selector that the quality gate rejects ([41ff13d](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/41ff13dd07610c6032f6a514ab72e65e4c500137))
+* **signalr:** keep idle WebSocket connections alive ([2d58879](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/2d588799ecf83e6a77917e35de12b63ad37a95d3))
+* **signalr:** keep idle WebSocket connections alive ([243080e](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/243080e46ff528aac42c53345b424f3d7735bb46))
+
 ## [0.10.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.9.0...v0.10.0) (2026-12-16)
 
 

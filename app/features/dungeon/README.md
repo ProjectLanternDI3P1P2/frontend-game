@@ -25,6 +25,7 @@ copying `app/features/dungeon/`, `app/pages/dungeon/` and the route rule.
 | ----------------- | ---------------------------------------------------------------- | ----------------------------------------------------- |
 | `joinDungeon`     | SignalR `/hubs/dungeons` → `JoinDungeon`                         | never: the run is mutable                             |
 | `moveHero`        | SignalR `/hubs/dungeons` → `MoveHero`                            | never                                                 |
+| `drinkPotion`     | SignalR `/hubs/dungeons` → `DrinkPotion`                         | never                                                 |
 | `defeatFloorBoss` | `POST /api/v1/dungeon-runs/{runId}/boss-defeats`                 | never                                                 |
 | `openChest`       | `POST /api/v1/dungeon-runs/{runId}/chests/{elementId:guid}/open` | never                                                 |
 | `fetchDungeonMap` | `GET /api/v1/dungeons/{seed}/map?floor=n`                        | forever: a floor is immutable per seed                |
@@ -94,6 +95,7 @@ on replay after a page reload.
 | `components/DungeonViewport.vue`    | Draws the visible tiles and tokens.                                                                                        |
 | `components/DungeonMinimap.vue`     | Room-level map, Isaac-style.                                                                                               |
 | `components/DungeonControls.vue`    | On-screen directional pad.                                                                                                 |
+| `components/HeroGauges.vue`         | Health and mana of the player's own hero, in the HUD.                                                                      |
 | `app/assets/dongeon/`               | Room kits (`kit/`), the atlases built from them, props and objects.                                                        |
 | `app/assets/heroes/mana-seed/`      | The hero's sheets, one folder per layer; owned by the Player feature's catalogue.                                          |
 | `scripts/dungeon-atlas/`            | Builds the atlases from the kits (`npm run assets:dungeon`).                                                               |
@@ -199,7 +201,7 @@ and the off hand pass in front of or behind the body with the facing, as the
 art's layer order guides say. Headwear hides the hair, which would stick out
 of it.
 
-It is the hero the fights draw (`heroAppearanceFromPlayer`): the skin and hair the
+It is the hero the fights draw (`heroAppearanceFromPlayer`): the gender, skin and hair the
 player chose in Player's hero editor, and the headwear, outfit, weapon and shield
 of its class. Both screens take their pieces from `heroCombatPieces`
 (`features/player/appearance.ts`), so changing what a hero wears or holds there
@@ -262,6 +264,32 @@ shows.
   `0XBWXVS90496E` (Celeste), `01GWTHZB70BF7` (Minecraft) and `0CR57NSZKFK60`
   (Portal) hide one on their first floor.
 
+### Health and mana
+
+The HUD shows what the player's own hero has left (`HP 57 / 99`, `MP 12 / 60`), never the
+rest of the party. The hero is the one `SelectedHeroXp` finds. Its current values come from
+`run.heroes` and follow each snapshot (null means full); its maximums come from the hero
+sheet, read when the page opens, so again after each fight. A value above the maximum shows
+as the maximum. The bars take the colours of the fight's gauges (`hpTone`).
+
+There is no mana gauge when the maximum is 0 or unknown, and no gauge at all when no hero is
+selected, the hero is not in the run, the run has no fights or the sheet cannot be read.
+Nothing else is blocked.
+
+### Drinking a potion
+
+Out of a fight, the player drinks from the bag (**Inventory** or **I**, owned by the reward
+feature). `drinkPotion` in the explorer sends `DrinkPotion` in the same queue as the moves;
+it costs no turn. It joins the run again first, so that `Health potion: +25 HP.` compares two
+fresh snapshots. When they cannot tell the gain, it says `Health potion was drunk.`
+
+Rewards takes the potion before Dungeon saves the run. So after `unavailable`, `internal`, a
+lost connection or no answer within 15 s, the potion may be gone without its effect: the
+player is told that the result is not known, and the next try on the same item sends the same
+`commandId`. That id lives in the module, not in the explorer, because a fight unmounts the
+page. It is dropped once the drink is accepted or `refused`; another refusal only drops it
+when no earlier attempt is in doubt. A page reload loses it.
+
 ### Accessibility (ADR-FE-015)
 
 The board is a documented gameplay exception: a focusable `role="application"`
@@ -276,16 +304,18 @@ HUD, the minimap and the actions float over the board.
 
 ### Test coverage
 
-| Level      | File                                         | What it proves                                                                                                                                                                                                                                                 |
-| ---------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit       | `tests/dungeonMap.spec.ts`                   | Decoding of real backend payloads, contract drift detection, walkability rule.                                                                                                                                                                                 |
-| Unit       | `tests/autotile.spec.ts`                     | Deterministic visuals, a rim above every face, walls two tiles high, closed corners, nothing below south walls, hangings on tall walls only, torches by the gate, pools and their banks, tombs, rooms dressed for their kind.                                  |
-| Unit       | `tests/sprites.spec.ts`                      | Animated sprites: chests only for items, the boss, the doors.                                                                                                                                                                                                  |
-| Unit       | `tests/hero.spec.ts`                         | Layer order by facing for every fighting style, hair hidden under headwear, rows and feet.                                                                                                                                                                     |
-| Unit       | `tests/heroAppearanceFromPlayer.spec.ts`     | Chosen skin and hair drawn, bald without hair, hat, outfit, weapon and shield identical to the fights for each class, field-by-field fallback for missing or malformed codes, every editor look drawable for every class and facing (catalogue drift).         |
-| Acceptance | `tests/HeroAppearanceAcceptanceTest.spec.ts` | US-DUNGEON-13 through the explorer: chosen look (CA1), no look set (CA2), missing or malformed look (CA3), error, timeout and leaving the page never block nor break the run (CA4), one telemetry report per load.                                             |
-| Unit       | `tests/dungeonRules.spec.ts`                 | Key mapping, camera clamping, fog of war (void under the walls included).                                                                                                                                                                                      |
-| Unit       | `tests/useDungeonExplorer.spec.ts`           | Fog and minimap rebuilt from the visited tiles, predicted moves in order, no request into a wall or a locked gate, boss fight opens the gate, nearby chest interaction through Dungeon, modal movement lock and retry, resync on refusal, one fetch per floor. |
+| Level      | File                                         | What it proves                                                                                                                                                                                                                                                                                                                                    |
+| ---------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit       | `tests/dungeonMap.spec.ts`                   | Decoding of real backend payloads, contract drift detection, walkability rule.                                                                                                                                                                                                                                                                    |
+| Unit       | `tests/autotile.spec.ts`                     | Deterministic visuals, a rim above every face, walls two tiles high, closed corners, nothing below south walls, hangings on tall walls only, torches by the gate, pools and their banks, tombs, rooms dressed for their kind.                                                                                                                     |
+| Unit       | `tests/sprites.spec.ts`                      | Animated sprites: chests only for items, the boss, the doors.                                                                                                                                                                                                                                                                                     |
+| Unit       | `tests/hero.spec.ts`                         | Layer order by facing for every fighting style, hair hidden under headwear, rows and feet.                                                                                                                                                                                                                                                        |
+| Unit       | `tests/heroAppearanceFromPlayer.spec.ts`     | Chosen skin and hair drawn, bald without hair, hat, outfit, weapon and shield identical to the fights for each class, field-by-field fallback for missing or malformed codes, every editor look drawable for every class and facing (catalogue drift).                                                                                            |
+| Acceptance | `tests/HeroAppearanceAcceptanceTest.spec.ts` | US-DUNGEON-13 through the explorer: chosen look (CA1), no look set (CA2), missing or malformed look (CA3), error, timeout and leaving the page never block nor break the run (CA4), one telemetry report per load.                                                                                                                                |
+| Unit       | `tests/dungeonRules.spec.ts`                 | Key mapping, camera clamping, fog of war (void under the walls included).                                                                                                                                                                                                                                                                         |
+| Unit       | `tests/useDungeonExplorer.spec.ts`           | Fog and minimap rebuilt from the visited tiles, predicted moves in order, no request into a wall or a locked gate, boss fight opens the gate, nearby chest interaction through Dungeon, modal movement lock and retry, resync on refusal, one fetch per floor; drinking a potion, its refusals, and the same command id after an unknown outcome. |
+| Unit       | `tests/HeroGauges.spec.ts`                   | Full, hurt, after a snapshot, capped at the maximum, colours, no mana, no hero sheet.                                                                                                                                                                                                                                                             |
+| Unit       | `tests/DungeonPageXp.spec.ts`                | XP followed after a fight; gauges of the player's own hero among the party, and none when data is missing.                                                                                                                                                                                                                                        |
 
 The fixtures in `tests/fixtures/` were produced by the Dungeon service's query
 handlers: regenerate them when the contract changes.

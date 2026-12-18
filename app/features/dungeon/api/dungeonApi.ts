@@ -84,6 +84,15 @@ export function moveHero(
   return useDungeonHub().moveHero(runId, direction);
 }
 
+/** `DrinkPotion` on the Dungeon Hub — a retry must send the same `commandId`. */
+export function drinkPotion(
+  runId: string,
+  itemInstanceId: string,
+  commandId: string,
+): Promise<DungeonRunResponse> {
+  return useDungeonHub().drinkPotion(runId, itemInstanceId, commandId);
+}
+
 /** `RetryEncounter` on the Dungeon Hub — asks Combat again for the fight of a waiting encounter. */
 export function retryEncounter(runId: string): Promise<DungeonRunResponse> {
   return useDungeonHub().retryEncounter(runId);

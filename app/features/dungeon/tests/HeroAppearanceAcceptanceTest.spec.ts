@@ -61,9 +61,10 @@ function heroesAnswer(...heroes: Partial<RunHeroResponse>[]): DungeonRunHeroesRe
   };
 }
 
-/** The body and hair the viewport draws, as Player's codes. */
+/** The gender, body and hair the viewport draws, as Player's codes. */
 function drawnLook(appearance: HeroAppearance) {
   return {
+    gender: appearance.outfit.style === "boxr" ? "male" : "female",
     skinTone: appearance.body.variant,
     hairStyle: appearance.hair?.style ?? "bald",
     hairColor: appearance.hair?.variant ?? null,
@@ -95,11 +96,12 @@ describe("US-DUNGEON-13", () => {
   });
 
   describe("CA1 — a hero with a chosen look", () => {
-    it("is drawn with the skin and hair chosen in the hero editor", async () => {
+    it("is drawn with the gender, skin and hair chosen in the hero editor", async () => {
       vi.mocked(api.fetchRunHeroes).mockResolvedValue(
         heroesAnswer({
           appearance: {
             classCode: "warrior",
+            gender: "male",
             skinTone: 6,
             hairStyle: "dap1",
             hairColor: 9,
@@ -111,6 +113,7 @@ describe("US-DUNGEON-13", () => {
 
       expect(explorer.status.value).toBe("ready");
       expect(drawnLook(explorer.appearance.value)).toEqual({
+        gender: "male",
         skinTone: 6,
         hairStyle: "dap1",
         hairColor: 9,
@@ -119,6 +122,7 @@ describe("US-DUNGEON-13", () => {
         ({ sheet }) => sheet,
       );
       expect(sheets.some((sheet) => sheet.includes("_0bas_humn_v06"))).toBe(true);
+      expect(sheets.some((sheet) => sheet.includes("_1out_boxr_v01"))).toBe(true);
       expect(sheets.some((sheet) => sheet.includes("_4har_dap1_v09"))).toBe(true);
       expect(explorer.appearanceSource.value).toBe("chosen");
       expect(reports).toEqual([{ source: "chosen", durationMs: expect.any(Number) }]);
@@ -234,6 +238,7 @@ describe("US-DUNGEON-13", () => {
       const { explorer, reports } = await startExplorer();
 
       expect(drawnLook(explorer.appearance.value)).toEqual({
+        gender: "female",
         skinTone: 8,
         hairStyle: DEFAULT_HERO_APPEARANCE.hairStyle,
         hairColor: 4,

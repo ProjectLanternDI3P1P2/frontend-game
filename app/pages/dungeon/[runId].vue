@@ -7,6 +7,7 @@ import { useDungeonAudio } from "~/features/dungeon/audio/useDungeonAudio";
 import DungeonControls from "~/features/dungeon/components/DungeonControls.vue";
 import DungeonMinimap from "~/features/dungeon/components/DungeonMinimap.vue";
 import DungeonViewport from "~/features/dungeon/components/DungeonViewport.vue";
+import HeroGauges from "~/features/dungeon/components/HeroGauges.vue";
 import { useBoardViewport } from "~/features/dungeon/composables/useBoardViewport";
 import { useDungeonExplorer } from "~/features/dungeon/composables/useDungeonExplorer";
 import {
@@ -22,8 +23,14 @@ import type {
   EnemyKindName,
   Position,
 } from "~/features/dungeon/types";
+import type { HeroSheet } from "~/features/player/types";
+import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
 import { PlayerHubClient, playerHubUrl } from "~/features/player/api/playerHub";
 import ChestLootModal from "~/features/reward/components/ChestLootModal.vue";
+import HeroInventoryModal from "~/features/reward/components/HeroInventoryModal.vue";
+import MarketplaceModal from "~/features/reward/components/MarketplaceModal.vue";
+import { useMarketplace } from "~/features/reward/composables/useMarketplace";
+import type { InventoryItem } from "~/features/reward/types";
 import AudioMuteToggle from "~/shared/audio/AudioMuteToggle.vue";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
 import { ModalSize } from "~/shared/ui/UiModal.vue";
@@ -79,6 +86,7 @@ const {
   encounter,
   party,
   notice,
+  unconfirmedDrinks,
 } = explorer;
 
 /** The player of this tab, when the lobby passed it (`?playerId=`): marked "you". */
@@ -95,6 +103,16 @@ const presenceLabels: Record<DungeonPresence, string> = {
 const mustAbandon = computed(
   () => run.value?.status === "active" && Boolean(run.value.heroes?.length),
 );
+
+/** The run holds the whole party: only the player's own hero has gauges here. */
+const selectedHeroId = ref<string | null>(null);
+const ownHero = computed(() =>
+  run.value?.combatEnabled
+    ? run.value.heroes?.find(({ heroId }) => heroId === selectedHeroId.value)
+    : undefined,
+);
+/** Read by the gauges; the bag draws the hero from it. */
+const heroSheet = ref<HeroSheet | null>(null);
 
 async function openLeave(): Promise<void> {
   leaveError.value = "";
@@ -210,6 +228,36 @@ const encounterMessage = computed(() => {
 
 const board = ref<HTMLElement | null>(null);
 const viewport = useBoardViewport(board);
+const marketplace = useMarketplace();
+const { isOpen: marketplaceOpen, listings, status: marketStatus } = marketplace;
+const canBrowse = computed(() => !movementBlocked.value && !leaveOpen.value);
+const inventoryOpen = ref(false);
+const browsing = computed(() => marketplaceOpen.value || inventoryOpen.value);
+const controlsBlocked = computed(() => !canBrowse.value || browsing.value);
+
+function closeMarketplace() {
+  marketplace.close();
+  void nextTick(() => board.value?.focus());
+}
+
+function openInventory() {
+  if (ownHero.value) inventoryOpen.value = true;
+}
+
+function closeInventory() {
+  inventoryOpen.value = false;
+  void nextTick(() => board.value?.focus());
+}
+
+const drinkPotion = (item: InventoryItem) =>
+  explorer.drinkPotion(ownHero.value!.heroId, item);
+
+// A party encounter can start while another player is browsing.
+watch(canBrowse, (available) => {
+  if (available) return;
+  if (marketplaceOpen.value) marketplace.close();
+  inventoryOpen.value = false;
+});
 const copied = ref(false);
 const isSandbox = computed(() => import.meta.dev && run.value?.seed === SANDBOX_SEED);
 const MOB_KINDS: EnemyKindName[] = ["zombie", "bat", "goblin", "mage"];
@@ -252,16 +300,24 @@ const canMove = createCooldown(MOVE_COOLDOWN_MS);
 
 /** One move per slide, from the keyboard as from the on-screen pad. */
 function move(direction: Direction) {
-  if (!movementBlocked.value && canMove()) explorer.move(direction);
+  if (!controlsBlocked.value && canMove()) explorer.move(direction);
 }
 
 function spawnAt(position: Position) {
-  if (isSandbox.value && !movementBlocked.value)
+  if (isSandbox.value && !controlsBlocked.value)
     explorer.spawn(spawnKind.value, position);
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (leaveOpen.value) return;
+  if (leaveOpen.value || browsing.value) return;
+  if (event.code === "KeyB" || event.code === "KeyI") {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+    event.preventDefault();
+    if (!canBrowse.value || event.repeat) return;
+    if (event.code === "KeyB") marketplace.open();
+    else openInventory();
+    return;
+  }
   if (event.code === "KeyM") {
     event.preventDefault();
     dungeonAudio.toggleMuted();
@@ -293,7 +349,7 @@ async function copyShareLink() {
 </script>
 
 <template>
-  <div class="dungeon-page">
+  <div class="dungeon-page" :inert="browsing">
     <p v-if="status === 'loading'" class="dungeon-page__status">Opening the dungeon…</p>
 
     <p v-else-if="status === 'error'" class="dungeon-page__status" role="alert">
@@ -367,8 +423,44 @@ async function copyShareLink() {
             <dd>{{ visitedRoomIds.length }} / {{ loaded.floor.rooms.length }}</dd>
           </div>
         </dl>
+        <!-- The page is mounted again on the way back from a fight: so is the XP. Only a
+             won fight gives XP: a lost run has none to wait for. -->
+        <SelectedHeroXp
+          :after-combat="isLost ? null : leftCombatId"
+          :inventory-link="false"
+          @selected="selectedHeroId = $event"
+        />
+        <HeroGauges
+          v-if="ownHero"
+          :key="ownHero.heroId"
+          :hero="ownHero"
+          @sheet="heroSheet = $event"
+        />
         <div class="dungeon-page__links">
           <AudioMuteToggle />
+          <UiButton
+            v-if="ownHero"
+            :variant="ButtonVariant.GHOST"
+            :size="ButtonSize.SM"
+            :disabled="!canBrowse"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="I"
+            title="Inventory (I)"
+            @click="openInventory"
+          >
+            Inventory
+          </UiButton>
+          <UiButton
+            :variant="ButtonVariant.GHOST"
+            :size="ButtonSize.SM"
+            :disabled="!canBrowse"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="B"
+            title="Marketplace (B)"
+            @click="marketplace.open"
+          >
+            Marketplace
+          </UiButton>
           <UiButton
             :variant="ButtonVariant.GHOST"
             :size="ButtonSize.SM"
@@ -478,14 +570,16 @@ async function copyShareLink() {
 
       <DungeonControls
         class="dungeon-page__pad"
-        :disabled="run.status !== 'active' || movementBlocked"
+        :disabled="controlsBlocked"
         @move="move"
       />
 
       <p id="dungeon-help" class="visually-hidden">
         Arrow keys, WASD or ZQSD to move, one tile per turn. Press E while standing on
-        or next to a chest to open it. Press M to mute or unmute the sound. Walk into
-        the boss of the floor to fight it; once it is defeated, walk into the gate
+        or next to a chest to open it.
+        <template v-if="ownHero">Press I to open the bag of your hero.</template>
+        Press B to browse the marketplace. Press M to mute or unmute the sound. Walk
+        into the boss of the floor to fight it; once it is defeated, walk into the gate
         behind it to go down.
       </p>
       <p class="visually-hidden" aria-live="polite">{{ announcement }}</p>
@@ -514,6 +608,23 @@ async function copyShareLink() {
         </div>
       </div>
 
+      <MarketplaceModal
+        v-if="marketplaceOpen"
+        :status="marketStatus"
+        :listings="listings"
+        @refresh="marketplace.refresh"
+        @close="closeMarketplace"
+      />
+      <HeroInventoryModal
+        v-if="inventoryOpen && ownHero"
+        :hero-id="ownHero.heroId"
+        :hero="heroSheet"
+        :drink="drinkPotion"
+        :unconfirmed-drinks="unconfirmedDrinks"
+        @close="closeInventory"
+      >
+        <template #gauges><HeroGauges :hero="ownHero" /></template>
+      </HeroInventoryModal>
       <ChestLootModal
         v-if="chestLoot"
         :interaction="chestLoot"
@@ -705,6 +816,10 @@ async function copyShareLink() {
     align-items: center;
     gap: var(--space-3) var(--space-5);
     max-inline-size: calc(100% - 2 * var(--space-4));
+    @media (max-width: 480px) {
+      padding: var(--space-2);
+      gap: var(--space-2);
+    }
   }
 
   &__title {
@@ -732,8 +847,12 @@ async function copyShareLink() {
 
   &__links {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
+    @media (max-width: 480px) {
+      gap: var(--space-1);
+    }
   }
 
   &__leave {
@@ -748,8 +867,8 @@ async function copyShareLink() {
     min-inline-size: 7rem;
     min-block-size: 5rem;
 
-    // On a narrow screen the HUD takes the top: the map goes below it.
-    @media (max-width: 640px) {
+    // On a narrow screen the HUD, XP included, takes the top: the map goes below it.
+    @media (max-width: 1100px) {
       top: auto;
       bottom: var(--space-4);
       left: var(--space-4);

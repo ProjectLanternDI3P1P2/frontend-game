@@ -1,0 +1,4 @@
+#!/bin/sh
+# ADR-FE-021: unit tests before code leaves the machine. Feedback only: it can be
+# skipped with --no-verify, and CI runs the same tests (`quality` job).
+npm run test:unit

@@ -10,13 +10,44 @@ Shared contracts and typed Gateway calls for US-PLAYER-07 to US-PLAYER-11.
 | `deleteHero`   | `DELETE /api/player/v1/:playerId/heroes/:heroId`        | US-10   |
 | `startSoloRun` | `POST /api/player/v1/:playerId/heroes/:heroId/sessions` | US-11   |
 
+## From the home to the dungeon
+
+`useQuickRun` opens a solo lobby and starts it at once, or goes back to the run the hero
+is already in. When the run refuses to start, the player lands on the lobby screen, which
+explains and retries. The lobby screen also takes a dungeon code to replay.
+
+## Hero XP
+
+Leaderboard owns the XP: `heroProgressApi.ts` reads
+`GET /api/leaderboard/v1/heroes/progress?heroId=…&heroId=…` (1 to 10 heroes per request) and
+the client computes neither a level nor a threshold. `useHeroProgress` holds the answer by
+hero id:
+
+- `refresh(heroIds)` reads it once;
+- `followCombat(combatId, heroIds)` asks every second until the XP of that fight is credited,
+  for 15 seconds at most, then sets `isLate`.
+
+`HeroXpBar` draws one hero, in full or `compact`. `SelectedHeroXp` finds the hero selected in
+the roster, with a link to its inventory (hidden in the dungeon HUD: `inventoryLink`
+false, the link would leave the run): site header and dungeon HUD. It tells its parent which
+hero that is (`selected`), so that the dungeon HUD does not look for it again. An XP bar is never
+essential: when a request fails there is no bar and no error message.
+
+## Hero stats
+
+Player computes the stats from the level; the client shows them as sent. The class picker
+shows `startingHealth` and `startingMana` (mana only above 0), the hero sheet `maximumMana`,
+`attack` and `speed` beside the health. A field an older Player does not send shows nothing.
+
 ## Hero appearance
 
-`createHero` sends an optional `appearance` (`skinTone` 1–10, `hairStyle`
-`bald` | `bob1` | `dap1`, `hairColor` 1–13 or `null` when bald); the sheet and the
-list return it. `appearance.ts` maps it, with the class headwear, to the Mana Seed
-sheets in `app/assets/heroes/mana-seed/`, and `HeroSprite` draws every layer of a
-frame in one canvas pass. Headwear hides the hair. No other file imports the sheets.
+`createHero` sends an optional `appearance` (`gender` `female` | `male`,
+`skinTone` 1–10, `hairStyle` `bald` | `bob1` | `dap1`, `hairColor` 1–13 or `null`
+when bald); the sheet and the list return it. `appearance.ts` maps it, with the class
+headwear, to the Mana Seed sheets in `app/assets/heroes/mana-seed/`, and `HeroSprite`
+draws every layer of a frame in one canvas pass. Headwear hides the hair. No other file
+imports the sheets. The art has a single body: the gender only picks the underwear
+(`undi` or `boxr`).
 
 US-PLAYER-10 deletion is idempotent (a replay answers `alreadyDeleted: true`).
 A hero waiting in a lobby is deleted after the lobby is closed for every member;
@@ -35,6 +66,8 @@ into URLs; every view, the dungeon's included, goes through it.
 - To add a sheet, drop it in the folder of its slot and list it in
   `HERO_CATALOGUE`; `tests/appearance.spec.ts` checks that every listed sheet
   exists.
+- A style needs a combat sheet (`pONE2`) as well as a `p1` one, or the fights and the
+  dungeon break. `docs/hero-sprites.md` lists which styles of the pack have one.
 - Colours start at `v01`: `v00` is the artist's palette template.
 - `heroCombatPieces` lists what an armed hero wears and holds. Combat and the dungeon
   both draw from it, so the hero looks the same on the two screens.

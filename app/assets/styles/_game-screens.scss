@@ -1,0 +1,250 @@
+// The dungeon and the fights, in the look they had before the menus were redrawn: those
+// screens belong to another squad. The `game` layout puts `game-screens` on <body>, so that
+// the dialogs, teleported there, follow.
+//
+// shortcut: a copy of the former tokens, base, button and dialog styles; delete this file,
+// its import and the class once those screens take the new look.
+
+body.game-screens {
+  --palette-obsidian-900: #0b0b10;
+  --palette-obsidian-800: #12121b;
+  --palette-obsidian-700: #1b1b28;
+  --palette-obsidian-600: #262636;
+  --palette-obsidian-500: #3a3a4f;
+  --palette-charcoal-700: #28221d;
+  --palette-charcoal-600: #3b3026;
+  --palette-charcoal-500: #594735;
+  --palette-parchment-100: #f4efe4;
+  --palette-parchment-300: #d8cfba;
+  --palette-parchment-500: #a89d84;
+  --palette-parchment-700: #756550;
+  --palette-gold-400: #e0b457;
+  --palette-gold-600: #a97f24;
+  --palette-blood-400: #d1495b;
+  --palette-blood-600: #8f2231;
+  --palette-arcane-400: #7b6cf6;
+  --palette-jade-400: #4fb286;
+  --color-surface-base: var(--palette-obsidian-900);
+  --color-surface-raised: var(--palette-charcoal-700);
+  --color-surface-overlay: var(--palette-charcoal-600);
+  --color-border-subtle: var(--palette-charcoal-500);
+  --color-border-strong: var(--palette-parchment-700);
+  --color-border-accent: var(--palette-gold-600);
+  --color-text-primary: var(--palette-parchment-100);
+  --color-text-muted: var(--palette-parchment-500);
+  --color-text-inverse: var(--palette-obsidian-900);
+  --color-text-highlight: var(--palette-gold-400);
+  --color-accent: var(--palette-gold-400);
+  --color-accent-strong: var(--palette-gold-600);
+  --color-danger: var(--palette-blood-400);
+  --color-danger-strong: var(--palette-blood-600);
+  --color-arcane: var(--palette-arcane-400);
+  --color-success: var(--palette-jade-400);
+  --color-focus-ring: var(--palette-gold-400);
+  --color-rarity-common: var(--palette-parchment-300);
+  --color-rarity-magic: #6aa9f0;
+  --color-rarity-rare: var(--palette-gold-400);
+  --color-rarity-legendary: #c96f27;
+  --color-rarity-mythic: var(--palette-arcane-400);
+  --font-family-body: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-family-display: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-family-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.75rem;
+  --font-size-2xl: 2.5rem;
+  --radius-sm: 2px;
+  --radius-md: 6px;
+  --radius-lg: 12px;
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 45%);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 55%);
+  --shadow-inset: inset 0 1px rgb(255 255 255 / 8%), inset 0 -2px rgb(0 0 0 / 45%);
+  --shadow-gold: 0 0 0 1px rgb(224 180 87 / 20%), 0 8px 20px rgb(0 0 0 / 38%);
+  --shadow-text: 0 2px var(--color-surface-base);
+  --easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --layout-max-width: 72rem;
+  --layout-gutter: var(--space-4);
+  --background-page:
+    radial-gradient(circle at 20% 0%, rgb(123 108 246 / 14%), transparent 30rem),
+    radial-gradient(circle at 80% 12%, rgb(224 180 87 / 10%), transparent 24rem),
+    linear-gradient(135deg, var(--palette-obsidian-900), var(--palette-charcoal-700));
+
+  background: var(--background-page);
+  background-attachment: fixed;
+  font-synthesis-weight: auto;
+  accent-color: auto;
+  caret-color: auto;
+
+  ::selection {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: bold;
+    line-height: var(--line-height-tight);
+    color: var(--color-text-highlight);
+    letter-spacing: 0.025em;
+    text-shadow: var(--shadow-text);
+    text-wrap: wrap;
+  }
+
+  .ui-modal {
+    background-color: rgb(0 0 0 / 65%);
+  }
+
+  .ui-modal__dialog {
+    border: 1px solid var(--color-border-accent);
+    border-radius: var(--radius-sm);
+    padding: revert;
+    box-shadow: var(--shadow-lg), var(--shadow-gold), var(--shadow-inset);
+    color: revert;
+  }
+
+  .ui-modal__header {
+    border-bottom: 1px solid var(--color-border-accent);
+    padding-bottom: var(--space-4);
+  }
+
+  .ui-modal__footer {
+    border-top: 1px solid var(--color-border-accent);
+    padding-top: var(--space-4);
+  }
+
+  .ui-modal__title {
+    color: var(--color-text-highlight);
+  }
+
+  .ui-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: 2.75rem; // ADR-FE-015: comfortable pointer target.
+    padding: var(--space-2) var(--space-5);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-inset);
+    margin: 0;
+    font-family: var(--font-family-display);
+    font-size: inherit;
+    letter-spacing: 0.035em;
+    font-weight: var(--font-weight-medium);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--easing-standard);
+
+    // The new keys light up and sink; these never did.
+    &:hover:not(:disabled),
+    &:active:not(:disabled) {
+      translate: none;
+      filter: none;
+    }
+
+    &:focus-visible {
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    &--primary {
+      background-color: var(--color-accent);
+      color: var(--color-text-inverse);
+      border-color: var(--color-accent-strong);
+
+      &:hover:not(:disabled) {
+        background-color: var(--color-accent-strong);
+      }
+    }
+
+    &--secondary {
+      background-color: var(--color-surface-overlay);
+      border-color: var(--color-border-strong);
+      color: var(--color-text-primary);
+      box-shadow: var(--shadow-inset), var(--shadow-gold);
+
+      &:hover:not(:disabled) {
+        background-color: var(--color-surface-raised);
+        border-color: var(--color-accent);
+      }
+    }
+
+    &--ghost {
+      background-color: transparent;
+      border-color: var(--color-border-strong);
+      color: var(--color-text-primary);
+
+      &:hover:not(:disabled) {
+        background-color: var(--color-surface-overlay);
+        box-shadow: var(--shadow-inset);
+      }
+
+      &.audio-mute-toggle--muted {
+        color: var(--color-text-muted);
+      }
+    }
+
+    &--danger {
+      background-color: var(--color-danger);
+      color: var(--color-text-primary);
+      border-color: var(--color-danger-strong);
+
+      &:hover:not(:disabled) {
+        background-color: var(--color-danger-strong);
+      }
+    }
+
+    &--success {
+      background-color: var(--color-success);
+      color: var(--color-text-inverse);
+      border-color: var(--color-success);
+
+      &:hover:not(:disabled) {
+        background-color: var(--color-text-muted);
+      }
+    }
+
+    &--busy {
+      cursor: progress;
+    }
+
+    &--sm {
+      min-height: 2.25rem;
+      padding: var(--space-1) var(--space-3);
+      font-size: var(--font-size-sm);
+    }
+
+    &--lg {
+      min-height: 3.25rem;
+      padding: var(--space-3) var(--space-6);
+      font-size: var(--font-size-lg);
+    }
+
+    &--full-width {
+      width: 100%;
+    }
+
+    &__icon {
+      display: inline-flex;
+    }
+
+    &__spinner {
+      width: 1em;
+      height: 1em;
+      border: 2px solid currentcolor;
+      border-right-color: transparent;
+      border-radius: var(--radius-pill);
+      animation: ui-button-spin var(--duration-slow) linear infinite;
+    }
+
+    &__label {
+      line-height: 1;
+    }
+  }
+}

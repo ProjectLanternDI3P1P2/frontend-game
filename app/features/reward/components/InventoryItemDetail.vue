@@ -1,17 +1,22 @@
 <script setup lang="ts">
 /**
- * One inventory line and its actions (US-INV-05 to 08). Presentation only: it
- * emits intents, the composable talks to the Reward service.
+ * The item picked in the bag: what it is, what it gives and what can be done with it
+ * (US-INV-05 to 08). Presentation only: it emits intents, the composable talks to the
+ * Reward service.
  */
 import { computed, ref, watch } from "vue";
 import {
   availableActions,
   defaultSlot,
+  effectLabel,
   itemStateLabel,
   rarityTone,
   slotLabel,
   statLabel,
+  worksOutOfFight,
 } from "../inventoryRules";
+import { itemIcon } from "../itemLooks";
+import ItemIcon from "./ItemIcon.vue";
 import { InventoryAction, type InventoryItem } from "../types";
 import UiBadge from "~/shared/ui/UiBadge.vue";
 import UiButton from "~/shared/ui/UiButton.vue";
@@ -27,17 +32,29 @@ const props = defineProps<{
   busy: boolean;
   /** Another item's action is in flight. */
   locked: boolean;
+  /** The bag is open during a run, between two fights: potions can be drunk. */
+  inRun?: boolean;
 }>();
 
 const emit = defineEmits<{
   equip: [slotId: string];
   unequip: [];
   remove: [];
-  consume: [];
+  drink: [];
 }>();
 
-const actions = computed(() => availableActions(props.item, props.isConsumable));
+const actions = computed(() =>
+  availableActions(props.item, props.isConsumable, props.inRun),
+);
 const has = (action: InventoryAction) => actions.value.includes(action);
+/** Not written twice: a level block already says which level. */
+const showsLevel = computed(() => {
+  const level = props.item.levelRequired ?? 1;
+  return level > 1 && props.item.equipBlockReason !== `Requires level ${level}`;
+});
+const effects = computed(() =>
+  (props.item.effects ?? []).flatMap((effect) => effectLabel(effect) ?? []),
+);
 
 const slotOptions = computed(() =>
   (props.item.compatibleSlots ?? []).map((slot) => ({
@@ -78,14 +95,19 @@ function onConfirmRemoval() {
 </script>
 
 <template>
-  <li
+  <section
     class="inventory-item"
+    :aria-label="item.name"
     :class="[
       `inventory-item--${rarityTone(item.rarity)}`,
-      { 'inventory-item--busy': busy },
+      {
+        'inventory-item--busy': busy,
+        'inventory-item--blocked': item.equipBlockReason,
+      },
     ]"
     :aria-busy="busy"
   >
+    <ItemIcon class="inventory-item__icon" :icon="itemIcon(item)" :scale="3" />
     <div class="inventory-item__identity">
       <strong class="inventory-item__name">{{ item.name }}</strong>
       <span class="inventory-item__meta">
@@ -93,6 +115,12 @@ function onConfirmRemoval() {
         · {{ item.type.toLowerCase().replaceAll("_", " ") }}
         <template v-if="isConsumable"> · ×{{ item.quantity }}</template>
       </span>
+      <p v-if="item.description" class="inventory-item__description">
+        {{ item.description }}
+      </p>
+      <span v-if="showsLevel" class="inventory-item__meta"
+        >Level {{ item.levelRequired }} required</span
+      >
       <ul
         v-if="item.stats?.length"
         class="inventory-item__stats"
@@ -102,6 +130,22 @@ function onConfirmRemoval() {
           {{ statLabel(stat) }}
         </li>
       </ul>
+      <ul
+        v-if="effects.length"
+        class="inventory-item__stats"
+        :aria-label="`Effects of ${item.name}`"
+      >
+        <li v-for="(effect, index) in effects" :key="index">{{ effect }}</li>
+      </ul>
+      <p v-if="item.equipBlockReason" class="inventory-item__blocked">
+        {{ item.equipBlockReason }}
+      </p>
+      <p
+        v-if="inRun && isConsumable && !worksOutOfFight(item)"
+        class="inventory-item__meta"
+      >
+        Only works in a fight.
+      </p>
     </div>
 
     <div class="inventory-item__state">
@@ -142,6 +186,14 @@ function onConfirmRemoval() {
         >
       </template>
       <UiButton
+        v-if="has(InventoryAction.DRINK)"
+        :size="ButtonSize.SM"
+        :busy="busy"
+        :disabled="disabled"
+        @click="emit('drink')"
+        >Drink</UiButton
+      >
+      <UiButton
         v-if="has(InventoryAction.UNEQUIP)"
         :size="ButtonSize.SM"
         :variant="ButtonVariant.SECONDARY"
@@ -149,15 +201,6 @@ function onConfirmRemoval() {
         :disabled="disabled"
         @click="emit('unequip')"
         >Unequip</UiButton
-      >
-      <UiButton
-        v-if="has(InventoryAction.CONSUME)"
-        :size="ButtonSize.SM"
-        :variant="ButtonVariant.SUCCESS"
-        :busy="busy"
-        :disabled="disabled"
-        @click="emit('consume')"
-        >Use</UiButton
       >
       <template v-if="has(InventoryAction.REMOVE)">
         <template v-if="confirmingRemoval">
@@ -186,7 +229,7 @@ function onConfirmRemoval() {
         >
       </template>
     </div>
-  </li>
+  </section>
 </template>
 
 <style scoped lang="scss">
@@ -194,17 +237,9 @@ function onConfirmRemoval() {
   --rarity-color: var(--color-rarity-common);
 
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border-subtle);
-  border-left: 3px solid var(--rarity-color);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-overlay);
-
-  @include bp.from("md") {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
-    align-items: center;
-  }
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3) var(--space-4);
 
   &--magic {
     --rarity-color: var(--color-rarity-magic);
@@ -222,15 +257,19 @@ function onConfirmRemoval() {
     --rarity-color: var(--color-rarity-mythic);
   }
 
-  &--busy {
-    opacity: 0.7;
-  }
-
-  &__identity,
-  &__state {
+  &__identity {
     display: grid;
     gap: var(--space-1);
     justify-items: start;
+  }
+
+  &__name {
+    color: var(--rarity-color);
+    font-family: var(--font-family-display);
+    font-size: var(--font-size-lg);
+    font-weight: var(--font-weight-regular);
+    line-height: 1.05;
+    overflow-wrap: anywhere;
   }
 
   &__meta,
@@ -243,20 +282,54 @@ function onConfirmRemoval() {
     color: var(--rarity-color);
   }
 
+  &__description {
+    max-inline-size: 40ch;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
   &__stats {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-1) var(--space-2);
+    gap: var(--space-1) var(--space-4);
     margin: 0;
     padding: 0;
-    list-style: none;
     color: var(--color-success);
+    font-weight: var(--font-weight-medium);
+    list-style: none;
+  }
+
+  // Same look as the blocked items of the fight panel: a red cross, the reason in words.
+  &__blocked {
+    --cross: var(--color-danger-strong) 44% 56%;
+
+    padding-inline-start: calc(var(--space-4) + var(--space-2));
+    background:
+      linear-gradient(45deg, transparent 44%, var(--cross), transparent 56%),
+      linear-gradient(-45deg, transparent 44%, var(--cross), transparent 56%);
+    background-position: left center;
+    background-repeat: no-repeat;
+    background-size: var(--space-4) var(--space-4);
     font-size: var(--font-size-sm);
+  }
+
+  &--blocked &__icon {
+    filter: grayscale(1);
+    opacity: 0.5;
+  }
+
+  &__state {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
   }
 
   &__actions {
     display: flex;
     flex-wrap: wrap;
+    grid-column: 1 / -1;
     align-items: end;
     gap: var(--space-2);
   }

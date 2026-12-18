@@ -103,10 +103,13 @@ defineEmits<{
   display: flex;
   align-items: center;
   min-height: 2.75rem;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-surface-base);
-  box-shadow: var(--shadow-inset);
+  margin: var(--pixel);
+  background-color: var(--color-surface-sunken);
+  box-shadow: var(--frame-strong);
+
+  &:focus-within {
+    box-shadow: var(--frame-accent);
+  }
 }
 .ui-input input {
   width: 100%;
@@ -115,6 +118,10 @@ defineEmits<{
   outline: 0;
   padding: var(--space-2) var(--space-3);
   background: transparent;
+}
+.ui-input input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 0.75;
 }
 .ui-input__adornment {
   display: inline-flex;
@@ -126,7 +133,7 @@ defineEmits<{
   font-size: var(--font-size-sm);
 }
 .ui-input--error .ui-input__control {
-  border-color: var(--color-danger);
+  box-shadow: var(--frame-danger);
 }
 .ui-input--error .ui-input__hint {
   color: var(--color-danger);
