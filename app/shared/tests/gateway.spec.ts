@@ -51,6 +51,14 @@ describe("buildGatewayUrl", () => {
     ).toBe("http://gw.test/api/v1/public/universe?page=2");
   });
 
+  it("repeats the key of a list, on a Leaderboard route", () => {
+    expect(
+      buildGatewayUrl("/", "v1", "leaderboard/heroes/progress", {
+        heroId: ["a", undefined, "b"],
+      }),
+    ).toBe("/api/leaderboard/v1/heroes/progress?heroId=a&heroId=b");
+  });
+
   it("never leaks an undefined parameter into the query string", () => {
     const url = buildGatewayUrl("http://gw.test", "v1", "x", {
       a: undefined,
@@ -122,6 +130,24 @@ describe("createGatewayClient", () => {
     await expect(client.get("player/me/heroes")).rejects.toMatchObject({ status: 401 });
 
     expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the session alone on a 401 to an optional request", async () => {
+    const onUnauthorized = vi.fn();
+    const client = createGatewayClient({
+      baseUrl: "http://gw.test",
+      apiVersion: "v1",
+      fetchImpl: vi
+        .fn()
+        .mockResolvedValue(jsonResponse({}, 401)) as unknown as typeof fetch,
+      onUnauthorized,
+    });
+
+    await expect(
+      client.get("leaderboard/heroes/progress", { optional: true }),
+    ).rejects.toMatchObject({ status: 401 });
+
+    expect(onUnauthorized).not.toHaveBeenCalled();
   });
 
   it("retries once after a successful token refresh", async () => {

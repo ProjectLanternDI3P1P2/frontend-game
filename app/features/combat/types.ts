@@ -105,6 +105,12 @@ export interface Combatant {
   attack: number;
   defense: number;
   speed: number;
+  /** Chance of a critical blow, in percent; null when the service does not send it. */
+  criticalChance: number | null;
+  /** Chance that the active hero's blow misses this monster, in percent; null when there is none. */
+  dodgeChance: number | null;
+  /** Chance that this monster's blow misses the active hero, in percent; null when there is none. */
+  heroDodgeChance: number | null;
   isDefending: boolean;
   effects: FighterEffect[];
   isKnockedOut: boolean;
@@ -215,6 +221,10 @@ export interface CombatFighterWire {
   items?: CombatItemWire[];
   /** Absent from a Combat service older than this field. */
   effects?: FighterEffect[];
+  /** All absent from a Combat service older than these fields. */
+  criticalChance?: number;
+  dodgeChance?: number | null;
+  heroDodgeChance?: number | null;
   abilities: {
     code: string;
     name: string;

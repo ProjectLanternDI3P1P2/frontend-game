@@ -1,0 +1,110 @@
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
+import { computed, reactive, ref, watch } from "vue";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import SelectedHeroXp from "../components/SelectedHeroXp.vue";
+
+// They all follow the same route.
+enableAutoUnmount(afterEach);
+
+const listHeroes = vi.fn();
+const getProgress = vi.fn();
+vi.mock("../api/playerApi", () => ({ usePlayerApi: () => ({ listHeroes }) }));
+vi.mock("../api/heroProgressApi", () => ({
+  useHeroProgressApi: () => ({ getProgress }),
+}));
+
+const hero = (id: string, isSelected: boolean) => ({ id, name: id, isSelected });
+const xp = (lastCombatId: string | null = null) => [
+  {
+    heroId: "lyra",
+    level: 2,
+    xpIntoLevel: 340,
+    xpForNextLevel: 2200,
+    lastCombatId,
+    lastCombatXp: 118,
+  },
+];
+const route = reactive({ path: "/home" });
+
+async function show(props = {}) {
+  const wrapper = mount(SelectedHeroXp, { props });
+  await flushPromises();
+  return wrapper;
+}
+
+describe("SelectedHeroXp", () => {
+  beforeEach(() => {
+    for (const [name, value] of Object.entries({
+      computed,
+      ref,
+      watch,
+      useRoute: () => route,
+    }))
+      vi.stubGlobal(name, value);
+    route.path = "/home";
+    listHeroes.mockResolvedValue([hero("aldric", false), hero("lyra", true)]);
+    getProgress.mockResolvedValue(xp());
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetAllMocks();
+  });
+
+  it("shows the name and the XP of the selected hero", async () => {
+    const wrapper = await show();
+
+    expect(getProgress.mock.calls[0]![0]).toEqual(["lyra"]);
+    expect(wrapper.get(".selected-hero-xp__name").text()).toBe("lyra");
+    expect(wrapper.text()).toContain("340 / 2200 XP");
+  });
+
+  it("shows nothing, and asks for no XP, without a selected hero", async () => {
+    listHeroes.mockResolvedValue([hero("aldric", false)]);
+
+    expect((await show()).find(".selected-hero-xp").exists()).toBe(false);
+    expect(getProgress).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["roster", listHeroes],
+    ["XP", getProgress],
+  ])("shows nothing when the %s request fails", async (_, request) => {
+    request.mockRejectedValue(new Error("down"));
+
+    expect((await show()).find(".selected-hero-xp").exists()).toBe(false);
+  });
+
+  it("reads the XP again on a page change", async () => {
+    await show();
+    route.path = "/players/play";
+    await flushPromises();
+
+    expect(getProgress).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores the roster of a page already left", async () => {
+    let stale!: (heroes: unknown[]) => void;
+    listHeroes.mockReturnValueOnce(new Promise((resolve) => (stale = resolve)));
+    const wrapper = await show();
+    route.path = "/players/play";
+    await flushPromises();
+    stale([hero("aldric", true)]);
+    await flushPromises();
+
+    expect(getProgress.mock.calls.map(([ids]) => ids)).toEqual([["lyra"]]);
+    expect(wrapper.get(".selected-hero-xp__name").text()).toBe("lyra");
+  });
+
+  it("waits for the XP of the fight just left", async () => {
+    vi.useFakeTimers();
+    try {
+      getProgress.mockResolvedValueOnce(xp("older")).mockResolvedValue(xp("fight"));
+      mount(SelectedHeroXp, { props: { afterCombat: "fight" } });
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect(getProgress).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -49,6 +49,8 @@ the repository and can be run locally; re-enable the job once the deployment
 environment is stable.
 
 `GET /healthz` returns app name, version, commit and build time.
+Every response carries `X-Robots-Tag: noindex, nofollow` and `/game/robots.txt` disallows everything:
+the game has nothing to index. The crawler-facing `/robots.txt` and `/sitemap.xml` belong to the public site.
 
 ## Runtime configuration
 
