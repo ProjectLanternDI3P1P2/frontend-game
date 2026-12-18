@@ -19,9 +19,20 @@ import { DungeonHubClient, dungeonHubUrl } from "./dungeonHub";
 /** One WebSocket per tab, opened on the first call and shared by every run. */
 let dungeonHub: DungeonHubClient | null = null;
 
+const pushListeners = new Set<(run: DungeonRunResponse) => void>();
+
+/** The run states the server pushes when any hero of the party acts. Returns the unsubscribe. */
+export function listenDungeonPushes(
+  listener: (run: DungeonRunResponse) => void,
+): () => void {
+  pushListeners.add(listener);
+  return () => pushListeners.delete(listener);
+}
+
 function useDungeonHub(): DungeonHubClient {
   dungeonHub ??= new DungeonHubClient(
     dungeonHubUrl(useRuntimeConfig().public.apiGatewayUrl),
+    (run) => pushListeners.forEach((listener) => listener(run)),
   );
   return dungeonHub;
 }

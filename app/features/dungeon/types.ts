@@ -133,6 +133,12 @@ export interface DungeonHeroState {
   heroId: string;
   currentHp: number | null;
   currentMana: number | null;
+  playerId?: string | null;
+  /** Where this hero stands on the floor: each hero walks on its own. */
+  x?: number;
+  y?: number;
+  ghost?: boolean;
+  atGate?: boolean;
 }
 
 /** GET /api/v1/dungeon-runs/{runId}, also returned by every run action. */
