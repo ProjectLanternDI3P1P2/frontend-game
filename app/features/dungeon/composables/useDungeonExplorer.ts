@@ -10,12 +10,15 @@
  */
 import { computed, ref, shallowReactive, shallowRef, watch } from "vue";
 import {
+  DungeonHubError,
   defeatFloorBoss,
   drinkPotion as requestDrinkPotion,
   fetchRunHeroes,
   joinDungeon,
-  listenDungeonPushes,
   moveHero,
+  onDungeonStateChanged,
+  onHubReconnected,
+  rejoinDungeon,
   retryEncounter,
   openChest as requestOpenChest,
   spawnMob,
@@ -144,19 +147,31 @@ export function useDungeonExplorer(
   function ownPosition(state: DungeonRunResponse): Position {
     const ids = options.ownHeroIds?.() ?? [];
     const mine = state.heroes?.find(
-      (candidate) => ids.includes(candidate.heroId) && candidate.x !== undefined,
+      (candidate) =>
+        ids.includes(candidate.heroId) &&
+        candidate.x !== undefined &&
+        candidate.y !== undefined,
     );
     return mine ? { x: mine.x ?? 0, y: mine.y ?? 0 } : state.hero;
   }
+  const looks = shallowRef(
+    new Map<string, ReturnType<typeof heroAppearanceFromPlayer>>(),
+  );
   /** The other heroes of the party, on the floor, where the server last saw them. */
   const teammates = computed(() => {
     const ids = options.ownHeroIds?.() ?? [];
-    return (run.value?.heroes ?? []).filter(
-      (candidate) =>
-        candidate.x !== undefined &&
-        !ids.includes(candidate.heroId) &&
-        !samePosition({ x: candidate.x, y: candidate.y ?? 0 }, hero.value),
-    );
+    return (run.value?.heroes ?? [])
+      .filter(
+        (candidate) =>
+          candidate.x !== undefined &&
+          candidate.y !== undefined &&
+          !ids.includes(candidate.heroId) &&
+          !samePosition({ x: candidate.x, y: candidate.y }, hero.value),
+      )
+      .map((candidate) => ({
+        ...candidate,
+        appearance: looks.value.get(candidate.heroId),
+      }));
   });
   /** The look of the hero: the default one until Player's is received (`loadHeroAppearance`). */
   const appearance = shallowRef(heroAppearanceFromPlayer(null));
@@ -184,9 +199,15 @@ export function useDungeonExplorer(
   let bumpCount = 0;
   let isFighting = false;
   let chestRequestGeneration = 0;
-  let chestAbortController: AbortController | null = null;
+  /** One per opening, kept for its retries: the server answers the same loot again. */
+  let chestCommandId: string | null = null;
   let heroAppearanceAbortController: AbortController | null = null;
   let disposed = false;
+  /** Stops listening to the Hub when the explorer leaves the page. */
+  let unsubscribers: (() => void)[] = [];
+
+  /** What the server wants the player to know, e.g. back after a long absence. */
+  const notice = ref<string | null>(null);
 
   const floor = computed<DecodedFloor | null>(() => loaded.value?.floor ?? null);
   const currentRoom = computed(() =>
@@ -207,12 +228,22 @@ export function useDungeonExplorer(
   const inCombat = computed(
     () => encounter.value !== null && encounter.value.status !== "resolved",
   );
+  /** The members of the party and whether each is with the others right now. */
+  const party = computed(() => run.value?.party ?? []);
   /** Contacts open real fights in Combat (else the stand-in: a contact kills the mob). */
   const combatEnabled = computed(() => run.value?.combatEnabled === true);
   /** The run is over (lost, won, abandoned): the server accepts no action in it any more. */
   const runOver = computed(() => run.value !== null && run.value.status !== "active");
+  const ownState = computed(() =>
+    run.value?.heroes?.find((member) => options.ownHeroIds?.().includes(member.heroId)),
+  );
   const movementBlocked = computed(
-    () => disposed || chestLoot.value !== null || inCombat.value || runOver.value,
+    () =>
+      disposed ||
+      chestLoot.value !== null ||
+      (inCombat.value && !ownState.value?.ghost) ||
+      runOver.value ||
+      Boolean(ownState.value?.atGate),
   );
 
   // The server dates each death: only a new turn brings new deaths to show.
@@ -248,7 +279,13 @@ export function useDungeonExplorer(
   const openableChest = computed<DungeonElement | null>(() => {
     const state = run.value;
     const current = floor.value;
-    if (state?.status !== "active" || !current) return null;
+    if (
+      state?.status !== "active" ||
+      !current ||
+      ownState.value?.ghost ||
+      ownState.value?.atGate
+    )
+      return null;
     const nearby = current.elements.filter(
       (element) =>
         element.type === "item" &&
@@ -265,23 +302,8 @@ export function useDungeonExplorer(
   });
   const canOpenChest = computed(() => openableChest.value !== null);
 
-  let stopListening: (() => void) | undefined;
-
-  /** A teammate acted: take the new state of the party and of the mobs, keep my own place. */
-  function applyPush(pushed: DungeonRunResponse): void {
-    if (disposed || pushed.id !== runId || pendingMoves.value > 0) return;
-    if (pushed.currentFloor !== run.value?.currentFloor) {
-      void enterFloor(pushed);
-      return;
-    }
-    run.value = pushed;
-    placeHero(ownPosition(pushed));
-  }
-
   async function start(): Promise<void> {
     disposed = false;
-    stopListening?.();
-    stopListening = listenDungeonPushes(applyPush);
     status.value = "loading";
     errorMessage.value = null;
     // Read alongside the run, so the hero shows with its look from the first frame.
@@ -293,6 +315,7 @@ export function useDungeonExplorer(
       await heroLook;
       if (disposed) return;
       status.value = "ready";
+      listenToTheParty();
     } catch (error) {
       if (disposed) return;
       status.value = "error";
@@ -418,6 +441,12 @@ export function useDungeonExplorer(
       try {
         if (moveGeneration !== generation) return;
         const updated = await moveHero(runId, direction);
+        if (moveGeneration !== generation) return;
+        if (updated.currentFloor !== run.value?.currentFloor) {
+          generation++;
+          await enterFloor(updated);
+          return;
+        }
         run.value = updated;
         const isLastPending = pendingMoves.value === 1;
         if (isLastPending && !samePosition(ownPosition(updated), hero.value)) {
@@ -510,6 +539,12 @@ export function useDungeonExplorer(
       await queue;
       if (moveGeneration !== generation) return;
       const updated = await moveHero(runId, direction);
+      if (updated.currentFloor === run.value?.currentFloor) {
+        run.value = updated;
+        placeHero(ownPosition(updated));
+        announce("Waiting for the party at the gate.");
+        return;
+      }
       await enterFloor(updated);
       announce(`Floor ${updated.currentFloor + 1} of ${updated.floorCount}.`);
     } catch (error) {
@@ -566,6 +601,7 @@ export function useDungeonExplorer(
       errorMessage: null,
     };
     chestLoot.value = interaction;
+    chestCommandId = crypto.randomUUID();
     const openGeneration = generation;
     queue = queue.then(async () => {
       if (chestLoot.value !== interaction) return;
@@ -583,22 +619,22 @@ export function useDungeonExplorer(
   /** Sends or retries the active interaction through Dungeon, never directly to Reward. */
   async function requestChestLoot(interaction: ChestLootInteraction): Promise<void> {
     const requestGeneration = ++chestRequestGeneration;
-    chestAbortController?.abort();
-    const controller = new AbortController();
-    chestAbortController = controller;
-    // Never wait forever on Dungeon → Reward: past the limit the modal offers Retry,
-    // which Dungeon makes idempotent, instead of holding every later move in the queue.
+    chestCommandId ??= crypto.randomUUID();
+    // Never wait forever on Dungeon → Reward: past the limit the modal offers Retry, which
+    // sends the same commandId, instead of holding every later move in the queue.
     let timedOut = false;
-    const timeout = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, CHEST_REQUEST_TIMEOUT_MS);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<never>((_, reject) => {
+      timeout = setTimeout(() => {
+        timedOut = true;
+        reject(new Error("The chest took too long to open."));
+      }, CHEST_REQUEST_TIMEOUT_MS);
+    });
     try {
-      const response = await requestOpenChest(
-        runId,
-        interaction.chestElementId,
-        controller.signal,
-      );
+      const response = await Promise.race([
+        requestOpenChest(runId, interaction.chestElementId, chestCommandId),
+        expired,
+      ]);
       if (!isCurrentChestRequest(interaction, requestGeneration)) return;
       if (
         response.loot.alreadyClaimed ||
@@ -627,13 +663,29 @@ export function useDungeonExplorer(
         result: null,
         errorMessage: timedOut
           ? "The chest took too long to open. Try again."
-          : describe(error),
+          : describeChestFailure(error),
       };
       // A stalled hub refresh must not hold up the movement queue.
       void refreshRunAfterChestFailure(requestGeneration);
     } finally {
       clearTimeout(timeout);
-      if (requestGeneration === chestRequestGeneration) chestAbortController = null;
+    }
+  }
+
+  /** The refusals of the Hub, said for the player. */
+  function describeChestFailure(error: unknown): string {
+    if (!(error instanceof DungeonHubError)) return describe(error);
+    switch (error.code) {
+      case "refused":
+        return /already opened/i.test(error.message)
+          ? "This chest is already open: another member of the party opened it."
+          : error.message;
+      case "unavailable":
+        return "The rewards could not be prepared. The chest is still closed: try again.";
+      case "inCombat":
+        return "The party is in a fight: open the chest once it is over.";
+      default:
+        return error.message;
     }
   }
 
@@ -648,7 +700,10 @@ export function useDungeonExplorer(
     );
   }
 
-  /** A retry targets the same chest; Dungeon derives the same stable Reward command id. */
+  /**
+   * A retry sends the same `commandId`: if the first opening went through but its answer
+   * was lost, the server answers the same loot; Dungeon also sends Reward the same cause.
+   */
   function retryChestLoot(): void {
     const interaction = chestLoot.value;
     if (interaction?.status !== "error") return;
@@ -669,8 +724,7 @@ export function useDungeonExplorer(
   function closeChestLoot(): void {
     if (!chestLoot.value) return;
     chestRequestGeneration++;
-    chestAbortController?.abort();
-    chestAbortController = null;
+    chestCommandId = null;
     chestLoot.value = null;
   }
 
@@ -725,7 +779,7 @@ export function useDungeonExplorer(
       // Not awaited: a stalled hub must not hold up the movement queue.
       void refresh();
       const code = error instanceof DungeonCommandRefusedError ? error.code : undefined;
-      const certain = code !== undefined && CERTAIN_REFUSALS.includes(code);
+      const certain = code != null && CERTAIN_REFUSALS.includes(code);
       // `inCombat` and the like say nothing of an earlier attempt: its id is still needed.
       if (code === "refused" || (certain && !drinks.get(key)?.uncertain))
         drinks.delete(key);
@@ -771,6 +825,13 @@ export function useDungeonExplorer(
     try {
       const { heroes } = await fetchRunHeroes(runId, controller.signal);
       const ids = options.ownHeroIds?.() ?? [];
+      if (disposed || controller !== heroAppearanceAbortController) return;
+      looks.value = new Map(
+        (heroes ?? []).map((member) => [
+          member.heroId,
+          heroAppearanceFromPlayer(member.appearance),
+        ]),
+      );
       const partyHero =
         heroes?.find((candidate) => ids.includes(candidate.heroId)) ?? heroes?.[0];
       if (!partyHero) {
@@ -800,10 +861,65 @@ export function useDungeonExplorer(
   /** Invalidates in-flight responses when this explorer leaves the page. */
   function dispose(): void {
     disposed = true;
-    stopListening?.();
     generation++;
     heroAppearanceAbortController?.abort();
     closeChestLoot();
+    for (const unsubscribe of unsubscribers) unsubscribe();
+    unsubscribers = [];
+  }
+
+  /**
+   * The others play too: their moves, the chests they open and who is here come as
+   * `DungeonStateChanged`. After a lost connection the run is joined again.
+   */
+  function listenToTheParty(): void {
+    if (unsubscribers.length > 0) return;
+    unsubscribers = [
+      onDungeonStateChanged(runId, (state) => void applyBroadcast(state)),
+      onHubReconnected(() => void rejoin()),
+    ];
+  }
+
+  /**
+   * A snapshot pushed by the server. While moves of this player are on their way, their
+   * answers will bring the state: the push is skipped rather than undoing the prediction.
+   */
+  async function applyBroadcast(state: DungeonRunResponse): Promise<void> {
+    const current = run.value;
+    if (disposed || status.value !== "ready" || !current) return;
+    if (pendingMoves.value > 0 || state.turn < current.turn) return;
+    if (state.currentFloor !== current.currentFloor) {
+      generation++;
+      await enterFloor(state);
+      return;
+    }
+    run.value = state;
+    const position = ownPosition(state);
+    if (!samePosition(position, hero.value)) placeHero(position);
+  }
+
+  /** Back after a drop: the state the party is in now, and why if it went on without us. */
+  async function rejoin(): Promise<void> {
+    if (disposed) return;
+    try {
+      const { run: authoritative, notice: message } = await rejoinDungeon(runId);
+      if (disposed) return;
+      generation++;
+      if (authoritative.currentFloor !== run.value?.currentFloor) {
+        await enterFloor(authoritative);
+      } else {
+        run.value = authoritative;
+        placeHero(ownPosition(authoritative));
+      }
+      notice.value = message;
+      if (message) announce(message);
+    } catch (error) {
+      errorMessage.value = describe(error);
+    }
+  }
+
+  function dismissNotice(): void {
+    notice.value = null;
   }
 
   /** Re-reads the authoritative chest state while keeping Reward's error modal visible. */
@@ -879,6 +995,9 @@ export function useDungeonExplorer(
     inCombat,
     combatEnabled,
     runOver,
+    party,
+    notice,
+    dismissNotice,
     chestLoot,
     start,
     move,

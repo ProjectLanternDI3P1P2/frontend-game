@@ -99,6 +99,10 @@ export class PlayerHubClient {
     );
   }
 
+  onReconnected(listener: () => void): () => void {
+    return this.hub.onReconnected(listener);
+  }
+
   disconnect(): Promise<void> {
     return this.hub.disconnect();
   }

@@ -30,13 +30,15 @@ import runFixture from "./fixtures/run-DGPEAP9GWJKZF.json";
 
 vi.mock("../api/dungeonApi", () => ({
   joinDungeon: vi.fn(),
-  listenDungeonPushes: vi.fn(() => () => undefined),
   fetchDungeonMap: vi.fn(),
   fetchRunHeroes: vi.fn(),
   moveHero: vi.fn(),
   defeatFloorBoss: vi.fn(),
   openChest: vi.fn(),
   retryEncounter: vi.fn(),
+  rejoinDungeon: vi.fn(),
+  onDungeonStateChanged: vi.fn(),
+  onHubReconnected: vi.fn(),
 }));
 
 const run = runFixture as DungeonRunResponse;
@@ -85,6 +87,8 @@ describe("US-DUNGEON-13", () => {
     clearFloorCache();
     vi.mocked(api.joinDungeon).mockResolvedValue(run);
     vi.mocked(api.fetchDungeonMap).mockResolvedValue(mapFixture as DungeonMapResponse);
+    vi.mocked(api.onDungeonStateChanged).mockReturnValue(() => undefined);
+    vi.mocked(api.onHubReconnected).mockReturnValue(() => undefined);
   });
 
   afterEach(() => {

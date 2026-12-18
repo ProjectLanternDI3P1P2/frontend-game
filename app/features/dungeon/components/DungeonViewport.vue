@@ -24,7 +24,7 @@ import {
 import { MAX_LAYERS } from "../tiles/autotile";
 import {
   HERO_SHEET,
-  heroAppearanceOf,
+  heroAppearanceFromPlayer,
   heroLayers,
   heroSprite,
   type HeroAppearance,
@@ -56,7 +56,13 @@ const props = defineProps<{
   sandbox?: boolean;
   hero: Position;
   /** The other heroes of the party, each on its own tile. */
-  teammates?: { heroId: string; x?: number; y?: number; ghost?: boolean }[];
+  teammates?: {
+    heroId: string;
+    appearance?: HeroAppearance;
+    x?: number;
+    y?: number;
+    ghost?: boolean;
+  }[];
   /** Where the hero last tried to go: it faces that way. */
   facing: Direction;
   /** What the hero looks like: its body, clothes, hair, weapon and shield. */
@@ -276,18 +282,19 @@ const heroLayerStyles = computed(() =>
   })),
 );
 
-/** Teammates stand on guard, each with a look drawn from its own id. */
+/** Teammates stand on guard, each with the look chosen in Player. */
 const teammateTokens = computed(() =>
   (props.teammates ?? []).map((mate) => ({
     key: mate.heroId,
     token: tokenStyle({ x: mate.x ?? 0, y: mate.y ?? 0 }),
     ghost: Boolean(mate.ghost),
-    layers: heroLayers(heroAppearanceOf(mate.heroId), "south" as Direction).map(
-      ({ slot, sheet, depth }) => ({
-        key: slot,
-        style: `background-image:url("${sheet}");z-index:${depth}`,
-      }),
-    ),
+    layers: heroLayers(
+      mate.appearance ?? heroAppearanceFromPlayer(null),
+      "south" as Direction,
+    ).map(({ slot, sheet, depth }) => ({
+      key: slot,
+      style: `background-image:url("${sheet}");z-index:${depth}`,
+    })),
   })),
 );
 const idleStyle = computed(() =>

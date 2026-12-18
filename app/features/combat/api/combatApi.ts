@@ -9,6 +9,7 @@ import { CombatHubClient, combatHubUrl } from "./combatHub";
 
 /** One WebSocket per tab, opened on the first call. */
 let combatHub: CombatHubClient | null = null;
+let stopReconnect: (() => void) | null = null;
 let stateListener: ((fight: FightResponse) => void) | null = null;
 
 function useCombatHub(): CombatHubClient {
@@ -21,7 +22,19 @@ function useCombatHub(): CombatHubClient {
 
 /** `JoinCombat` — the authoritative state with its whole log; calling it again resynchronizes. */
 export function fetchFight(fightId: string): Promise<FightResponse> {
-  return useCombatHub().joinCombat(fightId);
+  const hub = useCombatHub();
+  stopReconnect?.();
+  stopReconnect = hub.onReconnected(() => {
+    void hub
+      .joinCombat(fightId)
+      .then((state) => {
+        if (combatHub === hub) stateListener?.(state);
+      })
+      .catch(() => {
+        // The deadline refresh can retry a join refused while Combat is unavailable.
+      });
+  });
+  return hub.joinCombat(fightId);
 }
 
 /** `SubmitAction` / `PassTurn` — the new state with the events of this action only. */
@@ -40,6 +53,8 @@ export function onFightChanged(
 }
 
 export async function leaveCombat(): Promise<void> {
+  stopReconnect?.();
+  stopReconnect = null;
   stateListener = null;
   await combatHub?.disconnect();
   combatHub = null;

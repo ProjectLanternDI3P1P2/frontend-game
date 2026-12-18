@@ -81,6 +81,7 @@ const lobbyCode = computed(
   () => session.value?.inviteCode ?? sessionId.value.slice(0, 8).toUpperCase(),
 );
 let hub: PlayerHubClient | null = null;
+let stopReconnect: (() => void) | undefined;
 const { activeSessionId, resuming, resumeError, capture, clear, resume } =
   useActiveSessionResume(playerId, {
     getSessionSnapshot: (id) => hub!.getSessionSnapshot(id),
@@ -123,6 +124,7 @@ async function load(): Promise<void> {
         session.value = snapshot;
       },
     );
+    stopReconnect ??= hub.onReconnected(() => void load());
     const [snapshot, playerHeroes] = await Promise.all([
       hub.getSessionSnapshot(sessionId.value),
       usePlayerApi().listHeroes(playerId.value),
@@ -203,18 +205,13 @@ async function start(): Promise<void> {
   }
 }
 // The owner starts the run from their own screen; every other member follows the pushed snapshot.
-watch(
-  () => session.value?.dungeonRunId,
-  (runId) => {
-    if (!runId || starting.value || session.value?.state === "Lobby") return;
-    void router.push(
-      `/dungeon/${encodeURIComponent(runId)}?playerId=${encodeURIComponent(playerId.value)}`,
-    );
-  },
-);
+watch(dungeonPath, (path) => {
+  if (path && !starting.value) void router.push(path);
+});
 onMounted(load);
 onBeforeUnmount(() => {
   clearInterval(redirectTimer);
+  stopReconnect?.();
   void hub?.disconnect();
 });
 </script>

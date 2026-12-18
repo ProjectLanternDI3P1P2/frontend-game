@@ -106,7 +106,14 @@ async function createLobby(): Promise<void> {
 async function joinLobby(): Promise<void> {
   const hero = selectedHero.value;
   const code = inviteCode.value.trim().toUpperCase();
-  if (!hero || hero.isEngagedInActiveSession || !code) return;
+  if (
+    joining.value ||
+    creating.value ||
+    !hero ||
+    hero.isEngagedInActiveSession ||
+    !code
+  )
+    return;
   joining.value = true;
   error.value = "";
   clear();

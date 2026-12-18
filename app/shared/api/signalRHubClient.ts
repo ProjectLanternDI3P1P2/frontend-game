@@ -1,6 +1,9 @@
 const recordSeparator = "\u001e";
 const keepAliveIntervalMs = 15_000;
 
+/** Waits before each attempt to open a lost connection again. */
+const RECONNECT_DELAYS_MS = [0, 1000, 2000, 5000, 10000] as const;
+
 export class SignalRHubError extends Error {
   constructor(message: string) {
     super(message);
@@ -13,7 +16,6 @@ type Completion = {
   reject: (reason: Error) => void;
 };
 
-/** WebSocket-only SignalR transport shared by gameplay feature adapters. */
 interface HubMessage {
   type?: number;
   target?: string;
@@ -23,11 +25,18 @@ interface HubMessage {
   error?: string;
 }
 
+/**
+ * WebSocket-only SignalR transport shared by gameplay feature adapters. A connection lost
+ * while it was in use is opened again on its own, then `onReconnected` listeners run.
+ */
 export class SignalRHubClient {
   private socket: WebSocket | null = null;
   private connecting: Promise<void> | null = null;
   private nextInvocationId = 0;
   private readonly completions = new Map<string, Completion>();
+  private closedOnPurpose = false;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly reconnectedListeners = new Set<() => void>();
 
   constructor(
     private readonly hubUrl: string,
@@ -50,7 +59,24 @@ export class SignalRHubClient {
     });
   }
 
+  /**
+   * Runs each time a lost connection is open again. The hub forgot the groups of the old
+   * connection: the listener joins them again. Returns the function that unsubscribes.
+   */
+  onReconnected(listener: () => void): () => void {
+    this.reconnectedListeners.add(listener);
+    return () => {
+      this.reconnectedListeners.delete(listener);
+    };
+  }
+
   disconnect(): Promise<void> {
+    this.closedOnPurpose = true;
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    for (const completion of this.completions.values())
+      completion.reject(new SignalRHubError("SignalR disconnected."));
+    this.completions.clear();
     this.socket?.close();
     this.socket = null;
     this.connecting = null;
@@ -58,7 +84,8 @@ export class SignalRHubClient {
   }
 
   private async connect(): Promise<void> {
-    if (this.socket?.readyState === WebSocket.OPEN) return;
+    this.closedOnPurpose = false;
+    if (!this.connecting && this.socket?.readyState === WebSocket.OPEN) return;
     this.connecting ??= this.openWebSocket();
     try {
       await this.connecting;
@@ -98,11 +125,12 @@ export class SignalRHubClient {
           .filter(Boolean)) {
           const message = JSON.parse(payload) as HubMessage;
           if (!handshaken) {
-            handshaken = true;
             if (message.error) {
+              socket.close();
               reject(new SignalRHubError(message.error));
               return;
             }
+            handshaken = true;
             keepAlive = setInterval(() => {
               if (this.socket === socket && socket.readyState === WebSocket.OPEN) {
                 socket.send(`{"type":6}${recordSeparator}`);
@@ -119,6 +147,8 @@ export class SignalRHubClient {
       );
       socket.addEventListener("close", () => {
         clearInterval(keepAlive);
+        if (!handshaken) reject(new SignalRHubError("SignalR handshake interrupted."));
+        if (this.socket !== socket) return;
         this.socket = null;
         for (const completion of this.completions.values())
           completion.reject(
@@ -127,9 +157,28 @@ export class SignalRHubClient {
             ),
           );
         this.completions.clear();
+        // A drop, not a goodbye: open it again so the events keep coming.
+        if (handshaken && !this.closedOnPurpose) this.scheduleReconnect(0);
       });
       this.socket = socket;
     });
+  }
+
+  /** Opens the connection again after a drop, waiting longer after each failure. */
+  private scheduleReconnect(attempt: number): void {
+    if (this.reconnectTimer || this.reconnectedListeners.size === 0) return;
+    const delay =
+      RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)] ?? 0;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.closedOnPurpose) return;
+      this.connect().then(
+        () => {
+          for (const listener of this.reconnectedListeners) listener();
+        },
+        () => this.scheduleReconnect(attempt + 1),
+      );
+    }, delay);
   }
 
   private dispatch(message: HubMessage): void {
