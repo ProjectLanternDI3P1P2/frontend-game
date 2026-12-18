@@ -10,11 +10,15 @@
  */
 import { computed, ref, shallowReactive, shallowRef, watch } from "vue";
 import {
+  DungeonHubError,
   defeatFloorBoss,
   drinkPotion as requestDrinkPotion,
   fetchRunHeroes,
   joinDungeon,
   moveHero,
+  onDungeonStateChanged,
+  onHubReconnected,
+  rejoinDungeon,
   retryEncounter,
   openChest as requestOpenChest,
   spawnMob,
@@ -163,9 +167,16 @@ export function useDungeonExplorer(
   let bumpCount = 0;
   let isFighting = false;
   let chestRequestGeneration = 0;
-  let chestAbortController: AbortController | null = null;
+  /** One per opening, kept for its retries: the server answers the same loot again. */
+  let chestCommandId: string | null = null;
   let heroAppearanceAbortController: AbortController | null = null;
   let disposed = false;
+  /** Stops listening to the Hub when the explorer leaves the page. */
+  let delayedState: DungeonRunResponse | null = null;
+  let unsubscribers: (() => void)[] = [];
+
+  /** What the server wants the player to know, e.g. back after a long absence. */
+  const notice = ref<string | null>(null);
 
   const floor = computed<DecodedFloor | null>(() => loaded.value?.floor ?? null);
   const currentRoom = computed(() =>
@@ -186,6 +197,8 @@ export function useDungeonExplorer(
   const inCombat = computed(
     () => encounter.value !== null && encounter.value.status !== "resolved",
   );
+  /** The members of the party and whether each is with the others right now. */
+  const party = computed(() => run.value?.party ?? []);
   /** Contacts open real fights in Combat (else the stand-in: a contact kills the mob). */
   const combatEnabled = computed(() => run.value?.combatEnabled === true);
   /** The run is over (lost, won, abandoned): the server accepts no action in it any more. */
@@ -251,12 +264,14 @@ export function useDungeonExplorer(
     // Read alongside the run, so the hero shows with its look from the first frame.
     const heroLook = loadHeroAppearance();
     try {
+      listenToTheParty();
       const state = await joinDungeon(runId);
       await enterFloor(state);
       // Never rejects, and bounded by HERO_APPEARANCE_TIMEOUT_MS.
       await heroLook;
       if (disposed) return;
       status.value = "ready";
+      flushBroadcast();
     } catch (error) {
       if (disposed) return;
       status.value = "error";
@@ -391,6 +406,7 @@ export function useDungeonExplorer(
         await resynchronise(error);
       } finally {
         pendingMoves.value--;
+        flushBroadcast();
       }
     });
   }
@@ -412,6 +428,7 @@ export function useDungeonExplorer(
         await resynchronise(error);
       } finally {
         pendingMoves.value--;
+        flushBroadcast();
       }
     });
   }
@@ -480,6 +497,7 @@ export function useDungeonExplorer(
       await resynchronise(error);
     } finally {
       pendingMoves.value--;
+      flushBroadcast();
     }
   }
 
@@ -530,6 +548,7 @@ export function useDungeonExplorer(
       errorMessage: null,
     };
     chestLoot.value = interaction;
+    chestCommandId = crypto.randomUUID();
     const openGeneration = generation;
     queue = queue.then(async () => {
       if (chestLoot.value !== interaction) return;
@@ -547,22 +566,22 @@ export function useDungeonExplorer(
   /** Sends or retries the active interaction through Dungeon, never directly to Reward. */
   async function requestChestLoot(interaction: ChestLootInteraction): Promise<void> {
     const requestGeneration = ++chestRequestGeneration;
-    chestAbortController?.abort();
-    const controller = new AbortController();
-    chestAbortController = controller;
-    // Never wait forever on Dungeon → Reward: past the limit the modal offers Retry,
-    // which Dungeon makes idempotent, instead of holding every later move in the queue.
+    chestCommandId ??= crypto.randomUUID();
+    // Never wait forever on Dungeon → Reward: past the limit the modal offers Retry, which
+    // sends the same commandId, instead of holding every later move in the queue.
     let timedOut = false;
-    const timeout = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, CHEST_REQUEST_TIMEOUT_MS);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<never>((_, reject) => {
+      timeout = setTimeout(() => {
+        timedOut = true;
+        reject(new Error("The chest took too long to open."));
+      }, CHEST_REQUEST_TIMEOUT_MS);
+    });
     try {
-      const response = await requestOpenChest(
-        runId,
-        interaction.chestElementId,
-        controller.signal,
-      );
+      const response = await Promise.race([
+        requestOpenChest(runId, interaction.chestElementId, chestCommandId),
+        expired,
+      ]);
       if (!isCurrentChestRequest(interaction, requestGeneration)) return;
       if (
         response.loot.alreadyClaimed ||
@@ -591,13 +610,12 @@ export function useDungeonExplorer(
         result: null,
         errorMessage: timedOut
           ? "The chest took too long to open. Try again."
-          : describe(error),
+          : describeChestFailure(error),
       };
       // A stalled hub refresh must not hold up the movement queue.
       void refreshRunAfterChestFailure(requestGeneration);
     } finally {
       clearTimeout(timeout);
-      if (requestGeneration === chestRequestGeneration) chestAbortController = null;
     }
   }
 
@@ -612,7 +630,10 @@ export function useDungeonExplorer(
     );
   }
 
-  /** A retry targets the same chest; Dungeon derives the same stable Reward command id. */
+  /**
+   * A retry sends the same `commandId`: if the first opening went through but its answer
+   * was lost, the server answers the same loot; Dungeon also sends Reward the same cause.
+   */
   function retryChestLoot(): void {
     const interaction = chestLoot.value;
     if (interaction?.status !== "error") return;
@@ -633,8 +654,7 @@ export function useDungeonExplorer(
   function closeChestLoot(): void {
     if (!chestLoot.value) return;
     chestRequestGeneration++;
-    chestAbortController?.abort();
-    chestAbortController = null;
+    chestCommandId = null;
     chestLoot.value = null;
   }
 
@@ -689,7 +709,7 @@ export function useDungeonExplorer(
       // Not awaited: a stalled hub must not hold up the movement queue.
       void refresh();
       const code = error instanceof DungeonCommandRefusedError ? error.code : undefined;
-      const certain = code !== undefined && CERTAIN_REFUSALS.includes(code);
+      const certain = code != null && CERTAIN_REFUSALS.includes(code);
       // `inCombat` and the like say nothing of an earlier attempt: its id is still needed.
       if (code === "refused" || (certain && !drinks.get(key)?.uncertain))
         drinks.delete(key);
@@ -765,6 +785,71 @@ export function useDungeonExplorer(
     generation++;
     heroAppearanceAbortController?.abort();
     closeChestLoot();
+    for (const unsubscribe of unsubscribers) unsubscribe();
+    unsubscribers = [];
+    delayedState = null;
+  }
+
+  /**
+   * The others play too: their moves, the chests they open and who is here come as
+   * `DungeonStateChanged`. After a lost connection the run is joined again.
+   */
+  function listenToTheParty(): void {
+    if (unsubscribers.length > 0) return;
+    unsubscribers = [
+      onDungeonStateChanged(runId, (state) => void applyBroadcast(state)),
+      onHubReconnected(() => void rejoin()),
+    ];
+  }
+
+  // The party can move again before our own reply arrives. Keep the latest snapshot
+  // until local predictions settle, then discard it if the reply was newer.
+  function flushBroadcast(): void {
+    if (!delayedState || pendingMoves.value > 0) return;
+    const state = delayedState;
+    delayedState = null;
+    void applyBroadcast(state);
+  }
+
+  async function applyBroadcast(state: DungeonRunResponse): Promise<void> {
+    if (disposed) return;
+    const current = run.value;
+    if (current && state.turn < current.turn) return;
+    if (status.value !== "ready" || !current || pendingMoves.value > 0) {
+      if (!delayedState || state.turn >= delayedState.turn) delayedState = state;
+      return;
+    }
+    if (state.currentFloor !== current.currentFloor) {
+      generation++;
+      await enterFloor(state);
+      return;
+    }
+    run.value = state;
+    if (!samePosition(state.hero, hero.value)) placeHero(state.hero);
+  }
+
+  /** Back after a drop: the state the party is in now, and why if it went on without us. */
+  async function rejoin(): Promise<void> {
+    if (disposed) return;
+    try {
+      const { run: authoritative, notice: message } = await rejoinDungeon(runId);
+      if (disposed) return;
+      generation++;
+      if (authoritative.currentFloor !== run.value?.currentFloor) {
+        await enterFloor(authoritative);
+      } else {
+        run.value = authoritative;
+        placeHero(authoritative.hero);
+      }
+      notice.value = message;
+      if (message) announce(message);
+    } catch (error) {
+      errorMessage.value = describe(error);
+    }
+  }
+
+  function dismissNotice(): void {
+    notice.value = null;
   }
 
   /** Re-reads the authoritative chest state while keeping Reward's error modal visible. */
@@ -839,6 +924,9 @@ export function useDungeonExplorer(
     inCombat,
     combatEnabled,
     runOver,
+    party,
+    notice,
+    dismissNotice,
     chestLoot,
     start,
     move,
@@ -920,4 +1008,21 @@ function describeBoss(floor: DecodedFloor): string {
 
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : "Unexpected error.";
+}
+
+/** The refusals of the Hub, said for the player. */
+function describeChestFailure(error: unknown): string {
+  if (!(error instanceof DungeonHubError)) return describe(error);
+  switch (error.code) {
+    case "refused":
+      return /already opened/i.test(error.message)
+        ? "This chest is already open: another member of the party opened it."
+        : error.message;
+    case "unavailable":
+      return "The rewards could not be prepared. The chest is still closed: try again.";
+    case "inCombat":
+      return "The party is in a fight: open the chest once it is over.";
+    default:
+      return error.message;
+  }
 }
