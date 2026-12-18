@@ -40,12 +40,12 @@ rabbitmqctl -q set_permissions -p / "$leaderboard_user" \
 attempt=0
 while :; do
   queue_names=$(rabbitmqctl -q --timeout 5 list_queues name)
-  all_ready=true
+  missing=""
   for queue in player.events.v1 rewards.events.v1 leaderboard.raw-events \
     reward.combat-resolved reward.account-deleted leaderboard.combat-xp player.level-up; do
     for name in "$queue" "$queue.dead"; do
       if ! printf '%s\n' "$queue_names" | grep -Fxq "$name"; then
-        all_ready=false
+        missing="$missing queue=$name"
       fi
     done
   done
@@ -61,15 +61,15 @@ while :; do
     'progression.events player.level-up progression.level-up.v1' \
     'progression.events leaderboard.raw-events #'; do
     if ! printf '%s\n' "$routes" | grep -Fxq "$route"; then
-      all_ready=false
+      missing="$missing binding=[$route]"
     fi
   done
-  if [ "$all_ready" = true ]; then
+  if [ -z "$missing" ]; then
     break
   fi
   attempt=$((attempt + 1))
   if [ "$attempt" -ge 60 ]; then
-    echo "Missing RabbitMQ queues or bindings. Check LEADERBOARD_RABBITMQ_DEFINITIONS for combat progression routes." >&2
+    echo "Missing RabbitMQ topology:$missing" >&2
     exit 1
   fi
   sleep 2

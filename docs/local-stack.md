@@ -403,18 +403,25 @@ même variable d'environnement pour les services qui en ont besoin.
 
 ## Suppression de compte
 
-Set `KEYCLOAK_ACCOUNT_DELETION_SECRET` to a generated secret in the local Compose
-environment before the first Keycloak realm import. In an existing realm, create
-or update the confidential `lantern-account-deletion` service-account client
-with the same secret and its `realm-management` user-management permission.
-Assign `kc-admin-api` as a default client scope so Keycloak 26.8.2+ issues the
-audience and scope required by its Admin API.
-Do not grant that role to normal players. The Player backend receives the secret
-via `KeycloakAccountDeletion__ClientSecret`; production must inject it from its
-secret store and set `KeycloakAccountDeletion__BaseAddress` and the realm.
+Avant le premier import du realm Keycloak, générer un secret et renseigner
+`KEYCLOAK_ACCOUNT_DELETION_SECRET` dans l’environnement Compose. Pour un realm
+existant, créer ou mettre à jour le client confidentiel
+`lantern-account-deletion` avec le même secret. Activer son compte de service et
+lui attribuer le rôle `manage-users` de `realm-management`. Réserver ce rôle au
+compte de service. Ajouter `kc-admin-api` aux scopes par défaut du client pour
+l’accès à l’API d’administration de Keycloak 26.8.2 et versions ultérieures.
 
-Deploy `Leaderboard.Contracts` 2.1.0 before restoring Player and Rewards from the
-package registry. Enable `RabbitMq__ConsumeAccountDeletions` in Rewards and grant
-its broker account read access to `reward.account-deleted` (provisioned by the
-shared RabbitMQ definitions). Apply the Rewards migration before enabling it.
-The local development Compose builds the contract from source.
+Compose transmet le secret à Player via `KeycloakAccountDeletion__ClientSecret`.
+En production, injecter cette valeur depuis le gestionnaire de secrets et
+configurer `KeycloakAccountDeletion__BaseAddress` ainsi que le realm.
+
+Player utilise `Leaderboard.Contracts` 3.0.0. La stack de développement
+construit ce paquet depuis `../leaderboard-backend`. Le build standard le
+récupère sur GitHub Packages.
+
+En local, `deploy/rabbitmq/definitions.json` relie `player.account-deleted.v1`
+sur `player.events` à la file `reward.account-deleted` et crée sa file de rejet
+`reward.account-deleted.dead`. Hors Compose, provisionner cette route et ces
+deux files, accorder au compte RabbitMQ de Rewards la lecture de la file
+principale et appliquer la migration Rewards avant d’activer
+`RabbitMq__ConsumeAccountDeletions`.
