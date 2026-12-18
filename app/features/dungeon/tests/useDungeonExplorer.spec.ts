@@ -1061,6 +1061,31 @@ describe("useDungeonExplorer with a party", () => {
     expect(explorer.hero.value).toEqual(predicted);
   });
 
+  it("keeps a teammate's newer turn while our own move is awaiting confirmation", async () => {
+    let finish!: (state: DungeonRunResponse) => void;
+    vi.mocked(api.moveHero).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const explorer = useDungeonExplorer(initialRun.id);
+    await explorer.start();
+    const direction = (["north", "east", "south", "west"] as const).find((d) =>
+      isWalkableAt(floor, step(initialRun.hero, d)),
+    )!;
+    explorer.move(direction);
+    const mine = {
+      ...initialRun,
+      turn: initialRun.turn + 1,
+      hero: explorer.hero.value,
+    };
+    pushState({ ...mine, turn: mine.turn + 1 });
+    finish(mine);
+    await flushPromises();
+    expect(explorer.run.value?.turn).toBe(mine.turn + 1);
+    explorer.dispose();
+  });
+
   it("joins again after a lost connection and shows why the party went on", async () => {
     const explorer = useDungeonExplorer(initialRun.id);
     await explorer.start();

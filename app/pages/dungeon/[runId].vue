@@ -519,13 +519,10 @@ async function copyShareLink() {
             </li>
           </ul>
         </section>
-        <div
-          v-if="notice"
-          class="dungeon-page__panel dungeon-page__notice"
-          role="status"
-          aria-live="polite"
-        >
-          <p>{{ notice }}</p>
+        <div v-if="notice" class="dungeon-page__panel dungeon-page__notice">
+          <output aria-label="Reconnection notice" aria-live="polite">{{
+            notice
+          }}</output>
           <button
             type="button"
             class="dungeon-page__retry"

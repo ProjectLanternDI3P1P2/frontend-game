@@ -23,17 +23,11 @@ type DungeonAcknowledgement = {
   notice?: string | null;
 };
 
-/**
- * Refusal codes of the Hub (`error.code`): `validation`, `notFound`, `forbidden`,
- * `refused`, `conflict`, `inCombat`, `unavailable`, `internal`.
- */
-export type DungeonHubErrorCode = string;
-
 /** The Hub refused the command: nothing changed. `code` says why. */
 export class DungeonHubError extends SignalRHubError {
   constructor(
     message: string,
-    readonly code: DungeonHubErrorCode | null = null,
+    readonly code: string | null = null,
   ) {
     super(message);
     this.name = "DungeonHubError";
