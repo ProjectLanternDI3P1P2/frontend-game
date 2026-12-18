@@ -50,9 +50,27 @@
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "+"
       }
+    },
+    {
+      "clientId": "lantern-account-deletion",
+      "name": "Player account deletion service",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${KEYCLOAK_ACCOUNT_DELETION_SECRET}",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": ["basic", "roles", "kc-admin-api"]
     }
   ],
   "users": [
+    {
+      "username": "service-account-lantern-account-deletion",
+      "enabled": true,
+      "serviceAccountClientId": "lantern-account-deletion",
+      "clientRoles": { "realm-management": ["manage-users"] }
+    },
     {
       "id": "00000000-0000-0000-0000-000000000010",
       "username": "demo",

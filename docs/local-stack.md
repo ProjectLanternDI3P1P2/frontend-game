@@ -374,7 +374,7 @@ Pour essayer les contrats avant leur publication, utiliser les branches
 correspondantes des dépôts voisins et les `Dockerfile.dev`. Compose fournit à
 Player, Combat et Reward le contexte `dungeon-contracts`. Leaderboard utilise
 `reward-contracts` et `player-contracts`. Le dépôt voisin `../player-backend`
-doit fournir `Player.Contracts` 8.0.0 avec `ResolvePlayerId`.
+doit fournir `Player.Contracts` 9.0.0 avec `ResolvePlayerId`.
 Ces builds ne nécessitent pas
 `GITHUB_PACKAGES_CREDENTIALS`. Relancer la construction après un changement
 de code ou de contrat.
@@ -400,3 +400,21 @@ docker compose -f compose.backend.yaml up -d --build --wait
 
 Pour la stack complète, utiliser `docker compose up -d --build --wait` avec la
 même variable d'environnement pour les services qui en ont besoin.
+
+## Suppression de compte
+
+Set `KEYCLOAK_ACCOUNT_DELETION_SECRET` to a generated secret in the local Compose
+environment before the first Keycloak realm import. In an existing realm, create
+or update the confidential `lantern-account-deletion` service-account client
+with the same secret and its `realm-management` user-management permission.
+Assign `kc-admin-api` as a default client scope so Keycloak 26.8.2+ issues the
+audience and scope required by its Admin API.
+Do not grant that role to normal players. The Player backend receives the secret
+via `KeycloakAccountDeletion__ClientSecret`; production must inject it from its
+secret store and set `KeycloakAccountDeletion__BaseAddress` and the realm.
+
+Deploy `Leaderboard.Contracts` 2.1.0 before restoring Player and Rewards from the
+package registry. Enable `RabbitMq__ConsumeAccountDeletions` in Rewards and grant
+its broker account read access to `reward.account-deleted` (provisioned by the
+shared RabbitMQ definitions). Apply the Rewards migration before enabling it.
+The local development Compose builds the contract from source.

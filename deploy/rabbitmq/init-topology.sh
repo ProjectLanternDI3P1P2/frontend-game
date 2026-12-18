@@ -42,7 +42,7 @@ while :; do
   queue_names=$(rabbitmqctl -q --timeout 5 list_queues name)
   all_ready=true
   for queue in player.events.v1 rewards.events.v1 leaderboard.raw-events \
-    reward.combat-resolved leaderboard.combat-xp player.level-up; do
+    reward.combat-resolved reward.account-deleted leaderboard.combat-xp player.level-up; do
     for name in "$queue" "$queue.dead"; do
       if ! printf '%s\n' "$queue_names" | grep -Fxq "$name"; then
         all_ready=false
@@ -55,6 +55,7 @@ while :; do
   bindings=$(rabbitmqctl -q --timeout 5 list_bindings source_name destination_name routing_key)
   routes=$(printf '%s\n' "$bindings" | awk 'NF == 3 { print $1, $2, $3 }')
   for route in \
+    'player.events reward.account-deleted player.account-deleted.v1' \
     'dungeon.progression reward.combat-resolved dungeon.combat-resolved.v1' \
     'rewards.progression leaderboard.combat-xp rewards.combat-xp.v1' \
     'progression.events player.level-up progression.level-up.v1' \
