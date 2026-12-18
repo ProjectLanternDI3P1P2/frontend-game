@@ -22,7 +22,13 @@ import {
   type Viewport,
 } from "../dungeonRules";
 import { MAX_LAYERS } from "../tiles/autotile";
-import { HERO_SHEET, heroLayers, heroSprite, type HeroAppearance } from "../tiles/hero";
+import {
+  HERO_SHEET,
+  heroAppearanceOf,
+  heroLayers,
+  heroSprite,
+  type HeroAppearance,
+} from "../tiles/hero";
 import {
   BOSS,
   ENEMY,
@@ -49,6 +55,8 @@ const props = defineProps<{
   loaded: LoadedFloor;
   sandbox?: boolean;
   hero: Position;
+  /** The other heroes of the party, each on its own tile. */
+  teammates?: { heroId: string; x?: number; y?: number; ghost?: boolean }[];
   /** Where the hero last tried to go: it faces that way. */
   facing: Direction;
   /** What the hero looks like: its body, clothes, hair, weapon and shield. */
@@ -268,6 +276,24 @@ const heroLayerStyles = computed(() =>
   })),
 );
 
+/** Teammates stand on guard, each with a look drawn from its own id. */
+const teammateTokens = computed(() =>
+  (props.teammates ?? []).map((mate) => ({
+    key: mate.heroId,
+    token: tokenStyle({ x: mate.x ?? 0, y: mate.y ?? 0 }),
+    ghost: Boolean(mate.ghost),
+    layers: heroLayers(heroAppearanceOf(mate.heroId), "south" as Direction).map(
+      ({ slot, sheet, depth }) => ({
+        key: slot,
+        style: `background-image:url("${sheet}");z-index:${depth}`,
+      }),
+    ),
+  })),
+);
+const idleStyle = computed(() =>
+  spriteStyle(heroSprite("idle", "south" as Direction), { x: 0, y: 0 }),
+);
+
 const viewportStyle = computed(() => {
   const { columns, rows, tile } = props.viewport;
   return (
@@ -357,6 +383,24 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
       >
         <span>Open chest (E)</span>
       </button>
+
+      <div
+        v-for="mate in teammateTokens"
+        :key="mate.key"
+        class="dungeon-token dungeon-token--hero"
+        :style="`${mate.token};${mate.ghost ? 'opacity:.45' : ''}`"
+      >
+        <span class="dungeon-token__body">
+          <span class="dungeon-hero" :style="idleStyle">
+            <span
+              v-for="layer in mate.layers"
+              :key="layer.key"
+              class="dungeon-sprite dungeon-sprite--hero"
+              :style="layer.style"
+            />
+          </span>
+        </span>
+      </div>
 
       <div class="dungeon-token dungeon-token--hero" :style="tokenStyle(hero)">
         <span

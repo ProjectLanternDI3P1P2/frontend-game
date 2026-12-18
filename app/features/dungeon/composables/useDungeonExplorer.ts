@@ -14,6 +14,7 @@ import {
   drinkPotion as requestDrinkPotion,
   fetchRunHeroes,
   joinDungeon,
+  listenDungeonPushes,
   moveHero,
   retryEncounter,
   openChest as requestOpenChest,
@@ -125,6 +126,8 @@ export interface HeroAppearanceReport {
 export interface DungeonExplorerOptions {
   /** ADR-FE-016: silent unless the page wires the dungeon's sounds. */
   sound?: DungeonSound;
+  /** Heroes of the connected player: each hero walks on its own, this view follows these. */
+  ownHeroIds?: () => string[];
   /** ADR-FE-013: told once per load where the hero's look came from and how long it took. */
   onHeroAppearance?: (report: HeroAppearanceReport) => void;
 }
@@ -137,6 +140,24 @@ export function useDungeonExplorer(
   const run = shallowRef<DungeonRunResponse | null>(null);
   const loaded = shallowRef<LoadedFloor | null>(null);
   const hero = ref<Position>({ x: 0, y: 0 });
+  /** The place of the hero of this player: the lead hero's `hero` only when none is known. */
+  function ownPosition(state: DungeonRunResponse): Position {
+    const ids = options.ownHeroIds?.() ?? [];
+    const mine = state.heroes?.find(
+      (candidate) => ids.includes(candidate.heroId) && candidate.x !== undefined,
+    );
+    return mine ? { x: mine.x ?? 0, y: mine.y ?? 0 } : state.hero;
+  }
+  /** The other heroes of the party, on the floor, where the server last saw them. */
+  const teammates = computed(() => {
+    const ids = options.ownHeroIds?.() ?? [];
+    return (run.value?.heroes ?? []).filter(
+      (candidate) =>
+        candidate.x !== undefined &&
+        !ids.includes(candidate.heroId) &&
+        !samePosition({ x: candidate.x, y: candidate.y ?? 0 }, hero.value),
+    );
+  });
   /** The look of the hero: the default one until Player's is received (`loadHeroAppearance`). */
   const appearance = shallowRef(heroAppearanceFromPlayer(null));
   const appearanceSource = ref<HeroAppearanceSource>("pending");
@@ -244,8 +265,23 @@ export function useDungeonExplorer(
   });
   const canOpenChest = computed(() => openableChest.value !== null);
 
+  let stopListening: (() => void) | undefined;
+
+  /** A teammate acted: take the new state of the party and of the mobs, keep my own place. */
+  function applyPush(pushed: DungeonRunResponse): void {
+    if (disposed || pushed.id !== runId || pendingMoves.value > 0) return;
+    if (pushed.currentFloor !== run.value?.currentFloor) {
+      void enterFloor(pushed);
+      return;
+    }
+    run.value = pushed;
+    placeHero(ownPosition(pushed));
+  }
+
   async function start(): Promise<void> {
     disposed = false;
+    stopListening?.();
+    stopListening = listenDungeonPushes(applyPush);
     status.value = "loading";
     errorMessage.value = null;
     // Read alongside the run, so the hero shows with its look from the first frame.
@@ -272,7 +308,7 @@ export function useDungeonExplorer(
     revealed.value = new Uint8Array(next.floor.width * next.floor.height);
     visitedRoomIds.value = [];
     restoreExploration(next.floor, state.visitedTiles);
-    placeHero(state.hero);
+    placeHero(ownPosition(state));
 
     if (state.currentFloor + 1 < state.floorCount) {
       prefetchFloor(state.seed, state.currentFloor + 1);
@@ -384,8 +420,8 @@ export function useDungeonExplorer(
         const updated = await moveHero(runId, direction);
         run.value = updated;
         const isLastPending = pendingMoves.value === 1;
-        if (isLastPending && !samePosition(updated.hero, hero.value)) {
-          placeHero(updated.hero);
+        if (isLastPending && !samePosition(ownPosition(updated), hero.value)) {
+          placeHero(ownPosition(updated));
         }
       } catch (error) {
         await resynchronise(error);
@@ -407,7 +443,7 @@ export function useDungeonExplorer(
         if (moveGeneration !== generation) return;
         const updated = await moveHero(runId, direction);
         run.value = updated;
-        placeHero(updated.hero);
+        placeHero(ownPosition(updated));
       } catch (error) {
         await resynchronise(error);
       } finally {
@@ -451,7 +487,7 @@ export function useDungeonExplorer(
         await enterFloor(authoritative);
       } else {
         run.value = authoritative;
-        placeHero(authoritative.hero);
+        placeHero(ownPosition(authoritative));
       }
     } catch {
       // Next tick.
@@ -721,7 +757,7 @@ export function useDungeonExplorer(
    * problem (error, timeout, no hero, unknown code) draws the default look instead, and is
    * reported through `onHeroAppearance` so that a degradation shows in the telemetry.
    *
-   * Solo: the hero is the party's only one. Multiplayer will pick each hero by its id.
+   * The hero is the one of the connected player; the party's first when none is known.
    */
   async function loadHeroAppearance(): Promise<void> {
     heroAppearanceAbortController?.abort();
@@ -734,7 +770,9 @@ export function useDungeonExplorer(
     let source: HeroAppearanceReport["source"];
     try {
       const { heroes } = await fetchRunHeroes(runId, controller.signal);
-      const partyHero = heroes?.[0];
+      const ids = options.ownHeroIds?.() ?? [];
+      const partyHero =
+        heroes?.find((candidate) => ids.includes(candidate.heroId)) ?? heroes?.[0];
       if (!partyHero) {
         source = "no-hero";
       } else if (partyHero.isDefaultAppearance) {
@@ -762,6 +800,7 @@ export function useDungeonExplorer(
   /** Invalidates in-flight responses when this explorer leaves the page. */
   function dispose(): void {
     disposed = true;
+    stopListening?.();
     generation++;
     heroAppearanceAbortController?.abort();
     closeChestLoot();
@@ -776,7 +815,7 @@ export function useDungeonExplorer(
         await enterFloor(authoritative);
       } else {
         run.value = authoritative;
-        placeHero(authoritative.hero);
+        placeHero(ownPosition(authoritative));
       }
     } catch {
       // The actionable opening error is already displayed in the modal.
@@ -794,7 +833,7 @@ export function useDungeonExplorer(
         await enterFloor(authoritative);
       } else {
         run.value = authoritative;
-        placeHero(authoritative.hero);
+        placeHero(ownPosition(authoritative));
       }
       // A run that ended (lost, won) refuses further actions: the page shows why, so the
       // refusal itself is not an error to display.
@@ -815,6 +854,7 @@ export function useDungeonExplorer(
     loaded,
     floor,
     hero,
+    teammates,
     appearance,
     appearanceSource,
     status,

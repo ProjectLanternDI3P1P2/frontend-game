@@ -3,6 +3,7 @@
  * The exploration screen. Client-rendered (ADR-FE-004): see routeRules.
  * Composes the dungeon feature; holds no rule of its own.
  */
+import { usePlayerApi } from "~/features/player/api/playerApi";
 import { useDungeonAudio } from "~/features/dungeon/audio/useDungeonAudio";
 import DungeonControls from "~/features/dungeon/components/DungeonControls.vue";
 import DungeonMinimap from "~/features/dungeon/components/DungeonMinimap.vue";
@@ -46,8 +47,11 @@ const keepPlayingButton = ref<{ $el: HTMLElement } | null>(null);
 const dungeonAudio = useDungeonAudio();
 // ADR-FE-013: how often the hero is drawn with its chosen look, and how long it takes.
 const { $telemetry } = useNuxtApp();
+// Each player moves their own heroes: the view follows the heroes of the connected player.
+const ownHeroIds = ref<string[]>([]);
 const explorer = useDungeonExplorer(String(route.params.runId), {
   sound: dungeonAudio,
+  ownHeroIds: () => ownHeroIds.value,
   onHeroAppearance: ({ source, durationMs }) =>
     $telemetry?.report({
       type: "custom-timing",
@@ -61,6 +65,7 @@ const {
   run,
   loaded,
   hero,
+  teammates,
   appearance,
   status,
   errorMessage,
@@ -246,6 +251,12 @@ const MOB_KINDS: EnemyKindName[] = ["zombie", "bat", "goblin", "mage"];
 const spawnKind = ref<EnemyKindName>("zombie");
 
 onMounted(async () => {
+  try {
+    const owner = String(route.query.playerId ?? "me");
+    ownHeroIds.value = (await usePlayerApi().listHeroes(owner)).map((hero) => hero.id);
+  } catch {
+    // Without the list the view falls back to the lead hero, as for a solo run.
+  }
   await explorer.start();
   // Waits for the first gesture if there was none yet, and loads after the effects.
   dungeonAudio.startAmbience();
@@ -360,6 +371,7 @@ async function copyShareLink() {
           :loaded="loaded"
           :sandbox="isSandbox"
           :hero="hero"
+          :teammates="teammates"
           :facing="facing"
           :appearance="appearance"
           :revealed="revealed"
