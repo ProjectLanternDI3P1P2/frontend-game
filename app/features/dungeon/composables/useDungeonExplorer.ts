@@ -451,6 +451,9 @@ export function useDungeonExplorer(
         }
         run.value = updated;
         const isLastPending = pendingMoves.value === 1;
+        if (isLastPending && floor.value) {
+          restoreExploration(floor.value, updated.visitedTiles);
+        }
         if (isLastPending && !samePosition(ownPosition(updated), hero.value)) {
           placeHero(ownPosition(updated));
         }
@@ -892,6 +895,8 @@ export function useDungeonExplorer(
       return;
     }
     run.value = state;
+    // The fog is the party's: the tiles any hero stood on are revealed for everyone.
+    if (floor.value) restoreExploration(floor.value, state.visitedTiles);
     const position = ownPosition(state);
     if (!samePosition(position, hero.value)) placeHero(position);
   }
