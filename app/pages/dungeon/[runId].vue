@@ -123,8 +123,29 @@ const ownHero = computed(() =>
 /** Read by the gauges; the bag draws the hero from it. */
 const heroSheet = ref<HeroSheet | null>(null);
 
+/** A member of a group leaves alone; only the owner ends the run for everyone. */
+const leavesAlone = ref(false);
+async function readLeaveRole(): Promise<void> {
+  if (!run.value) return;
+  const hub = new PlayerHubClient(
+    playerHubUrl(config.public.apiGatewayUrl),
+    () => undefined,
+  );
+  try {
+    const session = await hub.getSessionSnapshot(run.value.gameSessionId);
+    const mine = session.members.find(({ id }) => ownHeroIds.value.includes(id));
+    leavesAlone.value = Boolean(session.ownerPlayerId && mine && !mine.isOwner);
+  } catch {
+    // Unknown role: offer the abandon, which the server still refuses to a member.
+    leavesAlone.value = false;
+  } finally {
+    await hub.disconnect();
+  }
+}
+
 async function openLeave(): Promise<void> {
   leaveError.value = "";
+  await readLeaveRole();
   leaveOpen.value = true;
   await nextTick();
   keepPlayingButton.value?.$el.focus();
@@ -145,11 +166,12 @@ async function abandonRun(): Promise<void> {
     () => undefined,
   );
   try {
-    await hub.abandonSession(run.value.gameSessionId);
+    if (leavesAlone.value) await hub.leaveRun(run.value.gameSessionId);
+    else await hub.abandonSession(run.value.gameSessionId);
     await router.push("/players/play");
   } catch (cause) {
     leaveError.value =
-      cause instanceof Error ? cause.message : "Unable to abandon the run.";
+      cause instanceof Error ? cause.message : "Unable to leave the run.";
   } finally {
     leaving.value = false;
     await hub.disconnect();
@@ -213,10 +235,14 @@ onBeforeUnmount(stopWaiting);
 
 /** The party fell in a fight: the run is lost, nothing can be done in it any more. */
 const isLost = computed(() => run.value?.status === "lost");
+/** Over without this player asking for it: a defeat, or the owner abandoned the run. */
+const isEnded = computed(
+  () => isLost.value || (run.value?.status === "abandoned" && !leaving.value),
+);
 const defeatContinue = ref<{ $el: HTMLElement } | null>(null);
 // A lost run blocks every action (the explorer's `runOver`); focus goes to the way out.
 watch(
-  isLost,
+  isEnded,
   async (lost) => {
     if (!lost) return;
     await nextTick();
@@ -601,7 +627,7 @@ async function copyShareLink() {
       <p class="visually-hidden" aria-live="polite">{{ announcement }}</p>
 
       <div
-        v-if="isLost"
+        v-if="isEnded"
         class="dungeon-page__defeat"
         role="alertdialog"
         aria-modal="true"
@@ -609,10 +635,14 @@ async function copyShareLink() {
         aria-describedby="dungeon-defeat-text"
       >
         <div class="dungeon-page__defeat-card">
-          <h1 id="dungeon-defeat-title">Defeat…</h1>
+          <h1 id="dungeon-defeat-title">{{ isLost ? "Defeat…" : "Run abandoned" }}</h1>
           <p id="dungeon-defeat-text">
-            Your party fell on floor {{ run.currentFloor + 1 }}. This exploration is
-            over.
+            {{
+              isLost
+                ? `Your party fell on floor ${run.currentFloor + 1}.`
+                : "The owner ended this run."
+            }}
+            This exploration is over.
           </p>
           <NuxtLink
             ref="defeatContinue"
@@ -650,7 +680,7 @@ async function copyShareLink() {
       />
       <UiModal
         :model-value="leaveOpen"
-        title="Abandon this run?"
+        :title="leavesAlone ? 'Leave this run?' : 'Abandon this run?'"
         :size="ModalSize.SM"
         :show-close-button="!leaving"
         :close-on-backdrop="!leaving"
@@ -658,7 +688,11 @@ async function copyShareLink() {
         @close="closeLeave"
       >
         <p class="dungeon-page__leave-copy">
-          This ends the current run and frees your hero to start another one.
+          {{
+            leavesAlone
+              ? "Your hero leaves the party, which goes on without you, and is free to start another run."
+              : "This ends the current run and frees your hero to start another one."
+          }}
         </p>
         <p v-if="leaveError" class="dungeon-page__leave-copy" role="alert">
           {{ leaveError }}
@@ -673,7 +707,7 @@ async function copyShareLink() {
             Keep playing
           </UiButton>
           <UiButton :busy="leaving" :disabled="!mustAbandon" @click="abandonRun">
-            Abandon run
+            {{ leavesAlone ? "Leave run" : "Abandon run" }}
           </UiButton>
         </template>
       </UiModal>

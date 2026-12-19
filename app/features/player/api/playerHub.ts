@@ -103,6 +103,13 @@ export class PlayerHubClient {
     return this.hub.onReconnected(listener);
   }
 
+  /** A member who is not the owner leaves a run that goes on for the others. */
+  async leaveRun(sessionId: string): Promise<GameSessionSnapshot> {
+    return this.accept(
+      await this.hub.invoke<SessionAcknowledgement>("LeaveRun", { sessionId }),
+    );
+  }
+
   disconnect(): Promise<void> {
     return this.hub.disconnect();
   }
