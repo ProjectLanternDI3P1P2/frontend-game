@@ -149,12 +149,19 @@ export interface SessionHero {
   name: string;
   classCode: HeroClassCode;
   level: number;
+  dungeonLevel?: number;
+  playerId?: string;
+  isOwner?: boolean;
+  isReady?: boolean;
 }
 
 /** Authoritative snapshot sent by PlayerHub after a gameplay command. */
 export interface GameSessionSnapshot {
   sessionId: string;
   creatorPlayerId: string;
+  ownerPlayerId?: string;
+  inviteCode?: string | null;
+  maxMembers?: number;
   state: GameSessionState;
   mode: string;
   members: SessionHero[];

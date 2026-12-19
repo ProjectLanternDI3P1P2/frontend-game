@@ -22,8 +22,14 @@ import type {
 import mapFixture from "./fixtures/map-DGPEAP9GWJKZF-f0.json";
 import runFixture from "./fixtures/run-DGPEAP9GWJKZF.json";
 
-vi.mock("../api/dungeonApi", () => ({
+vi.mock("../api/dungeonApi", async () => ({
+  DungeonHubError: (
+    await vi.importActual<typeof import("../api/dungeonHub")>("../api/dungeonHub")
+  ).DungeonHubError,
   joinDungeon: vi.fn(),
+  rejoinDungeon: vi.fn(),
+  onDungeonStateChanged: vi.fn(() => () => undefined),
+  onHubReconnected: vi.fn(() => () => undefined),
   fetchDungeonMap: vi.fn(),
   fetchRunHeroes: vi.fn(),
   moveHero: vi.fn(),
@@ -60,6 +66,8 @@ describe("useDungeonExplorer", () => {
     clearFloorCache();
     vi.mocked(api.joinDungeon).mockResolvedValue(initialRun);
     vi.mocked(api.fetchDungeonMap).mockResolvedValue(map);
+    vi.mocked(api.onDungeonStateChanged).mockReturnValue(() => undefined);
+    vi.mocked(api.onHubReconnected).mockReturnValue(() => undefined);
   });
 
   it("places the hero on the run's position and reveals the start room", async () => {
@@ -291,7 +299,7 @@ describe("useDungeonExplorer", () => {
     expect(api.openChest).toHaveBeenCalledWith(
       initialRun.id,
       chest.id,
-      expect.any(AbortSignal),
+      expect.any(String),
     );
     expect(explorer.run.value?.openedChestElementIds).toEqual([chest.id]);
     expect(explorer.chestLoot.value?.status).toBe("success");
@@ -357,7 +365,7 @@ describe("useDungeonExplorer", () => {
     expect(explorer.movementBlocked.value).toBe(false);
   });
 
-  it("retries the same Dungeon chest after an opening error", async () => {
+  it("retries the same chest with the same command after Rewards was unavailable", async () => {
     const chest = floor.elements.find((element) => element.type === "item")!;
     const run: DungeonRunResponse = {
       ...initialRun,
@@ -376,7 +384,7 @@ describe("useDungeonExplorer", () => {
     vi.mocked(api.joinDungeon).mockResolvedValue(run);
     vi.mocked(api.openChest)
       .mockRejectedValueOnce(
-        new GatewayError(503, { code: "UNAVAILABLE", message: "Try later." }),
+        new api.DungeonHubError("Rewards did not answer.", "unavailable"),
       )
       .mockResolvedValueOnce({
         run: { ...run, openedChestElementIds: [chest.id] },
@@ -390,13 +398,16 @@ describe("useDungeonExplorer", () => {
     expect(explorer.chestLoot.value).toMatchObject({
       chestElementId: chest.id,
       status: "error",
-      errorMessage: "Try later.",
+      errorMessage:
+        "The rewards could not be prepared. The chest is still closed: try again.",
     });
 
     explorer.retryChestLoot();
     await flushPromises();
     expect(api.openChest).toHaveBeenCalledTimes(2);
     expect(vi.mocked(api.openChest).mock.calls[1]?.[1]).toBe(chest.id);
+    const [first, second] = vi.mocked(api.openChest).mock.calls;
+    expect(second?.[2]).toBe(first?.[2]);
     expect(explorer.chestLoot.value?.status).toBe("success");
     expect(explorer.chestLoot.value?.result).toEqual(loot);
   });
@@ -460,16 +471,8 @@ describe("useDungeonExplorer", () => {
       openedChestElementIds: [],
     };
     vi.mocked(api.joinDungeon).mockResolvedValue(run);
-    vi.mocked(api.openChest).mockImplementation(
-      (_runId, _elementId, signal) =>
-        new Promise((_resolve, reject) =>
-          signal?.addEventListener("abort", () =>
-            reject(
-              new GatewayError(0, { code: "NETWORK_UNAVAILABLE", message: "Aborted." }),
-            ),
-          ),
-        ),
-    );
+    // The hub never answers: the explorer stops waiting on its own.
+    vi.mocked(api.openChest).mockImplementation(() => new Promise(() => undefined));
     const explorer = useDungeonExplorer(initialRun.id);
     await explorer.start();
 
@@ -1000,5 +1003,151 @@ describe("useDungeonExplorer waiting for a fight outcome", () => {
     vi.mocked(api.joinDungeon).mockRejectedValueOnce(new Error("down"));
     await explorer.refresh();
     expect(explorer.errorMessage.value).toBeNull();
+  });
+});
+
+describe("useDungeonExplorer with a party", () => {
+  const otherPlayer = "44444444-4444-4444-4444-444444444444";
+  let pushState: (run: DungeonRunResponse) => void = () => undefined;
+  let reconnect: () => void = () => undefined;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    clearFloorCache();
+    vi.mocked(api.joinDungeon).mockResolvedValue(initialRun);
+    vi.mocked(api.fetchDungeonMap).mockResolvedValue(map);
+    vi.mocked(api.onDungeonStateChanged).mockImplementation((_runId, listener) => {
+      pushState = listener;
+      return () => undefined;
+    });
+    vi.mocked(api.onHubReconnected).mockImplementation((listener) => {
+      reconnect = listener;
+      return () => undefined;
+    });
+  });
+
+  it("keeps the second player's position through broadcasts and reconnection", async () => {
+    const own = step(initialRun.hero, "east");
+    const heroes = [
+      { heroId: "lead", currentHp: null, currentMana: null, ...initialRun.hero },
+      { heroId: "mine", currentHp: null, currentMana: null, ...own },
+    ];
+    const state = { ...initialRun, heroes };
+    vi.mocked(api.joinDungeon).mockResolvedValue(state);
+    const explorer = useDungeonExplorer(initialRun.id, { ownHeroIds: () => ["mine"] });
+    await explorer.start();
+    expect(explorer.hero.value).toEqual(own);
+    expect(explorer.teammates.value.map((h) => h.heroId)).toEqual(["lead"]);
+    pushState({ ...state, turn: state.turn + 1 });
+    await flushPromises();
+    expect(explorer.hero.value).toEqual(own);
+    vi.mocked(api.rejoinDungeon).mockResolvedValue({
+      run: { ...state, turn: state.turn + 2 },
+      notice: null,
+    });
+    reconnect();
+    await flushPromises();
+    expect(explorer.hero.value).toEqual(own);
+    explorer.dispose();
+  });
+
+  it("applies what the other members do, pushed by the server", async () => {
+    const explorer = useDungeonExplorer(initialRun.id);
+    await explorer.start();
+    const to = step(initialRun.hero, "east");
+
+    pushState({
+      ...initialRun,
+      hero: to,
+      turn: initialRun.turn + 1,
+      party: [{ playerId: otherPlayer, heroId: "h-2", presence: "connected" }],
+    });
+    await flushPromises();
+
+    expect(explorer.hero.value).toEqual(to);
+    expect(explorer.party.value).toEqual([
+      { playerId: otherPlayer, heroId: "h-2", presence: "connected" },
+    ]);
+  });
+
+  it("ignores an older push, and a push while its own moves are on their way", async () => {
+    vi.mocked(api.moveHero).mockImplementation(() => new Promise(() => undefined));
+    const explorer = useDungeonExplorer(initialRun.id);
+    await explorer.start();
+    const direction = (["north", "east", "south", "west"] as const).find((d) =>
+      isWalkableAt(floor, step(initialRun.hero, d)),
+    )!;
+
+    explorer.move(direction);
+    const predicted = explorer.hero.value;
+    pushState({ ...initialRun, turn: initialRun.turn + 1 });
+    await flushPromises();
+
+    expect(explorer.hero.value).toEqual(predicted);
+  });
+
+  it("keeps a teammate's newer turn while our own move is awaiting confirmation", async () => {
+    let finish!: (state: DungeonRunResponse) => void;
+    vi.mocked(api.moveHero).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const explorer = useDungeonExplorer(initialRun.id);
+    await explorer.start();
+    const direction = (["north", "east", "south", "west"] as const).find((d) =>
+      isWalkableAt(floor, step(initialRun.hero, d)),
+    )!;
+    explorer.move(direction);
+    const mine = {
+      ...initialRun,
+      turn: initialRun.turn + 1,
+      hero: explorer.hero.value,
+    };
+    pushState({ ...mine, turn: mine.turn + 1 });
+    finish(mine);
+    await flushPromises();
+    expect(explorer.run.value?.turn).toBe(mine.turn + 1);
+    explorer.dispose();
+  });
+
+  it("joins again after a lost connection and shows why the party went on", async () => {
+    const explorer = useDungeonExplorer(initialRun.id);
+    await explorer.start();
+    const notice = "You were away longer than the reconnection delay.";
+    vi.mocked(api.rejoinDungeon).mockResolvedValue({
+      run: { ...initialRun, turn: initialRun.turn + 3 },
+      notice,
+    });
+
+    reconnect();
+    await flushPromises();
+
+    expect(api.rejoinDungeon).toHaveBeenCalledWith(initialRun.id);
+    expect(explorer.run.value?.turn).toBe(initialRun.turn + 3);
+    expect(explorer.notice.value).toBe(notice);
+    explorer.dismissNotice();
+    expect(explorer.notice.value).toBeNull();
+  });
+
+  it("explains a chest another member already opened", async () => {
+    const chest = floor.elements.find((element) => element.type === "item")!;
+    vi.mocked(api.joinDungeon).mockResolvedValue({
+      ...initialRun,
+      hero: { x: chest.x, y: chest.y },
+      openedChestElementIds: [],
+    });
+    vi.mocked(api.openChest).mockRejectedValue(
+      new api.DungeonHubError("Chest element 'x' is already opened.", "refused"),
+    );
+    const explorer = useDungeonExplorer(initialRun.id);
+    await explorer.start();
+
+    explorer.openChest();
+    await flushPromises();
+
+    expect(explorer.chestLoot.value?.errorMessage).toBe(
+      "This chest is already open: another member of the party opened it.",
+    );
   });
 });

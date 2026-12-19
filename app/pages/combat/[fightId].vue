@@ -13,6 +13,7 @@ import {
 } from "~/features/combat/combatRules";
 import { useCombat } from "~/features/combat/composables/useCombat";
 import { useMotionPreference } from "~/features/combat/composables/useMotionPreference";
+import { usePlayerApi } from "~/features/player/api/playerApi";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
 
@@ -20,7 +21,10 @@ definePageMeta({ layout: "game" });
 useHead({ title: "Fight" });
 
 const route = useRoute();
-const combat = useCombat(String(route.params.fightId));
+const ownHeroIds = ref<string[]>([]);
+const combat = useCombat(String(route.params.fightId), (id) =>
+  ownHeroIds.value.includes(id),
+);
 const {
   fight,
   gauges,
@@ -63,8 +67,18 @@ const { reduced: reducedMotion, toggle: toggleMotion } = useMotionPreference();
 const { progress, isLate, refresh, followCombat } = useHeroProgress();
 const heroIds = computed(() => fight.value?.heroes.map((h) => h.externalId) ?? []);
 watch(status, (value) => {
-  if (value === "ready" && !isOver.value) void refresh(heroIds.value);
+  if (value !== "ready" || isOver.value) return;
+  void refresh(heroIds.value);
+  if (heroIds.value.length > 1) void loadOwners();
 });
+
+async function loadOwners() {
+  try {
+    ownHeroIds.value = (await usePlayerApi().listHeroes()).map((hero) => hero.id);
+  } catch {
+    errorMessage.value = "Could not identify your hero. Reload to try again.";
+  }
+}
 
 /** What the won fight gave to each hero; null until Leaderboard has credited it. */
 const xpGains = computed(() =>

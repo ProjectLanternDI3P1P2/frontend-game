@@ -40,16 +40,48 @@ const selectingHero = ref(false);
 const heroPickerOpen = ref(false);
 const error = ref("");
 const heroes = ref<HeroSummary[]>([]);
-const isCreator = computed(() =>
-  session.value?.members.some((member) =>
-    heroes.value.some((hero) => hero.id === member.id),
-  ),
+const me = computed(
+  () =>
+    session.value?.members.find((member) =>
+      heroes.value.some((hero) => hero.id === member.id),
+    ) ?? null,
 );
+// The owner starts the run; with no owner in the snapshot (older Player), the creator does.
+const isCreator = computed(() =>
+  session.value?.ownerPlayerId ? Boolean(me.value?.isOwner) : Boolean(me.value),
+);
+const maxMembers = computed(() => session.value?.maxMembers ?? 1);
+const everyoneReady = computed(
+  () =>
+    !session.value?.ownerPlayerId ||
+    session.value.members.every((member) => member.isOwner || member.isReady),
+);
+const togglingReady = ref(false);
+async function toggleReady(): Promise<void> {
+  if (!session.value || !me.value || togglingReady.value) return;
+  togglingReady.value = true;
+  error.value = "";
+  try {
+    session.value = await hub!.setReady({
+      commandId: createIdempotencyKey(),
+      sessionId: session.value.sessionId,
+      ready: !me.value.isReady,
+    });
+  } catch (cause) {
+    error.value =
+      cause instanceof PlayerHubError ? cause.message : "Unable to change ready state.";
+  } finally {
+    togglingReady.value = false;
+  }
+}
 /** The session carries no look: it comes from the player's own heroes. */
 const appearanceOf = (heroId: string) =>
   heroes.value.find((hero) => hero.id === heroId)?.appearance;
-const lobbyCode = computed(() => sessionId.value.slice(0, 8).toUpperCase());
+const lobbyCode = computed(
+  () => session.value?.inviteCode ?? sessionId.value.slice(0, 8).toUpperCase(),
+);
 let hub: PlayerHubClient | null = null;
+let stopReconnect: (() => void) | undefined;
 const { activeSessionId, resuming, resumeError, capture, clear, resume } =
   useActiveSessionResume(playerId, {
     getSessionSnapshot: (id) => hub!.getSessionSnapshot(id),
@@ -92,6 +124,7 @@ async function load(): Promise<void> {
         session.value = snapshot;
       },
     );
+    stopReconnect ??= hub.onReconnected(() => void load());
     const [snapshot, playerHeroes] = await Promise.all([
       hub.getSessionSnapshot(sessionId.value),
       usePlayerApi().listHeroes(playerId.value),
@@ -106,7 +139,7 @@ async function load(): Promise<void> {
   }
 }
 async function changeHero(hero: HeroSummary): Promise<void> {
-  if (!session.value || !isCreator.value || session.value.state !== "Lobby") return;
+  if (!session.value || !me.value || session.value.state !== "Lobby") return;
   selectingHero.value = true;
   error.value = "";
   clear();
@@ -136,7 +169,14 @@ async function changeHero(hero: HeroSummary): Promise<void> {
   }
 }
 async function start(): Promise<void> {
-  if (!session.value || !isCreator.value || session.value.state !== "Lobby") return;
+  if (
+    !session.value ||
+    !isCreator.value ||
+    !everyoneReady.value ||
+    starting.value ||
+    session.value.state !== "Lobby"
+  )
+    return;
   starting.value = true;
   error.value = "";
   const startedAt = performance.now();
@@ -171,9 +211,14 @@ async function start(): Promise<void> {
     starting.value = false;
   }
 }
+// The owner starts the run from their own screen; every other member follows the pushed snapshot.
+watch(dungeonPath, (path) => {
+  if (path && !starting.value) void router.push(path);
+});
 onMounted(load);
 onBeforeUnmount(() => {
   clearInterval(redirectTimer);
+  stopReconnect?.();
   void hub?.disconnect();
 });
 </script>
@@ -215,7 +260,10 @@ onBeforeUnmount(() => {
       </section>
       <template v-else-if="session">
         <header class="lobby-page__header">
-          <h1>{{ session.members[0]?.name }}’s game</h1>
+          <h1>
+            {{ (session.members.find((m) => m.isOwner) ?? session.members[0])?.name }}’s
+            game
+          </h1>
           <p class="lobby-page__connection">
             Lobby code <strong>{{ lobbyCode }}</strong>
             <span class="lobby-page__connected">Connected</span>
@@ -237,7 +285,10 @@ onBeforeUnmount(() => {
               </div>
             </DungeonHall>
             <div class="lobby-page__members">
-              <h2>{{ session.members.length }} / 1 player</h2>
+              <h2>
+                {{ session.members.length }} / {{ maxMembers }}
+                {{ maxMembers === 1 ? "player" : "players" }}
+              </h2>
               <ul aria-label="Team">
                 <li v-for="member in session.members" :key="member.id">
                   <strong>{{ member.name }}</strong>
@@ -245,13 +296,20 @@ onBeforeUnmount(() => {
                     <span class="lobby-page__class">{{ member.classCode }}</span> level
                     {{ member.level }}
                   </span>
-                  <span v-if="member.id === session.members[0]?.id">Lobby creator</span>
+                  <span
+                    v-if="
+                      !session.ownerPlayerId && member.id === session.members[0]?.id
+                    "
+                    >Lobby creator</span
+                  >
+                  <span v-else-if="member.isOwner">👑 Owner</span>
+                  <span v-else-if="member.isReady">✓ Ready</span>
                 </li>
               </ul>
               <UiButton
                 :size="ButtonSize.SM"
                 :variant="ButtonVariant.GHOST"
-                :disabled="!isCreator || session.state !== 'Lobby'"
+                :disabled="!me || session.state !== 'Lobby'"
                 @click="heroPickerOpen = true"
                 >Change hero</UiButton
               >
@@ -261,15 +319,20 @@ onBeforeUnmount(() => {
             <h2>
               {{
                 session.state === "Lobby"
-                  ? "Ready for a solo run"
+                  ? session.members.length > 1
+                    ? "Ready for a group run"
+                    : "Ready for a solo run"
                   : isPaused
                     ? "Game paused"
                     : "Run launched"
               }}
             </h2>
             <p v-if="session.state === 'Lobby'">
-              Your hero is ready. Four floors, forty rooms and a boss in front of every
-              gate are waiting.
+              {{
+                everyoneReady
+                  ? "Everyone is ready. Four floors, forty rooms and a boss in front of every gate are waiting."
+                  : "Waiting for every member to be ready."
+              }}
             </p>
             <p v-else-if="dungeonPath">
               Resume the dungeon to keep playing or abandon the run.
@@ -285,12 +348,19 @@ onBeforeUnmount(() => {
               :size="ButtonSize.LG"
               :busy="starting"
               data-cy="start-game"
-              :disabled="!isCreator || session.state !== 'Lobby'"
+              :disabled="!isCreator || session.state !== 'Lobby' || !everyoneReady"
               @click="start"
               >{{ starting ? "Starting…" : "Start game" }}</UiButton
             >
+            <UiButton
+              v-if="me && !isCreator && session.state === 'Lobby'"
+              :size="ButtonSize.SM"
+              :busy="togglingReady"
+              @click="toggleReady"
+              >{{ me?.isReady ? "Not ready" : "I am ready" }}</UiButton
+            >
             <p v-if="!isCreator" class="lobby-page__hint">
-              Only the creator can launch this run.
+              Only the owner can launch this run.
             </p>
           </aside>
         </section>
@@ -299,7 +369,7 @@ onBeforeUnmount(() => {
     <HeroSelectionModal
       v-model="heroPickerOpen"
       :heroes="heroes"
-      :selected-hero-id="session?.members[0]?.id ?? null"
+      :selected-hero-id="me?.id ?? session?.members[0]?.id ?? null"
       :busy="selectingHero"
       @select="changeHero"
     />

@@ -79,6 +79,37 @@ export class PlayerHubClient {
     );
   }
 
+  async joinLobby(command: {
+    commandId: string;
+    inviteCode: string;
+    heroId: string;
+  }): Promise<GameSessionSnapshot> {
+    return this.accept(
+      await this.hub.invoke<SessionAcknowledgement>("JoinLobby", command),
+    );
+  }
+
+  async setReady(command: {
+    commandId: string;
+    sessionId: string;
+    ready: boolean;
+  }): Promise<GameSessionSnapshot> {
+    return this.accept(
+      await this.hub.invoke<SessionAcknowledgement>("SetReady", command),
+    );
+  }
+
+  onReconnected(listener: () => void): () => void {
+    return this.hub.onReconnected(listener);
+  }
+
+  /** A member who is not the owner leaves a run that goes on for the others. */
+  async leaveRun(sessionId: string): Promise<GameSessionSnapshot> {
+    return this.accept(
+      await this.hub.invoke<SessionAcknowledgement>("LeaveRun", { sessionId }),
+    );
+  }
+
   disconnect(): Promise<void> {
     return this.hub.disconnect();
   }

@@ -56,7 +56,7 @@ function toRequest(
   }
 }
 
-export function useCombat(fightId: string) {
+export function useCombat(fightId: string, ownsHero?: (id: string) => boolean) {
   const fight = shallowRef<FightResponse | null>(null);
   const gauges = ref<Record<string, Gauges>>({});
   const status = ref<CombatScreenStatus>("loading");
@@ -70,11 +70,16 @@ export function useCombat(fightId: string) {
   const shownTurnId = ref<string | null>(null);
   const stage = useBattleStage();
 
-  const hero = computed(() =>
-    fight.value && !busy.value ? activeHero(fight.value) : undefined,
-  );
+  const hero = computed(() => {
+    const current = fight.value;
+    if (!current || busy.value) return undefined;
+    const actor = activeHero(current);
+    if (actor && current.heroes.length > 1 && ownsHero && !ownsHero(actor.externalId))
+      return undefined;
+    return actor;
+  });
   const targets = computed(() =>
-    fight.value && step.value.kind === "target"
+    hero.value && fight.value && step.value.kind === "target"
       ? (targetsFor(fight.value, step.value.action) ?? [])
       : [],
   );
@@ -152,6 +157,8 @@ export function useCombat(fightId: string) {
   onScopeDispose(dispose);
 
   function show(state: FightResponse): void {
+    if (fight.value?.activeCombatantId !== state.activeCombatantId)
+      step.value = { kind: "root" };
     fight.value = state;
     resyncOnDeadline = false;
     gauges.value = gaugesOf(state);
