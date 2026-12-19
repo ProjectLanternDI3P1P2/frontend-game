@@ -12,7 +12,7 @@
  * - sprites, sizes and animations are resolved in CSS from precomputed custom
  *   properties: no JavaScript runs per frame.
  */
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import type { LoadedFloor } from "../composables/useDungeonFloor";
 import { gateOf, revealedTeleports } from "../dungeonMap";
 import {
@@ -267,6 +267,47 @@ watch(
 );
 onBeforeUnmount(() => clearTimeout(walkTimer));
 
+/**
+ * The server only says where a teammate is: the way it faces and whether it walks are read
+ * from its last step.
+ */
+const gaits = reactive(
+  new Map<
+    string,
+    {
+      x: number;
+      y: number;
+      facing: Direction;
+      walking: boolean;
+      timer?: ReturnType<typeof setTimeout>;
+    }
+  >(),
+);
+watch(
+  () => props.teammates,
+  (mates) => {
+    for (const { heroId, x = 0, y = 0 } of mates ?? []) {
+      const last = gaits.get(heroId);
+      if (!last) {
+        gaits.set(heroId, { x, y, facing: "south", walking: false });
+        continue;
+      }
+      if (last.x === x && last.y === y) continue;
+      clearTimeout(last.timer);
+      gaits.set(heroId, {
+        x,
+        y,
+        facing:
+          x > last.x ? "east" : x < last.x ? "west" : y > last.y ? "south" : "north",
+        walking: true,
+        timer: setTimeout(() => (gaits.get(heroId)!.walking = false), 280),
+      });
+    }
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => gaits.forEach(({ timer }) => clearTimeout(timer)));
+
 const heroStyle = computed(() =>
   spriteStyle(heroSprite(isWalking.value ? "move" : "idle", props.facing), {
     x: 0,
@@ -282,23 +323,25 @@ const heroLayerStyles = computed(() =>
   })),
 );
 
-/** Teammates stand on guard, each with the look chosen in Player. */
+/** Each teammate with the look chosen in Player, turned the way it last stepped. */
 const teammateTokens = computed(() =>
-  (props.teammates ?? []).map((mate) => ({
-    key: mate.heroId,
-    token: tokenStyle({ x: mate.x ?? 0, y: mate.y ?? 0 }),
-    ghost: Boolean(mate.ghost),
-    layers: heroLayers(
-      mate.appearance ?? heroAppearanceFromPlayer(null),
-      "south" as Direction,
-    ).map(({ slot, sheet, depth }) => ({
-      key: slot,
-      style: `background-image:url("${sheet}");z-index:${depth}`,
-    })),
-  })),
-);
-const idleStyle = computed(() =>
-  spriteStyle(heroSprite("idle", "south" as Direction), { x: 0, y: 0 }),
+  (props.teammates ?? []).map((mate) => {
+    const { facing = "south", walking = false } = gaits.get(mate.heroId) ?? {};
+    const pose = walking ? "move" : "idle";
+    return {
+      key: mate.heroId,
+      token: tokenStyle({ x: mate.x ?? 0, y: mate.y ?? 0 }),
+      ghost: Boolean(mate.ghost),
+      pose,
+      style: spriteStyle(heroSprite(pose, facing), { x: 0, y: 0 }),
+      layers: heroLayers(mate.appearance ?? heroAppearanceFromPlayer(null), facing).map(
+        ({ slot, sheet, depth }) => ({
+          key: slot,
+          style: `background-image:url("${sheet}");z-index:${depth}`,
+        }),
+      ),
+    };
+  }),
 );
 
 const viewportStyle = computed(() => {
@@ -398,7 +441,7 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
         :style="`${mate.token};${mate.ghost ? 'opacity:.45' : ''}`"
       >
         <span class="dungeon-token__body">
-          <span class="dungeon-hero" :style="idleStyle">
+          <span :key="mate.pose" class="dungeon-hero" :style="mate.style">
             <span
               v-for="layer in mate.layers"
               :key="layer.key"
