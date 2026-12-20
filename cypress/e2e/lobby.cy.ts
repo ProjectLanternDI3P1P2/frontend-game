@@ -1,4 +1,4 @@
-/** "Join a game" and the solo lobby, against the real Player service and PlayerHub. */
+/** "Join a game" and the lobby, against the real Player service and PlayerHub. */
 describe("lobby", () => {
   beforeEach(() => cy.login());
 
@@ -34,14 +34,14 @@ describe("lobby", () => {
     cy.get("#dungeon-seed-hint").should("contain", "9 more characters.");
   });
 
-  it("US-PLAYER-11 / CA2 — opens a solo lobby led by the selected hero", () => {
+  it("US-PLAYER-11 / CA2 — opens a lobby owned by the selected hero", () => {
     cy.createHero({ select: true }).then(({ name }) => {
       cy.visitSignedIn("/players/play");
       cy.getByCy("create-lobby").should("be.enabled").click();
       cy.contains("h1", `${name}’s game`).should("be.visible");
     });
-    cy.contains("h2", "1 / 1 player").should("be.visible");
-    cy.contains("Lobby creator").should("be.visible");
+    cy.contains("h2", "1 / 4 players").should("be.visible");
+    cy.contains("Owner").should("be.visible");
   });
 
   it("US-PLAYER-11 / CA2 — goes back to Join a game from the lobby", () => {
