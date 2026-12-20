@@ -31,6 +31,8 @@ vi.mock("~/features/dungeon/composables/useDungeonExplorer", () => ({
     loaded: ref({ floor: { rooms: [] } }),
     status: ref("ready"),
     visitedRoomIds: ref([]),
+    party: ref([]),
+    notice: ref(null),
     encounter: ref(null),
     chestLoot: ref(null),
     movementBlocked,

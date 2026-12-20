@@ -26,6 +26,8 @@ const heroes = ref<HeroSummary[]>([]);
 const selectedId = ref<string | null>(null);
 const loading = ref(true);
 const creating = ref(false);
+const joining = ref(false);
+const inviteCode = ref("");
 const selectingHero = ref(false);
 const heroPickerOpen = ref(false);
 const error = ref("");
@@ -98,6 +100,38 @@ async function createLobby(): Promise<void> {
       cause instanceof PlayerHubError ? cause.message : "Unable to create the lobby.";
   } finally {
     creating.value = false;
+  }
+}
+
+async function joinLobby(): Promise<void> {
+  const hero = selectedHero.value;
+  const code = inviteCode.value.trim().toUpperCase();
+  if (
+    joining.value ||
+    creating.value ||
+    !hero ||
+    hero.isEngagedInActiveSession ||
+    !code
+  )
+    return;
+  joining.value = true;
+  error.value = "";
+  clear();
+  try {
+    const session = await playerHub().joinLobby({
+      commandId: createIdempotencyKey(),
+      inviteCode: code,
+      heroId: hero.id,
+    });
+    await router.push(
+      `/players/${encodeURIComponent(playerId.value)}/play/lobbies/${session.sessionId}`,
+    );
+  } catch (cause) {
+    if (capture(cause)) return;
+    error.value =
+      cause instanceof PlayerHubError ? cause.message : "Unable to join the lobby.";
+  } finally {
+    joining.value = false;
   }
 }
 
@@ -228,9 +262,33 @@ onBeforeUnmount(() => void hub?.disconnect());
               >{{ creating ? "Creating…" : "Create lobby" }}</UiButton
             >
           </article>
-          <article class="join-game__card join-game__card--empty">
-            <h3>No games to join yet</h3>
-            <p>Joining another player’s lobby arrives with the multiplayer release.</p>
+          <article class="join-game__card">
+            <h2>Join a lobby</h2>
+            <p>Enter the code your friend shares, up to four players per game.</p>
+            <label class="join-game__seed" for="invite-code">
+              <span class="join-game__seed-label">Lobby code</span>
+              <input
+                id="invite-code"
+                v-model="inviteCode"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="ABC123"
+                @keydown.enter="joinLobby"
+              />
+            </label>
+            <UiButton
+              :size="ButtonSize.SM"
+              :variant="ButtonVariant.PRIMARY"
+              :busy="joining"
+              :disabled="
+                !selectedHero ||
+                selectedHero.isEngagedInActiveSession ||
+                !inviteCode.trim()
+              "
+              @click="joinLobby"
+              >{{ joining ? "Joining…" : "Join lobby" }}</UiButton
+            >
           </article>
         </section>
       </div>
