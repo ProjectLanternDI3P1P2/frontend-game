@@ -80,6 +80,7 @@ const {
   currentRoom,
   currentCorridor,
   floorBossDefeated,
+  isGhost,
   mobs,
   dyingMobs,
   openableChest,
@@ -190,13 +191,11 @@ const leftCombatId = computed(() => {
 /**
  * A contact opened a fight: once Combat confirms it, the fight screen takes over, and
  * comes back here when it is over. A reload in mid-fight lands here again and goes back
- * to the same fight: the run snapshot carries its id.
+ * to the same fight: the run snapshot carries its id. A player whose hero is a ghost goes
+ * too, to watch it.
  */
 watch(
-  () =>
-    !ownHero.value?.ghost && encounter.value?.status === "active"
-      ? encounter.value.combatId
-      : null,
+  () => (encounter.value?.status === "active" ? encounter.value.combatId : null),
   (combatId) => {
     if (!combatId || combatId === leftCombatId.value) return;
     const back = `/dungeon/${encodeURIComponent(String(route.params.runId))}`;
@@ -438,6 +437,7 @@ async function copyShareLink() {
           :hero="hero"
           :teammates="teammates"
           :facing="facing"
+          :ghost="isGhost"
           :appearance="appearance"
           :revealed="revealed"
           :reveal-version="revealVersion"
@@ -485,7 +485,7 @@ async function copyShareLink() {
         <!-- The page is mounted again on the way back from a fight: so is the XP. Only a
              won fight gives XP: a lost run has none to wait for. -->
         <SelectedHeroXp
-          :after-combat="isLost ? null : leftCombatId"
+          :after-combat="isLost || isGhost ? null : leftCombatId"
           :inventory-link="false"
           @selected="selectedHeroId = $event"
         />

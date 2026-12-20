@@ -1051,6 +1051,73 @@ describe("useDungeonExplorer with a party", () => {
     explorer.dispose();
   });
 
+  it("shows a ghost neither the mobs nor anything new, and holds it during a fight", async () => {
+    const mine = {
+      heroId: "mine",
+      currentHp: 0,
+      currentMana: 0,
+      ghost: true,
+      ...initialRun.hero,
+    };
+    const state = {
+      ...initialRun,
+      combatEnabled: true,
+      heroes: [mine],
+      mobs: [
+        {
+          id: 99,
+          kind: "zombie" as const,
+          x: 1,
+          y: 1,
+          aggro: false,
+          nextTeleport: null,
+        },
+      ],
+    };
+    vi.mocked(api.joinDungeon).mockResolvedValue(state);
+    const explorer = useDungeonExplorer(initialRun.id, { ownHeroIds: () => ["mine"] });
+    await explorer.start();
+    expect(explorer.isGhost.value).toBe(true);
+    expect(explorer.mobs.value).toEqual([]);
+
+    // Far from what the party has seen: the ghost stands there in the dark.
+    const before = explorer.revealed.value.slice();
+    const far = floor.rooms.at(-1)!;
+    const there = { x: far.center.x, y: far.center.y };
+    pushState({ ...state, turn: state.turn + 1, heroes: [{ ...mine, ...there }] });
+    await flushPromises();
+    expect(explorer.hero.value).toEqual(there);
+    expect(explorer.revealed.value).toEqual(before);
+
+    pushState({
+      ...state,
+      turn: state.turn + 2,
+      encounter: {
+        id: "e-1",
+        trigger: "collision",
+        status: "active",
+        combatId: "c-1",
+        mobIds: ["99"],
+        bossId: null,
+        outcome: null,
+      },
+    });
+    await flushPromises();
+    expect(explorer.movementBlocked.value).toBe(true);
+    explorer.dispose();
+  });
+
+  it("asks to try again a step that comes while too many await the server", async () => {
+    vi.mocked(api.moveHero).mockImplementation(() => new Promise(() => undefined));
+    const explorer = useDungeonExplorer(initialRun.id);
+    await explorer.start();
+    const taken = ["south", "north", "south", "north", "south"].map((direction) =>
+      explorer.move(direction as Direction),
+    );
+    expect(taken).toEqual([true, true, true, true, false]);
+    explorer.dispose();
+  });
+
   it("applies what the other members do, pushed by the server", async () => {
     const explorer = useDungeonExplorer(initialRun.id);
     await explorer.start();

@@ -65,6 +65,8 @@ const props = defineProps<{
   }[];
   /** Where the hero last tried to go: it faces that way. */
   facing: Direction;
+  /** The hero is knocked out: it shows see-through, like its ghost teammates, and sees no boss. */
+  ghost?: boolean;
   /** What the hero looks like: its body, clothes, hair, weapon and shield. */
   appearance: HeroAppearance;
   revealed: Uint8Array;
@@ -174,7 +176,7 @@ const visibleElements = computed<VisibleSprite[]>(() => {
         revealed[element.y * floor.width + element.x] === 1 &&
         // Enemies only give the spawn tiles: the mobs of the run are drawn below.
         element.type !== "enemy" &&
-        !(element.type === "boss" && props.floorBossDefeated),
+        !(element.type === "boss" && (props.floorBossDefeated || props.ghost)),
     )
     .map((element) => {
       const isOpenedChest = element.type === "item" && openedChestIds.has(element.id);
@@ -437,8 +439,11 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
       <div
         v-for="mate in teammateTokens"
         :key="mate.key"
-        class="dungeon-token dungeon-token--hero"
-        :style="`${mate.token};${mate.ghost ? 'opacity:.45' : ''}`"
+        :class="[
+          'dungeon-token dungeon-token--hero',
+          { 'dungeon-token--ghost': mate.ghost },
+        ]"
+        :style="mate.token"
       >
         <span class="dungeon-token__body">
           <span :key="mate.pose" class="dungeon-hero" :style="mate.style">
@@ -452,7 +457,13 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
         </span>
       </div>
 
-      <div class="dungeon-token dungeon-token--hero" :style="tokenStyle(hero)">
+      <div
+        :class="[
+          'dungeon-token dungeon-token--hero',
+          { 'dungeon-token--ghost': ghost },
+        ]"
+        :style="tokenStyle(hero)"
+      >
         <span
           :key="bump?.id ?? 0"
           :class="[
@@ -1046,6 +1057,10 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
     @include bp.motion-safe {
       transition: transform var(--slide) ease-in-out;
     }
+  }
+
+  &--ghost {
+    opacity: 0.45;
   }
 
   &__body {

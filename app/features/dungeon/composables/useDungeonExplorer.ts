@@ -220,8 +220,13 @@ export function useDungeonExplorer(
     floor.value ? corridorAt(floor.value, hero.value) : undefined,
   );
   const floorBossDefeated = computed(() => run.value?.floorBossDefeated ?? false);
+  /**
+   * The hero of this player is knocked out: it walks as a ghost. It sees neither the mobs nor
+   * anything the living heroes have not revealed, so that it cannot scout for them.
+   */
+  const isGhost = computed(() => ownState.value?.ghost === true);
   /** Where the server last saw the mobs: they move on its turn, not on the prediction. */
-  const mobs = computed(() => run.value?.mobs ?? []);
+  const mobs = computed(() => (isGhost.value ? [] : (run.value?.mobs ?? [])));
   /** Mobs the last turn killed: they slide to where they fell, then fade out. */
   const dyingMobs = shallowRef<MobState[]>([]);
   /** The fight in progress, or the one settled this turn (shown once). */
@@ -243,7 +248,7 @@ export function useDungeonExplorer(
     () =>
       disposed ||
       chestLoot.value !== null ||
-      (inCombat.value && !ownState.value?.ghost) ||
+      inCombat.value ||
       runOver.value ||
       Boolean(ownState.value?.atGate),
   );
@@ -254,7 +259,7 @@ export function useDungeonExplorer(
     (next, previous) => {
       if (!next || !previous || next.turn === previous.turn) return;
       const killed = next.killedMobs;
-      if (killed.length === 0) return;
+      if (killed.length === 0 || isGhost.value) return;
       dyingMobs.value = [...dyingMobs.value, ...killed];
       setTimeout(() => {
         dyingMobs.value = dyingMobs.value.filter((mob) => !killed.includes(mob));
@@ -284,7 +289,7 @@ export function useDungeonExplorer(
     if (
       state?.status !== "active" ||
       !current ||
-      ownState.value?.ghost ||
+      isGhost.value ||
       ownState.value?.atGate
     )
       return null;
@@ -363,6 +368,7 @@ export function useDungeonExplorer(
 
     const previousRoom = roomAt(current, hero.value);
     hero.value = position;
+    if (isGhost.value) return;
     if (reveal(current, revealed.value, position)) revealVersion.value++;
 
     const room = roomAt(current, position);
@@ -997,6 +1003,7 @@ export function useDungeonExplorer(
     currentRoom,
     currentCorridor,
     floorBossDefeated,
+    isGhost,
     mobs,
     dyingMobs,
     canFightBoss,
