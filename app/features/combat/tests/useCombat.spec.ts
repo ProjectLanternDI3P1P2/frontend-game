@@ -79,6 +79,15 @@ describe("useCombat", () => {
     vi.clearAllMocks();
   });
 
+  it("gives no command to a spectator, even with one hero left standing", async () => {
+    vi.mocked(api.fetchFight).mockResolvedValue(fight());
+    const combat = useCombat("fight-1", () => false);
+    await combat.start();
+    expect(combat.fight.value?.activeCombatantId).toBe("aldric");
+    expect(combat.hero.value).toBeUndefined();
+    combat.dispose();
+  });
+
   it("only lets the owner play and clears targeting when a teammate takes over", async () => {
     const heroes = [combatant("aldric", "Hero"), combatant("lyra", "Hero")];
     vi.mocked(api.fetchFight).mockResolvedValue(fight({ heroes }));

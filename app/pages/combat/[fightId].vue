@@ -21,9 +21,11 @@ definePageMeta({ layout: "game" });
 useHead({ title: "Fight" });
 
 const route = useRoute();
-const ownHeroIds = ref<string[]>([]);
-const combat = useCombat(String(route.params.fightId), (id) =>
-  ownHeroIds.value.includes(id),
+/** Null until Player answers: the only hero of a fight is then taken for the player's own. */
+const ownHeroIds = ref<string[] | null>(null);
+const combat = useCombat(
+  String(route.params.fightId),
+  (id) => ownHeroIds.value?.includes(id) ?? heroIds.value.length === 1,
 );
 const {
   fight,
@@ -59,6 +61,13 @@ const continueTo = computed(() =>
   continuePath(returnTo.value, String(route.params.fightId)),
 );
 
+/** The hero of this player was knocked out earlier in the run: they only watch. */
+const isSpectator = computed(
+  () =>
+    ownHeroIds.value !== null &&
+    heroIds.value.every((id) => !ownHeroIds.value!.includes(id)),
+);
+
 const targetIds = computed(() => targets.value.map((c) => c.combatantId));
 const { reduced: reducedMotion, toggle: toggleMotion } = useMotionPreference();
 
@@ -69,14 +78,15 @@ const heroIds = computed(() => fight.value?.heroes.map((h) => h.externalId) ?? [
 watch(status, (value) => {
   if (value !== "ready" || isOver.value) return;
   void refresh(heroIds.value);
-  if (heroIds.value.length > 1) void loadOwners();
+  void loadOwners();
 });
 
 async function loadOwners() {
   try {
     ownHeroIds.value = (await usePlayerApi().listHeroes()).map((hero) => hero.id);
   } catch {
-    errorMessage.value = "Could not identify your hero. Reload to try again.";
+    if (heroIds.value.length > 1)
+      errorMessage.value = "Could not identify your hero. Reload to try again.";
   }
 }
 
@@ -135,6 +145,7 @@ onMounted(() => combat.start());
         <span v-if="fight.encounter !== 'Ordinary'" class="combat-page__boss">
           {{ fight.encounter === "Boss" ? "Boss" : "Sub-boss" }}
         </span>
+        <span v-if="isSpectator">Spectating</span>
         <button
           type="button"
           class="combat-page__motion"
