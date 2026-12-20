@@ -11,11 +11,8 @@ import DungeonViewport from "~/features/dungeon/components/DungeonViewport.vue";
 import HeroGauges from "~/features/dungeon/components/HeroGauges.vue";
 import { useBoardViewport } from "~/features/dungeon/composables/useBoardViewport";
 import { useDungeonExplorer } from "~/features/dungeon/composables/useDungeonExplorer";
-import {
-  MOVE_COOLDOWN_MS,
-  createCooldown,
-  directionForKey,
-} from "~/features/dungeon/dungeonRules";
+import { useHeldMove } from "~/features/dungeon/composables/useHeldMove";
+import { directionForKey } from "~/features/dungeon/dungeonRules";
 import { SANDBOX_SEED } from "~/features/dungeon/seed";
 import { JOIN_GAME_PATH } from "~/features/player/lobbyClosure";
 import type {
@@ -340,12 +337,29 @@ onBeforeUnmount(() => {
   dungeonAudio.stopAmbience();
 });
 
-const canMove = createCooldown(MOVE_COOLDOWN_MS);
+/** From the keyboard as from the on-screen pad. A step is dropped while a dialog is open. */
+const walk = useHeldMove(
+  (direction) => controlsBlocked.value || explorer.move(direction),
+);
 
-/** One move per slide, from the keyboard as from the on-screen pad. */
-function move(direction: Direction) {
-  if (!controlsBlocked.value && canMove()) explorer.move(direction);
+function tap(direction: Direction) {
+  walk.press(direction);
+  walk.release(direction);
 }
+
+function onKeyup(event: KeyboardEvent) {
+  const direction = directionForKey(event.code);
+  if (direction) walk.release(direction);
+}
+// On the window: the key may go up once the focus has left the board.
+onMounted(() => {
+  window.addEventListener("keyup", onKeyup);
+  window.addEventListener("blur", walk.stop);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("keyup", onKeyup);
+  window.removeEventListener("blur", walk.stop);
+});
 
 function spawnAt(position: Position) {
   if (isSandbox.value && !controlsBlocked.value)
@@ -375,7 +389,7 @@ function onKeydown(event: KeyboardEvent) {
   const direction = directionForKey(event.code);
   if (!direction) return;
   event.preventDefault();
-  move(direction);
+  walk.press(direction);
 }
 
 async function copyShareLink() {
@@ -613,7 +627,7 @@ async function copyShareLink() {
       <DungeonControls
         class="dungeon-page__pad"
         :disabled="controlsBlocked"
-        @move="move"
+        @move="tap"
       />
 
       <p id="dungeon-help" class="visually-hidden">
