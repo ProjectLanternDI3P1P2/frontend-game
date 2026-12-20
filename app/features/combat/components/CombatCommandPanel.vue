@@ -47,7 +47,13 @@ const lastLine = computed(() => props.log.at(-1) ?? "");
 
 const prompt = computed(() => {
   if (props.fight.status !== "Active") return "";
-  if (!props.hero) return props.busy ? "…" : "The monsters are playing…";
+  if (!props.hero) {
+    if (props.busy) return "…";
+    const teammate = props.fight.heroes.find(
+      (member) => member.combatantId === props.fight.activeCombatantId,
+    );
+    return teammate ? `Waiting for ${teammate.name}…` : "The monsters are playing…";
+  }
   if (props.step.kind === "target") {
     return props.step.action.type === "Attack" ||
       (props.step.action.type === "Ability" &&

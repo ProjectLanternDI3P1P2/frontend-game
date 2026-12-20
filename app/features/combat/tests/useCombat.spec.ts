@@ -79,6 +79,22 @@ describe("useCombat", () => {
     vi.clearAllMocks();
   });
 
+  it("only lets the owner play and clears targeting when a teammate takes over", async () => {
+    const heroes = [combatant("aldric", "Hero"), combatant("lyra", "Hero")];
+    vi.mocked(api.fetchFight).mockResolvedValue(fight({ heroes }));
+    const combat = scope.run(() => useCombat("f", (id) => id === "lyra"))!;
+    await combat.start();
+    expect(combat.hero.value).toBeUndefined();
+    await combat.pass();
+    expect(api.submitFightAction).not.toHaveBeenCalled();
+    pushed!(fight({ heroes, turn: 2, activeCombatantId: "lyra" }));
+    expect(combat.hero.value?.externalId).toBe("lyra");
+    combat.openFight();
+    pushed!(fight({ heroes, turn: 3 }));
+    expect(combat.step.value.kind).toBe("root");
+    expect(combat.hero.value).toBeUndefined();
+  });
+
   it("applies the state pushed during a replay once the replay is over", async () => {
     vi.mocked(api.fetchFight).mockResolvedValue(fight());
     const combat = scope.run(() => useCombat("f"))!;

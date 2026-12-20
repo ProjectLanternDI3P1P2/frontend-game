@@ -31,6 +31,16 @@ describe("PlayerHubClient refusals", () => {
     expect(invoke).toHaveBeenCalledWith("AbandonSession", { sessionId: "session-1" });
   });
 
+  it("asks to leave a run and returns the snapshot of those who stay", async () => {
+    invoke.mockResolvedValue({ accepted: true, session: { sessionId: "session-1" } });
+    const hub = new PlayerHubClient("wss://gateway/hubs/player", vi.fn());
+
+    await expect(hub.leaveRun("session-1")).resolves.toEqual({
+      sessionId: "session-1",
+    });
+    expect(invoke).toHaveBeenCalledWith("LeaveRun", { sessionId: "session-1" });
+  });
+
   it("carries the code and the active session of a conflict", async () => {
     invoke.mockResolvedValue({
       accepted: false,

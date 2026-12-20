@@ -203,6 +203,7 @@ services:
     environment:
       <<: [*api-environment, *grpc-environment]
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=player;Username=player;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
+      Grpc__Leaderboard__Address: http://leaderboard:8081
       OTEL_SERVICE_NAME: player
       KeycloakAccountDeletion__BaseAddress: http://keycloak:8080
       KeycloakAccountDeletion__ClientSecret: ${KEYCLOAK_ACCOUNT_DELETION_SECRET:-}

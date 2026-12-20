@@ -9,6 +9,7 @@ import {
   SignalRHubError,
   signalRHubUrl,
 } from "~/shared/api/signalRHubClient";
+import type { ChestLootResult } from "~/features/reward/types";
 import type { Direction, DungeonRunResponse, EnemyKindName, Position } from "../types";
 
 type DungeonAcknowledgement = {
@@ -16,17 +17,35 @@ type DungeonAcknowledgement = {
   accepted: boolean;
   error: { code: string; message: string } | null;
   snapshot: DungeonRunResponse | null;
+  /** The chest contents, in the answer to an accepted `OpenChest` only. */
+  loot?: ChestLootResult | null;
+  /** Something to tell the player, e.g. back after the reconnection delay. */
+  notice?: string | null;
 };
 
-/** A refusal of the Dungeon service, with its machine code. */
-export class DungeonCommandRefusedError extends SignalRHubError {
+/** The Hub refused the command: nothing changed. `code` says why. */
+export class DungeonHubError extends SignalRHubError {
   constructor(
     message: string,
-    readonly code?: string,
+    readonly code: string | null = null,
   ) {
     super(message);
-    this.name = "DungeonCommandRefusedError";
+    this.name = "DungeonHubError";
   }
+}
+
+export { DungeonHubError as DungeonCommandRefusedError };
+
+/** The answer to `JoinDungeon`: the run, and a notice after a long absence. */
+export interface DungeonJoin {
+  run: DungeonRunResponse;
+  notice: string | null;
+}
+
+/** The answer to `OpenChest`: the run with the chest opened, and what it held. */
+export interface OpenChestResponse {
+  run: DungeonRunResponse;
+  loot: ChestLootResult;
 }
 
 export class DungeonHubClient {
@@ -43,10 +62,15 @@ export class DungeonHubClient {
   }
 
   /** Joins the run's group and returns its current snapshot. Calling it again resynchronizes. */
-  async joinDungeon(dungeonId: string): Promise<DungeonRunResponse> {
-    return this.accept(
-      await this.hub.invoke<DungeonAcknowledgement>("JoinDungeon", { dungeonId }),
+  async joinDungeon(dungeonId: string): Promise<DungeonJoin> {
+    const acknowledgement = await this.hub.invoke<DungeonAcknowledgement>(
+      "JoinDungeon",
+      { dungeonId },
     );
+    return {
+      run: this.accept(acknowledgement),
+      notice: acknowledgement.notice ?? null,
+    };
   }
 
   /** One tile, one turn. Into the open gate, it takes the party down to the next floor. */
@@ -58,6 +82,26 @@ export class DungeonHubClient {
         direction,
       }),
     );
+  }
+
+  /**
+   * Opens the chest on or next to the party, once per run. Send the same `commandId` to
+   * retry: a lost answer then brings back the same loot instead of a refusal.
+   */
+  async openChest(
+    dungeonId: string,
+    elementId: string | number,
+    commandId: string,
+  ): Promise<OpenChestResponse> {
+    const acknowledgement = await this.hub.invoke<DungeonAcknowledgement>("OpenChest", {
+      commandId,
+      dungeonId,
+      elementId,
+    });
+    const run = this.accept(acknowledgement);
+    if (!acknowledgement.loot)
+      throw new DungeonHubError("The chest answer carried no loot.");
+    return { run, loot: acknowledgement.loot };
   }
 
   /**
@@ -110,22 +154,25 @@ export class DungeonHubClient {
     );
   }
 
+  /** Runs after a lost connection is open again: the run must be joined again. */
+  onReconnected(listener: () => void): () => void {
+    return this.hub.onReconnected(listener);
+  }
+
   disconnect(): Promise<void> {
     return this.hub.disconnect();
   }
 
   private accept(acknowledgement: DungeonAcknowledgement): DungeonRunResponse {
     if (!acknowledgement.accepted || !acknowledgement.snapshot) {
-      throw new DungeonCommandRefusedError(
+      throw new DungeonHubError(
         acknowledgement.error?.message ?? "The dungeon command was rejected.",
-        acknowledgement.error?.code,
+        acknowledgement.error?.code ?? null,
       );
     }
     return acknowledgement.snapshot;
   }
 }
-
-export { SignalRHubError as DungeonHubError };
 
 export function dungeonHubUrl(gatewayUrl: string): string {
   return signalRHubUrl(gatewayUrl, "/hubs/dungeons");
