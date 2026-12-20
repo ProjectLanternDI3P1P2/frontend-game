@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.17.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.16.0...v0.17.0) (2026-12-20)
+
+
+### Added
+
+* **dungeon:** follow the hero of the connected player and draw its teammates ([7b550d3](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/7b550d33a055c6c69ca1b663b35c8acfb4df5a5f))
+* **dungeon:** read the place of each hero and the pushed run states ([0b4d54c](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/0b4d54c8244687640964f342cbba8da316112dd4))
+* **lobby:** join a lobby by code and explore the dungeon as a group ([38e4594](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/38e45945911630e31deb183dca4cb69ef0184401))
+* **player:** join a lobby and set the ready state from the hub client ([8c07ac4](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/8c07ac4f687807f8474fac882a212d20ecb372b8))
+* **player:** join a lobby with its code ([e3a035f](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/e3a035fdb5e8b9d0f0e0126e663ce8e674c097a4))
+* **player:** show the owner and ready members, follow the run from the lobby ([6b2b6bc](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/6b2b6bc75de3ab4c33f86aea5b46005d79341069))
+
+
+### Fixed
+
+* **dungeon:** let a member leave and tell the party when the run is abandoned ([473f0a0](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/473f0a0ea3ed56a24c846da8416baa0fa6e6adcf))
+* **dungeon:** preserve chest retries and presence alongside potion commands ([c080bd2](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/c080bd28a1da086226f6532fd5e571a325f1281c))
+* **dungeon:** reveal for every hero the tiles the party has visited ([4226d94](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/4226d94ab84d8a7031fc1d2b0f7a4a5dd6e69e48))
+* **dungeon:** turn and walk teammates the way they step ([87cbfe8](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/87cbfe817f5e7ccaee0f2e1425e9dc2d3297c0b4))
+* **game:** retain concurrent party updates and serve compressed assets ([73974c8](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/73974c869ece37dd7e816331a4d0aebadf6cd465))
+* **lobby:** let members switch heroes and preserve solo creator labels ([570bf35](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/570bf354640c53ddb34067bbbd47a1701efffc92))
+* **multiplayer:** follow the local hero on reconnect and restrict combat controls to its owner ([f10f93f](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/f10f93fcedf06543fe83ac2cfb732ccbd2048b68))
+* **signalr:** wait for handshake and retain party updates during pending moves ([01da0ce](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/01da0ce34c07116e7c30b3e8563c9ce27a31425b))
+
+
+### Performance
+
+* **game:** serve gzip bundles within the existing Lighthouse budget ([400e91c](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/400e91cd0d0fb169a2ac90870cc5b79607417cb8))
+
 ## [0.16.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.15.0...v0.16.0) (2026-12-18)
 
 
