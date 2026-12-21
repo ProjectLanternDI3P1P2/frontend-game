@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.18.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.17.0...v0.18.0) (2026-12-21)
+
+
+### Added
+
+* **combat:** let a player whose hero is knocked out spectate ([aff6e3d](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/aff6e3d14dbf214f6c355a4689d660993d933c85))
+* **dungeon:** show the ghost to its player and hide what it should not know ([0f4089b](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/0f4089b6fe9ca4532469c9bdba012baa5e993c94))
+* **game:** redraw the dungeon and fight HUD in the site look ([743035a](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/743035a46d03ac68c66976b7380136975055b9a8))
+
+
+### Fixed
+
+* **dungeon:** never lose a step while earlier ones await the server ([3b28ebd](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/3b28ebdb40dbec0581885b3fa17a50f912f1bddf))
+
 ## [0.17.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.16.0...v0.17.0) (2026-12-20)
 
 
