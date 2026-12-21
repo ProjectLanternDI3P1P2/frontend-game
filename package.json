@@ -74,5 +74,5 @@
     "*.{js,mjs,ts,vue}": "eslint --fix",
     "*": "prettier --write --ignore-unknown"
   },
-  "version": "0.18.1"
+  "version": "0.19.0"
 }

@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.19.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.18.1...v0.19.0) (2026-12-21)
+
+
+### Added
+
+* **reward:** draw the flasks as flasks and keep an empty one in the bag ([ff437a8](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/ff437a8526e9be2d5c5bf57c937c8a954aa639ac))
+* **reward:** show the charges left of a flask out of its full count ([fae04ab](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/fae04abb12e5f428dbc0b4a1a20b35648c5c79a7))
+* **reward:** show the flasks in the bag with their charges left ([503832c](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/503832c3dee66d84397fd248a2198da5a7cdea48))
+
+
+### Fixed
+
+* **dungeon:** block full-gauge potions and show the vials with the potions ([c0f4887](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/c0f4887a6d269e47f7cb2d5ec011619b0204138e))
+* **dungeon:** block in the bag a potion whose gauge is already full ([8c268f5](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/8c268f5d95399e6d6b77111fa4ec0ca22783d0f2))
+* **reward:** show the vials with the potions in the bag ([1a44a53](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/1a44a532269469b419e8ee0ea60fa4ac2bfe95d3))
+
 ## [0.18.1](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.18.0...v0.18.1) (2026-12-21)
 
 
