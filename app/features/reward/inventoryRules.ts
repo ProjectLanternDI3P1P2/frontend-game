@@ -69,11 +69,14 @@ export interface HeroGaugeLevels {
 /**
  * Why drinking this potion now would do nothing, or null. Dungeon refuses it then and the
  * potion stays in the bag: guidance from the gauges on screen, the service still decides.
+ * An empty flask stays in the bag until the next entry; unknown gauges block nothing else.
  */
 export function drinkBlockReason(
   item: InventoryItem,
-  gauges: HeroGaugeLevels,
+  gauges: HeroGaugeLevels | null,
 ): string | null {
+  if (item.quantity <= 0) return "Empty";
+  if (!gauges) return null;
   const gives = (effect: string) =>
     (item.effects ?? []).some((e) => e.effect === effect);
   const hp = gives("RESTORE_HP");

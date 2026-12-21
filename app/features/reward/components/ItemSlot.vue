@@ -56,7 +56,8 @@ const label = computed(() => {
     @dblclick="$emit('act')"
   >
     <ItemIcon class="item-slot__icon" :icon="itemIcon(item)" :scale="3" />
-    <span v-if="item.quantity > 1" class="item-slot__quantity">{{
+    <!-- 0 shows too: an empty flask stays in the bag until the next entry. -->
+    <span v-if="item.quantity !== 1" class="item-slot__quantity">{{
       item.quantity
     }}</span>
   </button>
