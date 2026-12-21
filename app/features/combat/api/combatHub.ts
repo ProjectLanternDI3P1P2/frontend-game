@@ -48,7 +48,10 @@ export class CombatHubClient {
   constructor(hubUrl: string, onCombatStateChanged?: (fight: FightResponse) => void) {
     this.hub = new SignalRHubClient(hubUrl, {
       CombatStateChanged: ([snapshot]) =>
-        onCombatStateChanged?.(toFight(snapshot as CombatSnapshotWire, [])),
+        onCombatStateChanged?.(
+          // With the whole log: the screen stages the blows it has not shown yet.
+          toFight(snapshot as CombatSnapshotWire, (snapshot as CombatSnapshotWire).log),
+        ),
     });
   }
 
@@ -111,7 +114,10 @@ function accept(ack: CombatCommandResultWire): CombatSnapshotWire {
   return ack.snapshot;
 }
 
-/** Wire snapshot -> screen model. `events`: the whole log on join, the action's on a command. */
+/**
+ * Wire snapshot -> screen model. `events`: the whole log on a join or a push, the action's
+ * on a command.
+ */
 export function toFight(
   snapshot: CombatSnapshotWire,
   events: CombatEventWire[],
@@ -124,7 +130,7 @@ export function toFight(
     status: statusOf(snapshot),
     encounter: snapshot.trigger === "boss" ? "Boss" : "Ordinary",
     floor: snapshot.floor,
-    round: snapshot.turn?.round ?? 0,
+    round: snapshot.round ?? snapshot.turn?.round ?? 0,
     turn: snapshot.turn?.number ?? 0,
     activeCombatantId: snapshot.turn?.actorId ?? null,
     upcomingTurns: snapshot.upcomingTurns,

@@ -191,6 +191,8 @@ export interface CombatSnapshotWire {
   status: "active" | "finished";
   result: "victory" | "defeat" | null;
   floor: number;
+  /** The round being played, or the last one once over. Absent from an older Combat. */
+  round?: number;
   turn: {
     number: number;
     round: number;
