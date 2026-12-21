@@ -65,7 +65,11 @@ const api = {
 };
 
 async function mountView(
-  run: { drink?: DrinkPotion; unconfirmedDrinks?: InventoryItem[] } = {},
+  run: {
+    drink?: DrinkPotion;
+    unconfirmedDrinks?: InventoryItem[];
+    hero?: { name: string; classCode: "mage" };
+  } = {},
 ) {
   const view = mount(HeroInventoryView, {
     props: { playerId: "me", heroId: "hero", ...run },
@@ -151,6 +155,29 @@ describe("HeroInventoryView", () => {
       await view.get('button[title="Mana potion"]').trigger("dblclick");
       await flushPromises();
       expect(drink).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps an empty flask in the bag, shows its 0 of its charges and does not drink it", async () => {
+      const flask = item({
+        id: "flask",
+        type: "POTION",
+        name: "Life Flask",
+        quantity: 0,
+        effects: giving("RESTORE_HP"),
+      });
+      api.getInventory.mockResolvedValue({ ...inventory, consumables: [flask] });
+      const view = await mountView({
+        drink,
+        hero: { name: "Ayla", classCode: "mage" },
+      });
+      const slot = view.get('button[title="Life Flask: Empty"]');
+
+      expect(slot.text()).toBe("0/3");
+      await slot.trigger("dblclick");
+      await slot.trigger("click");
+      expect(view.get(".inventory-item__blocked").text()).toBe("Empty");
+      expect(find(view, "Drink")!.attributes("disabled")).toBeDefined();
+      expect(drink).not.toHaveBeenCalled();
     });
 
     it("does not drink a vial, and says when it works", async () => {

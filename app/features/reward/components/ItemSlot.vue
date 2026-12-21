@@ -14,6 +14,8 @@ const props = defineProps<{
   ghost?: IconCell | null;
   /** Why the item cannot be used now when it is not its equipment block (a full gauge). */
   blockReason?: string | null;
+  /** The charges of a flask: its count reads `x/y`. */
+  maxQuantity?: number | null;
 }>();
 
 const blocked = computed(() => props.item?.equipBlockReason ?? props.blockReason);
@@ -26,7 +28,9 @@ const label = computed(() => {
   return [
     name,
     rarity,
-    quantity > 1 && `quantity ${quantity}`,
+    props.maxQuantity
+      ? `${quantity} of ${props.maxQuantity} uses`
+      : quantity > 1 && `quantity ${quantity}`,
     isEquipped && "equipped",
     isReserved && "reserved",
     blocked.value,
@@ -56,7 +60,11 @@ const label = computed(() => {
     @dblclick="$emit('act')"
   >
     <ItemIcon class="item-slot__icon" :icon="itemIcon(item)" :scale="3" />
-    <span v-if="item.quantity > 1" class="item-slot__quantity">{{
+    <!-- 0 shows too: an empty flask stays in the bag until the next entry. -->
+    <span v-if="maxQuantity" class="item-slot__quantity"
+      >{{ item.quantity }}/{{ maxQuantity }}</span
+    >
+    <span v-else-if="item.quantity !== 1" class="item-slot__quantity">{{
       item.quantity
     }}</span>
   </button>

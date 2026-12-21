@@ -82,6 +82,29 @@ describe("item looks", () => {
     );
   });
 
+  it("draws the flasks as flasks, apart from the potions of the same liquid", () => {
+    const giving = (code: string) => [
+      { effect: code, valueType: "PERCENT", value: 40, durationTurns: 0 },
+    ];
+    const life = itemIcon({
+      ...look("POTION", "Life Flask"),
+      effects: giving("RESTORE_HP"),
+    });
+    const moonlight = itemIcon({
+      ...look("POTION", "Moonlight Flask"),
+      effects: giving("RESTORE_MANA"),
+    });
+    const potion = itemIcon({
+      ...look("POTION", "Health potion"),
+      effects: giving("RESTORE_HP"),
+    });
+
+    expect(life).toEqual({ column: 0, row: itemIcon(look("VIAL", "Odd vial")).row });
+    expect(moonlight).toEqual({ column: 1, row: life.row });
+    expect(potion).toEqual({ column: 0, row: potion.row });
+    expect(potion.row).not.toBe(life.row);
+  });
+
   it("shows a bag for a type it does not know", () => {
     expect(itemIcon(look("SADDLE"))).toEqual({ column: 4, row: 14 });
   });

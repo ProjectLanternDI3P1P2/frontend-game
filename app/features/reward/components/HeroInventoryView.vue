@@ -15,6 +15,7 @@ import {
   availableActions,
   defaultSlot,
   drinkBlockReason,
+  flaskCharges,
   isFull,
   slotLabel,
   type HeroGaugeLevels,
@@ -144,10 +145,10 @@ async function onEquip(item: InventoryItem, slotId: string) {
   if (feedback.value?.tone === FeedbackTone.SUCCESS) effectKey.value++;
 }
 
-/** Why this potion cannot be drunk now; null out of a run or while the gauges are unknown. */
+/** Why this potion cannot be drunk now; null out of a run. */
 const drinkBlock = (item: InventoryItem) =>
-  props.drink && props.gauges && isConsumable(item)
-    ? drinkBlockReason(item, props.gauges)
+  props.drink && isConsumable(item)
+    ? drinkBlockReason(item, props.gauges ?? null)
     : null;
 
 function onDrink(item: InventoryItem) {
@@ -293,6 +294,7 @@ function act(item: InventoryItem) {
                   :selected="item.id === picked?.id"
                   :busy="item.id === pendingItemId"
                   :block-reason="drinkBlock(item)"
+                  :max-quantity="flaskCharges(item, hero?.classCode)"
                   @select="pickedId = item.id"
                   @act="act(item)"
                 />
