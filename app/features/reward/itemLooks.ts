@@ -171,7 +171,11 @@ export function itemIcon(item: Look): IconCell {
     case "AMULET":
       return { column: rarityRank(item.rarity), row: ROW.amulet };
     case "POTION":
-      return { column: LIQUID_COLUMNS[consumableEffect(item)], row: ROW.potion };
+      // A flask comes back at each entry: drawn as a flask, not as the round potion.
+      return {
+        column: LIQUID_COLUMNS[consumableEffect(item)],
+        row: /flask/i.test(item.name) ? ROW.vial : ROW.potion,
+      };
     case "VIAL":
       return { column: LIQUID_COLUMNS[consumableEffect(item)], row: ROW.vial };
     default:

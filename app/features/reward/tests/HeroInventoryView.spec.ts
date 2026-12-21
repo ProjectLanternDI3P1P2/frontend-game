@@ -55,7 +55,7 @@ const inventory: HeroInventory = {
   heroId: "hero",
   items: [worn, spare],
   consumables: [potion, vial],
-  capacity: { items: { used: 3, limit: 5 }, potions: { used: 1, limit: 3 } },
+  capacity: { items: { used: 2, limit: 5 }, potions: { used: 2, limit: 3 } },
 };
 
 const api = {
@@ -65,7 +65,11 @@ const api = {
 };
 
 async function mountView(
-  run: { drink?: DrinkPotion; unconfirmedDrinks?: InventoryItem[] } = {},
+  run: {
+    drink?: DrinkPotion;
+    unconfirmedDrinks?: InventoryItem[];
+    hero?: { name: string; classCode: "mage" };
+  } = {},
 ) {
   const view = mount(HeroInventoryView, {
     props: { playerId: "me", heroId: "hero", ...run },
@@ -91,10 +95,13 @@ describe("HeroInventoryView", () => {
     const [bag, potions] = view.findAll(".hero-inventory__grid");
     expect(bag!.findAll("button").map((slot) => slot.attributes("title"))).toEqual([
       "Gold Sword",
+    ]);
+    // Reward counts what is worn with the items, and the vials with the potions.
+    expect(bag!.findAll("li")).toHaveLength(5);
+    expect(potions!.findAll("button").map((slot) => slot.attributes("title"))).toEqual([
+      "Mana potion",
       "Strength vial",
     ]);
-    // Reward counts the vials and what is worn with the items.
-    expect(bag!.findAll("li")).toHaveLength(5);
     expect(potions!.findAll("li")).toHaveLength(3);
   });
 
@@ -148,6 +155,29 @@ describe("HeroInventoryView", () => {
       await view.get('button[title="Mana potion"]').trigger("dblclick");
       await flushPromises();
       expect(drink).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps an empty flask in the bag, shows its 0 of its charges and does not drink it", async () => {
+      const flask = item({
+        id: "flask",
+        type: "POTION",
+        name: "Life Flask",
+        quantity: 0,
+        effects: giving("RESTORE_HP"),
+      });
+      api.getInventory.mockResolvedValue({ ...inventory, consumables: [flask] });
+      const view = await mountView({
+        drink,
+        hero: { name: "Ayla", classCode: "mage" },
+      });
+      const slot = view.get('button[title="Life Flask: Empty"]');
+
+      expect(slot.text()).toBe("0/3");
+      await slot.trigger("dblclick");
+      await slot.trigger("click");
+      expect(view.get(".inventory-item__blocked").text()).toBe("Empty");
+      expect(find(view, "Drink")!.attributes("disabled")).toBeDefined();
+      expect(drink).not.toHaveBeenCalled();
     });
 
     it("does not drink a vial, and says when it works", async () => {

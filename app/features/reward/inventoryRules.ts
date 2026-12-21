@@ -59,6 +59,51 @@ export function worksOutOfFight(item: InventoryItem): boolean {
 }
 
 /**
+ * Charges a flask gets back at each entry, or null for any other item or an unknown class.
+ * ponytail: copy of Reward's `Flasks.ChargesFor`; send it with the item if the two drift.
+ */
+export function flaskCharges(
+  item: Pick<InventoryItem, "name">,
+  classCode: string | null | undefined,
+): number | null {
+  if (!classCode) return null;
+  const mage = classCode.toLowerCase() === "mage";
+  if (item.name === "Life Flask") return mage ? 3 : 4;
+  if (item.name === "Moonlight Flask") return mage ? 2 : null;
+  return null;
+}
+
+/** The hero's gauges during a run, to tell a potion that would do nothing now. */
+export interface HeroGaugeLevels {
+  hp: number;
+  maxHp: number;
+  mana: number;
+  maxMana: number;
+}
+
+/**
+ * Why drinking this potion now would do nothing, or null. Dungeon refuses it then and the
+ * potion stays in the bag: guidance from the gauges on screen, the service still decides.
+ * An empty flask stays in the bag until the next entry; unknown gauges block nothing else.
+ */
+export function drinkBlockReason(
+  item: InventoryItem,
+  gauges: HeroGaugeLevels | null,
+): string | null {
+  if (item.quantity <= 0) return "Empty";
+  if (!gauges) return null;
+  const gives = (effect: string) =>
+    (item.effects ?? []).some((e) => e.effect === effect);
+  const hp = gives("RESTORE_HP");
+  const mana = gives("RESTORE_MANA");
+  if ((hp && gauges.hp < gauges.maxHp) || (mana && gauges.mana < gauges.maxMana))
+    return null;
+  if (hp && mana) return "HP and mana already full";
+  if (hp) return "HP already full";
+  return mana ? "Mana already full" : null;
+}
+
+/**
  * Actions the screen offers for one item. A reserved item offers none. A potion is drunk in
  * a run only: the HP are not kept outside. An item this hero cannot equip is not offered.
  */

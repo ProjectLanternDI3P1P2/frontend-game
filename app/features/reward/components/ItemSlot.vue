@@ -12,21 +12,28 @@ const props = defineProps<{
   busy?: boolean;
   /** Faint drawing in an empty square: what it expects, or what keeps it taken. */
   ghost?: IconCell | null;
+  /** Why the item cannot be used now when it is not its equipment block (a full gauge). */
+  blockReason?: string | null;
+  /** The charges of a flask: its count reads `x/y`. */
+  maxQuantity?: number | null;
 }>();
+
+const blocked = computed(() => props.item?.equipBlockReason ?? props.blockReason);
 
 defineEmits<{ select: []; act: [] }>();
 
 const label = computed(() => {
   if (!props.item) return "";
-  const { name, rarity, quantity, isEquipped, isReserved, equipBlockReason } =
-    props.item;
+  const { name, rarity, quantity, isEquipped, isReserved } = props.item;
   return [
     name,
     rarity,
-    quantity > 1 && `quantity ${quantity}`,
+    props.maxQuantity
+      ? `${quantity} of ${props.maxQuantity} uses`
+      : quantity > 1 && `quantity ${quantity}`,
     isEquipped && "equipped",
     isReserved && "reserved",
-    equipBlockReason,
+    blocked.value,
   ]
     .filter(Boolean)
     .join(", ");
@@ -43,19 +50,21 @@ const label = computed(() => {
       {
         'item-slot--reserved': item.isReserved,
         'item-slot--busy': busy,
-        'item-slot--blocked': item.equipBlockReason,
+        'item-slot--blocked': blocked,
       },
     ]"
     :aria-label="label"
     :aria-pressed="selected"
-    :title="
-      item.equipBlockReason ? `${item.name}: ${item.equipBlockReason}` : item.name
-    "
+    :title="blocked ? `${item.name}: ${blocked}` : item.name"
     @click="$emit('select')"
     @dblclick="$emit('act')"
   >
     <ItemIcon class="item-slot__icon" :icon="itemIcon(item)" :scale="3" />
-    <span v-if="item.quantity > 1" class="item-slot__quantity">{{
+    <!-- 0 shows too: an empty flask stays in the bag until the next entry. -->
+    <span v-if="maxQuantity" class="item-slot__quantity"
+      >{{ item.quantity }}/{{ maxQuantity }}</span
+    >
+    <span v-else-if="item.quantity !== 1" class="item-slot__quantity">{{
       item.quantity
     }}</span>
   </button>
@@ -126,7 +135,7 @@ const label = computed(() => {
     opacity: 0.5;
   }
 
-  // Cannot be equipped by this hero: greyed out under a red cross, as in the fight panel.
+  // Cannot be equipped or drunk now: greyed out under a red cross, as in the fight panel.
   // The reason is written in the label, the tooltip and the item's details.
   &--blocked {
     --cross: var(--color-danger-strong) 44% 56%;
@@ -159,8 +168,10 @@ const label = computed(() => {
     }
   }
 
+  // Above the red cross of a blocked item: how many are left still shows.
   &__quantity {
     position: absolute;
+    z-index: 1;
     inset-block-end: var(--space-1);
     inset-inline-end: var(--space-2);
     color: var(--color-text-primary);
