@@ -89,8 +89,10 @@ export function useCombat(fightId: string, ownsHero?: (id: string) => boolean) {
   /** Seconds left to the hero's turn, from the server deadline (the server clock decides). */
   const secondsLeft = ref<number | null>(null);
   let ticker: ReturnType<typeof setInterval> | null = null;
-  /** The last state pushed while a replay was running, applied once it is over. */
+  /** The last state pushed while the screen was busy, staged once it is free. */
   let latestPush: FightResponse | null = null;
+  /** The last event staged or shown: a push or a join stages only the ones after it. */
+  let shownSequence = 0;
   let resyncOnDeadline = false;
 
   function tick(): void {
@@ -104,7 +106,7 @@ export function useCombat(fightId: string, ownsHero?: (id: string) => boolean) {
     // At zero the server passes the turn on the next join: ask for it once.
     if (left === 0 && !busy.value && !resyncOnDeadline) {
       resyncOnDeadline = true;
-      void resynchronise();
+      void whileBusy(resynchronise);
     }
   }
 
@@ -113,10 +115,12 @@ export function useCombat(fightId: string, ownsHero?: (id: string) => boolean) {
     errorMessage.value = null;
     try {
       onFightChanged((pushed) => {
-        // Another client or the server changed the fight: its state wins. During a replay
-        // the screen is staging its own action: the latest push waits for the end of it.
-        if (busy.value) latestPush = pushed;
-        else show(pushed);
+        // Another client or the server changed the fight: its blows are staged too. While
+        // the screen is busy, the latest push waits for it to be free.
+        if (busy.value || status.value !== "ready") latestPush = pushed;
+        // A state that only moved on shows at once; blows lock the panel while they play.
+        else if (hasFreshBlows(pushed)) void whileBusy(() => catchUp(pushed));
+        else void catchUp(pushed);
       });
       const state = await fetchFight(fightId);
       const opening = openingGauges(state);
@@ -124,6 +128,7 @@ export function useCombat(fightId: string, ownsHero?: (id: string) => boolean) {
       status.value = "ready";
       ticker ??= setInterval(tick, 250);
       if (opening) await playOpening(state, opening);
+      else await whileBusy(drainPushes);
     } catch (error) {
       status.value = "error";
       errorMessage.value = describe(error);
@@ -141,7 +146,19 @@ export function useCombat(fightId: string, ownsHero?: (id: string) => boolean) {
       fight.value = { ...state, activeCombatantId: null };
       await stage.wait(TIMING.opening);
       await replay(state);
-      applyLatestPush();
+      await drainPushes();
+    } finally {
+      busy.value = false;
+    }
+  }
+
+  /** Runs a staging with the panel locked; pushes received meanwhile are staged after it. */
+  async function whileBusy(task: () => Promise<void>): Promise<void> {
+    if (busy.value) return;
+    busy.value = true;
+    try {
+      await task();
+      await drainPushes();
     } finally {
       busy.value = false;
     }
@@ -159,6 +176,7 @@ export function useCombat(fightId: string, ownsHero?: (id: string) => boolean) {
     if (fight.value?.activeCombatantId !== state.activeCombatantId)
       step.value = { kind: "root" };
     fight.value = state;
+    shownSequence = Math.max(shownSequence, ...state.events.map((e) => e.sequence));
     resyncOnDeadline = false;
     gauges.value = gaugesOf(state);
     shownTurnId.value = state.activeCombatantId;
@@ -247,7 +265,7 @@ export function useCombat(fightId: string, ownsHero?: (id: string) => boolean) {
         actorId: actor.combatantId,
       });
       await replay(updated);
-      applyLatestPush();
+      await drainPushes();
     } catch (error) {
       errorMessage.value = describe(error);
       await resynchronise();
@@ -256,19 +274,38 @@ export function useCombat(fightId: string, ownsHero?: (id: string) => boolean) {
     }
   }
 
+  function hasFreshBlows(state: FightResponse): boolean {
+    return state.events.some(
+      (e) => e.sequence > shownSequence && e.type !== "TurnStarted",
+    );
+  }
+
+  /** Stages the pushed states one after the other, until none is waiting. */
+  async function drainPushes(): Promise<void> {
+    while (latestPush) {
+      const pushed = latestPush;
+      latestPush = null;
+      await catchUp(pushed);
+    }
+  }
+
   /**
-   * A state pushed during the replay is newer than the answer when it moved on (a later
-   * turn, or the end of the fight): then it replaces what the replay settled on.
+   * Stages the blows of a state the screen has not shown yet: those of a teammate, of the
+   * monsters after a passed turn. A state that only moved on is shown as it is; one that is
+   * not newer than the screen changes nothing, unless `always` (a resynchronisation).
    */
-  function applyLatestPush(): void {
-    const pushed = latestPush;
-    latestPush = null;
+  async function catchUp(state: FightResponse, always = false): Promise<void> {
+    if (hasFreshBlows(state)) {
+      const fresh = state.events.filter((e) => e.sequence > shownSequence);
+      await replay({ ...state, events: fresh });
+      return;
+    }
     const current = fight.value;
-    if (!pushed || !current) return;
     const movedOn =
-      pushed.turn > current.turn ||
-      (pushed.status !== "Active" && current.status === "Active");
-    if (movedOn) show(pushed);
+      !current ||
+      state.turn > current.turn ||
+      (state.status !== "Active" && current.status === "Active");
+    if (always || movedOn) show(state);
   }
 
   /** Stages the events of the last action beat by beat, then settles on the new state. */
@@ -319,7 +356,7 @@ export function useCombat(fightId: string, ownsHero?: (id: string) => boolean) {
   async function resynchronise(): Promise<void> {
     latestPush = null;
     try {
-      show(await fetchFight(fightId));
+      await catchUp(await fetchFight(fightId), true);
     } catch (error) {
       errorMessage.value = describe(error);
     }

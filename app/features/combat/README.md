@@ -77,7 +77,12 @@ monsters flicker and melt into smoke, the party cheers on a victory.
 
 Monsters faster than every hero play before the first command: the service resolves
 their blows when it creates the fight, and the screen stages them on arrival
-(`openingGauges`) as long as no hero has acted.
+(`openingGauges`). So does a player who arrives a moment after the one who opened the
+fight: during the first round, the screen stages the whole log from its start.
+
+Every state Combat pushes carries the whole log, and the screen stages the blows it has
+not shown yet (by `sequence`): a teammate's action, the monsters after a passed turn. A
+push received while a beat plays waits for the end of it.
 
 Animations follow `prefers-reduced-motion` by default (ADR-FE-015), and the
 "Animations" switch in the HUD lets the player choose: many systems turn reduced motion
