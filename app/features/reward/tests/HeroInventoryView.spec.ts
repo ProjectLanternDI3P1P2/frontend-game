@@ -55,7 +55,7 @@ const inventory: HeroInventory = {
   heroId: "hero",
   items: [worn, spare],
   consumables: [potion, vial],
-  capacity: { items: { used: 3, limit: 5 }, potions: { used: 1, limit: 3 } },
+  capacity: { items: { used: 2, limit: 5 }, potions: { used: 2, limit: 3 } },
 };
 
 const api = {
@@ -91,10 +91,13 @@ describe("HeroInventoryView", () => {
     const [bag, potions] = view.findAll(".hero-inventory__grid");
     expect(bag!.findAll("button").map((slot) => slot.attributes("title"))).toEqual([
       "Gold Sword",
+    ]);
+    // Reward counts what is worn with the items, and the vials with the potions.
+    expect(bag!.findAll("li")).toHaveLength(5);
+    expect(potions!.findAll("button").map((slot) => slot.attributes("title"))).toEqual([
+      "Mana potion",
       "Strength vial",
     ]);
-    // Reward counts the vials and what is worn with the items.
-    expect(bag!.findAll("li")).toHaveLength(5);
     expect(potions!.findAll("li")).toHaveLength(3);
   });
 

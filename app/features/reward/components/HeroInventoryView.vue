@@ -97,21 +97,17 @@ const equipment = computed(() =>
 );
 
 /**
- * The two bags Reward counts apart: the potions, and everything else, vials included. What
+ * The two bags Reward counts apart: the potions, vials included, and everything else. What
  * is worn has left its square but still takes it: it is drawn faint.
  */
 const bags = computed(() => {
   const inSlots = new Set(equipment.value.map(({ item }) => item?.id));
-  const isPotion = (item: InventoryItem) => item.type.toUpperCase() === "POTION";
   const capacity = inventory.value?.capacity;
   return [
     {
       id: "inventory-equipment",
       title: "Equipment and items",
-      items: [
-        ...items.value.filter(({ id }) => !inSlots.has(id)),
-        ...consumables.value.filter((item) => !isPotion(item)),
-      ],
+      items: items.value.filter(({ id }) => !inSlots.has(id)),
       worn: items.value.filter(({ id }) => inSlots.has(id)),
       usage: capacity?.items,
       full: "The bag is full: remove an item before picking up new equipment.",
@@ -119,7 +115,7 @@ const bags = computed(() => {
     {
       id: "inventory-potions",
       title: "Potions",
-      items: consumables.value.filter(isPotion),
+      items: consumables.value,
       worn: [],
       usage: capacity?.potions,
       full: "The potion bag is full: use or remove a potion to make room.",
