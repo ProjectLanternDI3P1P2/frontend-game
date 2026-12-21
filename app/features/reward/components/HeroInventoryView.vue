@@ -11,7 +11,14 @@ import UiButton from "~/shared/ui/UiButton.vue";
 import UiNotice from "~/shared/ui/UiNotice.vue";
 import { ButtonVariant, NoticeTone } from "~/shared/ui/ui.types";
 import { useHeroInventory } from "../composables/useHeroInventory";
-import { availableActions, defaultSlot, isFull, slotLabel } from "../inventoryRules";
+import {
+  availableActions,
+  defaultSlot,
+  drinkBlockReason,
+  isFull,
+  slotLabel,
+  type HeroGaugeLevels,
+} from "../inventoryRules";
 import { itemIcon, type IconCell } from "../itemLooks";
 import {
   FeedbackTone,
@@ -34,6 +41,8 @@ const props = defineProps<{
   drink?: DrinkPotion;
   /** Potions of the run whose last drink has no known outcome. */
   unconfirmedDrinks?: InventoryItem[];
+  /** The hero's gauges during a run: a potion that would do nothing is shown blocked. */
+  gauges?: HeroGaugeLevels | null;
 }>();
 
 const {
@@ -88,21 +97,17 @@ const equipment = computed(() =>
 );
 
 /**
- * The two bags Reward counts apart: the potions, and everything else, vials included. What
+ * The two bags Reward counts apart: the potions, vials included, and everything else. What
  * is worn has left its square but still takes it: it is drawn faint.
  */
 const bags = computed(() => {
   const inSlots = new Set(equipment.value.map(({ item }) => item?.id));
-  const isPotion = (item: InventoryItem) => item.type.toUpperCase() === "POTION";
   const capacity = inventory.value?.capacity;
   return [
     {
       id: "inventory-equipment",
       title: "Equipment and items",
-      items: [
-        ...items.value.filter(({ id }) => !inSlots.has(id)),
-        ...consumables.value.filter((item) => !isPotion(item)),
-      ],
+      items: items.value.filter(({ id }) => !inSlots.has(id)),
       worn: items.value.filter(({ id }) => inSlots.has(id)),
       usage: capacity?.items,
       full: "The bag is full: remove an item before picking up new equipment.",
@@ -110,7 +115,7 @@ const bags = computed(() => {
     {
       id: "inventory-potions",
       title: "Potions",
-      items: consumables.value.filter(isPotion),
+      items: consumables.value,
       worn: [],
       usage: capacity?.potions,
       full: "The potion bag is full: use or remove a potion to make room.",
@@ -139,6 +144,12 @@ async function onEquip(item: InventoryItem, slotId: string) {
   if (feedback.value?.tone === FeedbackTone.SUCCESS) effectKey.value++;
 }
 
+/** Why this potion cannot be drunk now; null out of a run or while the gauges are unknown. */
+const drinkBlock = (item: InventoryItem) =>
+  props.drink && props.gauges && isConsumable(item)
+    ? drinkBlockReason(item, props.gauges)
+    : null;
+
 function onDrink(item: InventoryItem) {
   if (props.drink) void drinkWith(item, props.drink);
 }
@@ -153,7 +164,11 @@ const goneUnconfirmed = computed(() =>
 /** Double click: the obvious thing to do with the item, never its removal. */
 function act(item: InventoryItem) {
   if (pendingItemId.value || stale.value) return;
-  const actions = availableActions(item, isConsumable(item), Boolean(props.drink));
+  const actions = availableActions(
+    item,
+    isConsumable(item),
+    Boolean(props.drink) && !drinkBlock(item),
+  );
   const slot = defaultSlot(item, allItems.value);
   if (actions.includes(InventoryAction.DRINK)) onDrink(item);
   else if (actions.includes(InventoryAction.UNEQUIP)) void unequip(item);
@@ -277,6 +292,7 @@ function act(item: InventoryItem) {
                   :item="item"
                   :selected="item.id === picked?.id"
                   :busy="item.id === pendingItemId"
+                  :block-reason="drinkBlock(item)"
                   @select="pickedId = item.id"
                   @act="act(item)"
                 />
@@ -301,6 +317,7 @@ function act(item: InventoryItem) {
             :busy="pendingItemId === picked.id"
             :locked="isLocked(picked)"
             :in-run="Boolean(drink)"
+            :drink-block-reason="drinkBlock(picked)"
             @equip="(slotId) => onEquip(picked!, slotId)"
             @unequip="unequip(picked!)"
             @remove="remove(picked!)"

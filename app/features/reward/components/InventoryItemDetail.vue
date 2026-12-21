@@ -34,6 +34,8 @@ const props = defineProps<{
   locked: boolean;
   /** The bag is open during a run, between two fights: potions can be drunk. */
   inRun?: boolean;
+  /** Why this potion would do nothing now (a full gauge), or null. */
+  drinkBlockReason?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -45,6 +47,9 @@ const emit = defineEmits<{
 
 const actions = computed(() =>
   availableActions(props.item, props.isConsumable, props.inRun),
+);
+const blockReason = computed(
+  () => props.item.equipBlockReason ?? props.drinkBlockReason,
 );
 const has = (action: InventoryAction) => actions.value.includes(action);
 /** Not written twice: a level block already says which level. */
@@ -102,7 +107,7 @@ function onConfirmRemoval() {
       `inventory-item--${rarityTone(item.rarity)}`,
       {
         'inventory-item--busy': busy,
-        'inventory-item--blocked': item.equipBlockReason,
+        'inventory-item--blocked': blockReason,
       },
     ]"
     :aria-busy="busy"
@@ -137,8 +142,8 @@ function onConfirmRemoval() {
       >
         <li v-for="(effect, index) in effects" :key="index">{{ effect }}</li>
       </ul>
-      <p v-if="item.equipBlockReason" class="inventory-item__blocked">
-        {{ item.equipBlockReason }}
+      <p v-if="blockReason" class="inventory-item__blocked">
+        {{ blockReason }}
       </p>
       <p
         v-if="inRun && isConsumable && !worksOutOfFight(item)"
@@ -189,7 +194,7 @@ function onConfirmRemoval() {
         v-if="has(InventoryAction.DRINK)"
         :size="ButtonSize.SM"
         :busy="busy"
-        :disabled="disabled"
+        :disabled="disabled || Boolean(drinkBlockReason)"
         @click="emit('drink')"
         >Drink</UiButton
       >

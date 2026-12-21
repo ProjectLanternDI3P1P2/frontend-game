@@ -8,6 +8,7 @@ import type { HeroSheet } from "~/features/player/types";
 import { useDialogFocus } from "~/shared/composables/useDialogFocus";
 import UiButton, { ButtonSize } from "~/shared/ui/UiButton.vue";
 import UiModal from "~/shared/ui/UiModal.vue";
+import type { HeroGaugeLevels } from "../inventoryRules";
 import type { DrinkPotion, InventoryItem } from "../types";
 import HeroInventoryView from "./HeroInventoryView.vue";
 
@@ -16,6 +17,7 @@ defineProps<{
   hero: HeroSheet | null;
   drink: DrinkPotion;
   unconfirmedDrinks: InventoryItem[];
+  gauges: HeroGaugeLevels | null;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
@@ -41,6 +43,7 @@ useDialogFocus(content);
         :hero="hero"
         :drink="drink"
         :unconfirmed-drinks="unconfirmedDrinks"
+        :gauges="gauges"
       />
     </div>
     <template #footer>

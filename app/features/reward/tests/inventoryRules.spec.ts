@@ -6,6 +6,7 @@ import {
   describeActionError,
   describeClaimError,
   describeLoadError,
+  drinkBlockReason,
   effectLabel,
   itemStateLabel,
   rarityTone,
@@ -123,6 +124,40 @@ describe("availableActions", () => {
     expect(
       availableActions({ ...giving("RESTORE_HP"), isReserved: true }, true, true),
     ).toEqual([]);
+  });
+
+  it("blocks a potion whose gauges are already full, as Dungeon refuses it", () => {
+    const giving = (...effects: string[]) =>
+      item({
+        effects: effects.map((effect) => ({
+          effect,
+          valueType: "FLAT",
+          value: 25,
+          durationTurns: 0,
+        })),
+      });
+    const gauges = (hp: number, mana: number) => ({
+      hp,
+      maxHp: 100,
+      mana,
+      maxMana: 50,
+    });
+
+    expect(drinkBlockReason(giving("RESTORE_HP"), gauges(100, 10))).toBe(
+      "HP already full",
+    );
+    expect(drinkBlockReason(giving("RESTORE_MANA"), gauges(10, 50))).toBe(
+      "Mana already full",
+    );
+    expect(
+      drinkBlockReason(giving("RESTORE_HP", "RESTORE_MANA"), gauges(100, 50)),
+    ).toBe("HP and mana already full");
+    expect(drinkBlockReason(giving("RESTORE_HP"), gauges(99, 50))).toBeNull();
+    // One useful effect is enough: Dungeon applies that one.
+    expect(
+      drinkBlockReason(giving("RESTORE_HP", "RESTORE_MANA"), gauges(100, 49)),
+    ).toBeNull();
+    expect(drinkBlockReason(giving("BUFF_ATTACK"), gauges(100, 50))).toBeNull();
   });
 
   it("does not offer equip on an item this hero cannot equip", () => {

@@ -58,6 +58,33 @@ export function worksOutOfFight(item: InventoryItem): boolean {
   );
 }
 
+/** The hero's gauges during a run, to tell a potion that would do nothing now. */
+export interface HeroGaugeLevels {
+  hp: number;
+  maxHp: number;
+  mana: number;
+  maxMana: number;
+}
+
+/**
+ * Why drinking this potion now would do nothing, or null. Dungeon refuses it then and the
+ * potion stays in the bag: guidance from the gauges on screen, the service still decides.
+ */
+export function drinkBlockReason(
+  item: InventoryItem,
+  gauges: HeroGaugeLevels,
+): string | null {
+  const gives = (effect: string) =>
+    (item.effects ?? []).some((e) => e.effect === effect);
+  const hp = gives("RESTORE_HP");
+  const mana = gives("RESTORE_MANA");
+  if ((hp && gauges.hp < gauges.maxHp) || (mana && gauges.mana < gauges.maxMana))
+    return null;
+  if (hp && mana) return "HP and mana already full";
+  if (hp) return "HP already full";
+  return mana ? "Mana already full" : null;
+}
+
 /**
  * Actions the screen offers for one item. A reserved item offers none. A potion is drunk in
  * a run only: the HP are not kept outside. An item this hero cannot equip is not offered.
