@@ -8,6 +8,7 @@ import {
   describeLoadError,
   drinkBlockReason,
   effectLabel,
+  flaskCharges,
   itemStateLabel,
   rarityTone,
   slotLabel,
@@ -174,6 +175,18 @@ describe("availableActions", () => {
     // Before the gauges are known, an empty flask is still empty; nothing else is blocked.
     expect(drinkBlockReason(flask, null)).toBe("Empty");
     expect(drinkBlockReason({ ...flask, quantity: 2 }, null)).toBeNull();
+  });
+
+  it("counts the charges of a flask from the class of the hero", () => {
+    const life = { name: "Life Flask" };
+    const moonlight = { name: "Moonlight Flask" };
+
+    expect(flaskCharges(life, "MAGE")).toBe(3);
+    expect(flaskCharges(moonlight, "mage")).toBe(2);
+    expect(flaskCharges(life, "warrior")).toBe(4);
+    expect(flaskCharges(moonlight, "warrior")).toBeNull();
+    expect(flaskCharges(life, null)).toBeNull();
+    expect(flaskCharges({ name: "Health potion" }, "mage")).toBeNull();
   });
 
   it("does not offer equip on an item this hero cannot equip", () => {

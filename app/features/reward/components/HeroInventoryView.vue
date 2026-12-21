@@ -15,6 +15,7 @@ import {
   availableActions,
   defaultSlot,
   drinkBlockReason,
+  flaskCharges,
   isFull,
   slotLabel,
   type HeroGaugeLevels,
@@ -293,6 +294,7 @@ function act(item: InventoryItem) {
                   :selected="item.id === picked?.id"
                   :busy="item.id === pendingItemId"
                   :block-reason="drinkBlock(item)"
+                  :max-quantity="flaskCharges(item, hero?.classCode)"
                   @select="pickedId = item.id"
                   @act="act(item)"
                 />
