@@ -6,7 +6,12 @@
  * Client-only: on the server (or without Web Audio) every call is a no-op.
  */
 import { readonly, ref } from "vue";
-import type { AudioBus, AudioPreferences, PlayOptions } from "./audioEngine";
+import type {
+  AudioBus,
+  AudioPreferences,
+  PlayOptions,
+  SynthVoice,
+} from "./audioEngine";
 import { AudioEngine, DEFAULT_AUDIO_PREFERENCES, audioBaseUrl } from "./audioEngine";
 
 let engine: AudioEngine | null = null;
@@ -63,6 +68,7 @@ export function useAudio() {
     preferences: readonly(preferences),
     preload: (names: readonly string[]) => current?.preload(names),
     play: (name: string, options?: PlayOptions) => current?.play(name, options),
+    synth: (voice: SynthVoice, options?: PlayOptions) => current?.synth(voice, options),
     startAmbience: (name: string, volume?: number) =>
       current?.startAmbience(name, volume),
     stopAmbience: () => current?.stopAmbience(),

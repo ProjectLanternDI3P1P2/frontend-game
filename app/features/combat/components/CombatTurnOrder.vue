@@ -63,10 +63,12 @@ const next = computed<Slot[]>(() => slotsOf(nextRoundOrder(props.fight), "next")
       ]"
       :title="slot.name"
     >
-      <span class="turn-order__initial" aria-hidden="true">{{ slot.initial }}</span>
-      <span class="visually-hidden">{{ slot.name }}</span>
+      <span class="turn-order__badge" aria-hidden="true">{{ slot.initial }}</span>
+      <span class="turn-order__name" :class="{ 'visually-hidden': !slot.isActive }">{{
+        slot.name
+      }}</span>
     </li>
-    <li v-if="next.length" class="turn-order__divider" aria-hidden="true" />
+    <li v-if="next.length" class="turn-order__divider" aria-hidden="true">Next</li>
     <li
       v-for="slot in next"
       :key="slot.key"
@@ -74,80 +76,131 @@ const next = computed<Slot[]>(() => slotsOf(nextRoundOrder(props.fight), "next")
       :class="'turn-order__slot--' + slot.tone"
       :title="slot.name"
     >
-      <span class="turn-order__initial" aria-hidden="true">{{ slot.initial }}</span>
+      <span class="turn-order__badge" aria-hidden="true">{{ slot.initial }}</span>
       <span class="visually-hidden">{{ slot.name }}</span>
     </li>
   </ol>
 </template>
 
 <style scoped lang="scss">
+// The order of the round, left to right. The fighter who acts leads, on a lit plate with
+// its name; the others are tokens. Heroes wear their party colour, monsters the arcane hue
+// and a pair of horns: the shape tells the side even without the colour.
 .turn-order {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: 0;
+  margin: var(--pixel);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-pill);
-  background-color: color-mix(in srgb, var(--color-surface-raised) 94%, transparent);
-  box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / 40%);
+  background-color: color-mix(in srgb, var(--color-surface-base) 90%, transparent);
+  box-shadow: var(--frame-strong), var(--shadow-md);
   list-style: none;
 
   &__slot {
-    --tone: var(--palette-parchment-300);
+    --tone: var(--color-text-muted);
 
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    transition: opacity var(--duration-slow) var(--easing-standard);
+
+    &--red {
+      --tone: var(--color-health);
+    }
+    &--yellow {
+      --tone: var(--color-rarity-rare);
+    }
+    &--grey {
+      --tone: var(--color-text-muted);
+    }
+    &--blue {
+      --tone: var(--color-mana);
+    }
+    &--monster {
+      --tone: var(--color-arcane);
+    }
+  }
+
+  &__badge {
+    position: relative;
     display: grid;
     place-items: center;
     inline-size: 1.75rem;
     block-size: 1.75rem;
-    border: 2px solid var(--tone);
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--tone) 25%, var(--palette-obsidian-800));
+    margin: var(--pixel);
+    background: color-mix(in srgb, var(--tone) 22%, var(--color-surface-sunken));
+    box-shadow:
+      0 calc(-1 * var(--pixel)) var(--tone),
+      0 var(--pixel) var(--tone),
+      calc(-1 * var(--pixel)) 0 var(--tone),
+      var(--pixel) 0 var(--tone);
+    color: var(--tone);
+    font-family: var(--font-family-display);
+    font-size: 1.125rem;
+    line-height: 1;
+  }
+
+  // Two pixel horns over a monster's token.
+  &__slot--monster &__badge::before,
+  &__slot--monster &__badge::after {
+    position: absolute;
+    top: calc(-3 * var(--pixel));
+    inline-size: var(--pixel);
+    block-size: calc(2 * var(--pixel));
+    background: var(--tone);
+    content: "";
+  }
+
+  &__slot--monster &__badge::before {
+    left: var(--pixel);
+  }
+
+  &__slot--monster &__badge::after {
+    right: var(--pixel);
+  }
+
+  &__name {
+    max-inline-size: 9rem;
+    overflow: hidden;
     color: var(--color-text-primary);
     font-family: var(--font-family-display);
-    font-size: var(--font-size-sm);
-    font-weight: 700;
-    opacity: 0.75;
-    transition:
-      scale 200ms ease-out,
-      opacity 200ms;
+    font-size: 1.25rem;
+    line-height: 1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-    &--red {
-      --tone: #e2563f;
-    }
-    &--yellow {
-      --tone: var(--palette-gold-400);
-    }
-    &--grey {
-      --tone: #b8bfcc;
-    }
-    &--blue {
-      --tone: #6aa9f0;
-    }
-    // Another hue and another shape than any party colour.
-    &--monster {
-      --tone: var(--palette-arcane-400);
+  // The one who acts: a plate lit in its colour, ahead of the queue.
+  &__slot--active {
+    padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
+    margin-inline-end: var(--space-1);
+    background: color-mix(in srgb, var(--tone) 18%, var(--color-surface-raised));
+    box-shadow:
+      0 calc(-1 * var(--pixel)) var(--tone),
+      0 var(--pixel) var(--tone),
+      calc(-1 * var(--pixel)) 0 var(--tone),
+      var(--pixel) 0 var(--tone);
 
-      border-radius: var(--radius-sm);
-    }
-
-    &--active {
-      scale: 1.3;
-      opacity: 1;
-      box-shadow: 0 0 0.6rem var(--tone);
-    }
-
-    &--next {
-      scale: 0.85;
-      opacity: 0.45;
+    .turn-order__badge {
+      background: var(--tone);
+      color: var(--color-text-inverse);
     }
   }
 
+  &__slot--next {
+    opacity: 0.45;
+  }
+
   &__divider {
-    align-self: stretch;
-    inline-size: 1px;
-    margin-inline: var(--space-1);
-    background: var(--color-border-subtle);
+    flex: none;
+    padding-inline: var(--space-1);
+    border-inline-start: var(--pixel) solid var(--color-border-subtle);
+    color: var(--color-text-muted);
+    font-size: 0.6875rem;
+    font-weight: var(--font-weight-bold);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 }
 </style>

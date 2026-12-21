@@ -11,11 +11,16 @@ import {
   outcomeTitle,
   safeReturnPath,
 } from "~/features/combat/combatRules";
+import { useCombatSounds } from "~/features/combat/combatSounds";
 import { useCombat } from "~/features/combat/composables/useCombat";
 import { useMotionPreference } from "~/features/combat/composables/useMotionPreference";
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
+import { onBeforeUnmount } from "vue";
+import AudioMuteToggle from "~/shared/audio/AudioMuteToggle.vue";
+import { useAudio } from "~/shared/audio/useAudio";
+import UiPixelIcon from "~/shared/ui/UiPixelIcon.vue";
 
 definePageMeta({ layout: "game" });
 useHead({ title: "Fight" });
@@ -116,6 +121,33 @@ watch(
   { flush: "post" },
 );
 
+// --- Sound of the turn ------------------------------------------------------------------------
+
+const sounds = useCombatSounds();
+// The player's hero gets the hand: a chime, so that a player who looked away comes back.
+watch(
+  () => hero.value?.combatantId,
+  (id, previous) => id && id !== previous && sounds.play("yourTurn"),
+);
+// The last seconds of a turn tick.
+watch(secondsLeft, (left, previous) => {
+  if (hero.value && left !== null && previous !== null && left < previous && left <= 5)
+    sounds.play("tick");
+});
+watch(showOutcome, (shown) => {
+  if (shown) sounds.play(fight.value?.status === "Victory" ? "victory" : "defeat");
+});
+
+// M mutes, as in the dungeon.
+const audio = useAudio();
+function onKeydown(event: KeyboardEvent): void {
+  if (event.code !== "KeyM" || event.ctrlKey || event.altKey || event.metaKey) return;
+  if ((event.target as HTMLElement | null)?.closest("input, textarea")) return;
+  audio.toggleMuted();
+}
+onMounted(() => window.addEventListener("keydown", onKeydown));
+onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
+
 onMounted(() => combat.start());
 </script>
 
@@ -140,20 +172,32 @@ onMounted(() => combat.start());
       />
 
       <header class="combat-page__hud">
-        <span>Floor {{ fight.floor }}</span>
-        <span>Round {{ fight.round }}</span>
-        <span v-if="fight.encounter !== 'Ordinary'" class="combat-page__boss">
+        <p class="combat-page__where">
+          <span>Floor {{ fight.floor }}</span>
+          <span class="combat-page__round">Round {{ fight.round }}</span>
+        </p>
+        <span
+          v-if="fight.encounter !== 'Ordinary'"
+          class="combat-page__badge combat-page__boss"
+        >
           {{ fight.encounter === "Boss" ? "Boss" : "Sub-boss" }}
         </span>
-        <span v-if="isSpectator">Spectating</span>
-        <button
-          type="button"
-          class="combat-page__motion"
-          :aria-pressed="!reducedMotion"
-          @click="toggleMotion"
-        >
-          Animations: {{ reducedMotion ? "reduced" : "full" }}
-        </button>
+        <span v-if="isSpectator" class="combat-page__badge">Spectating</span>
+        <div class="combat-page__toggles">
+          <button
+            type="button"
+            class="combat-page__motion"
+            :aria-pressed="!reducedMotion"
+            :title="`Animations: ${reducedMotion ? 'reduced' : 'full'}`"
+            @click="toggleMotion"
+          >
+            <UiPixelIcon name="sparkle" />
+            <span class="combat-page__toggle-label"
+              >Animations: {{ reducedMotion ? "reduced" : "full" }}</span
+            >
+          </button>
+          <AudioMuteToggle class="combat-page__sound" title="Mute sound (M)" />
+        </div>
       </header>
 
       <CombatTurnOrder
@@ -233,6 +277,13 @@ onMounted(() => combat.start());
 </template>
 
 <style scoped lang="scss">
+// The HUD of the fight in the look of the dungeon's and the menus': night panels in notched
+// pixel frames over the scene, the commands at the bottom, the outcome as a dialog.
+%hud-panel {
+  background-color: color-mix(in srgb, var(--color-surface-base) 90%, transparent);
+  box-shadow: var(--frame-strong), var(--shadow-md);
+}
+
 .combat-page {
   position: absolute;
   inset: 0;
@@ -246,53 +297,125 @@ onMounted(() => combat.start());
     margin: 0;
     translate: -50% -50%;
     color: var(--color-text-muted);
+    font-family: var(--font-family-display);
+    font-size: var(--font-size-lg);
+    text-align: center;
   }
 
   &__hud {
+    @extend %hud-panel;
+
     position: absolute;
     z-index: var(--z-overlay);
-    top: var(--space-4);
-    left: var(--space-4);
+    top: calc(var(--space-2) + var(--pixel));
+    left: calc(var(--space-2) + var(--pixel));
+    right: calc(var(--space-2) + var(--pixel));
     display: flex;
-    gap: var(--space-4);
-    padding: var(--space-2) var(--space-4);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    background-color: color-mix(in srgb, var(--color-surface-raised) 82%, transparent);
-    font-size: var(--font-size-sm);
-  }
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
 
-  &__boss {
-    color: var(--color-danger);
-    font-weight: 700;
-  }
-
-  // Top right, beside the HUD: the middle of the wall holds the torches and banners.
-  &__turns {
-    position: absolute;
-    z-index: var(--z-overlay);
-    top: var(--space-4);
-    right: var(--space-4);
-
-    // On a narrow screen the HUD takes the top: the order goes under it.
-    @media (max-width: 720px) {
-      top: calc(var(--space-4) + 3rem);
+    @include bp.from("md") {
+      top: calc(var(--space-4) + var(--pixel));
+      left: calc(var(--space-4) + var(--pixel));
+      right: auto;
+      padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
     }
   }
 
-  &__motion {
+  &__where {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+    margin: 0;
+    font-family: var(--font-family-display);
+    font-size: 1.375rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  &__round {
+    color: var(--color-text-highlight);
+  }
+
+  &__badge {
     padding: 0 var(--space-2);
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-pill);
-    background: transparent;
+    background: var(--color-surface-sunken);
+    box-shadow: var(--frame-subtle);
     color: var(--color-text-muted);
-    font: inherit;
-    font-size: var(--font-size-xs);
+    font-family: var(--font-family-display);
+    font-size: 1.125rem;
+    line-height: 1.3;
+  }
+
+  &__boss {
+    background: var(--color-danger-strong);
+    box-shadow: var(--frame-danger);
+    color: var(--color-text-primary);
+  }
+
+  &__toggles {
+    display: flex;
+    gap: var(--space-2);
+    margin-inline-start: auto;
+  }
+
+  // Two square keys: the icon alone, the name for assistive technology and the tooltip.
+  &__motion,
+  &__toggles &__sound {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+    margin: var(--pixel);
+    padding: 0;
+    border: 0;
+    background: var(--color-surface-raised);
+    box-shadow: var(--frame-strong);
+    color: var(--color-text-primary);
     cursor: pointer;
 
-    &:focus-visible {
-      outline: 2px solid var(--color-focus-ring);
-      outline-offset: 2px;
+    &:hover {
+      box-shadow: var(--frame-accent);
+      color: var(--color-text-highlight);
+    }
+
+    &[aria-pressed="false"] {
+      color: var(--color-text-muted);
+    }
+  }
+
+  // Pressed means muted for the sound, but full animations for the motion key.
+  &__toggles &__sound[aria-pressed="false"] {
+    color: var(--color-text-primary);
+  }
+
+  // The label boxes leave the flow: only the icon is laid out, centred in its key.
+  &__toggle-label,
+  &__toggles :deep(.ui-button__label) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  // Top right on a desktop; under the HUD on a phone, scrolling if the party is large.
+  &__turns {
+    position: absolute;
+    z-index: var(--z-overlay);
+    top: 4.5rem;
+    left: var(--space-2);
+    max-inline-size: calc(100% - 2 * var(--space-2));
+    overflow-x: auto;
+
+    @include bp.from("md") {
+      top: calc(var(--space-4) + var(--pixel));
+      right: calc(var(--space-4) + var(--pixel));
+      left: auto;
+      max-inline-size: 50%;
     }
   }
 
@@ -300,16 +423,23 @@ onMounted(() => combat.start());
     position: absolute;
     z-index: var(--z-overlay);
     left: 50%;
-    bottom: var(--space-4);
+    bottom: var(--space-2);
     translate: -50% 0;
-    inline-size: min(60rem, calc(100% - 2 * var(--space-4)));
+    inline-size: calc(100% - 2 * var(--space-2));
+    max-block-size: calc(100% - 9rem);
+    overflow-y: auto;
+
+    @include bp.from("md") {
+      bottom: var(--space-4);
+      inline-size: min(60rem, calc(100% - 2 * var(--space-4)));
+    }
   }
 
   &__error {
-    margin: 0 0 var(--space-2);
+    margin: var(--pixel) var(--pixel) var(--space-3);
     padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-    background: color-mix(in srgb, var(--color-surface-raised) 90%, transparent);
+    background: color-mix(in srgb, var(--color-surface-base) 92%, transparent);
+    box-shadow: var(--frame-danger);
     color: var(--color-danger);
     font-size: var(--font-size-sm);
   }
@@ -326,60 +456,118 @@ onMounted(() => combat.start());
     max-inline-size: none;
     max-block-size: none;
     margin: 0;
-    padding: 0;
+    padding: var(--space-4);
     border: 0;
     color: inherit;
-    background: rgb(0 0 0 / 55%);
+    background: rgb(16 13 20 / 68%);
   }
 
+  // The dialog of the menus (UiModal): a raised night panel in the strong pixel frame.
   &__outcome-card {
     display: grid;
-    gap: var(--space-3);
+    gap: var(--space-4);
     justify-items: center;
-    padding: var(--space-6) var(--space-7);
-    border: 3px solid var(--palette-parchment-700);
-    border-radius: 18px;
-    background: var(--palette-parchment-300);
-    color: var(--palette-charcoal-700);
-    font-family: var(--font-family-display);
+    inline-size: min(28rem, 100%);
+    padding: var(--space-6) var(--space-5) var(--space-5);
+    background: var(--color-surface-raised);
+    box-shadow: var(--frame-strong), var(--shadow-lg);
+    color: var(--color-text-primary);
     text-align: center;
+
+    @include bp.motion-safe {
+      animation: combat-outcome-in 420ms var(--easing-standard);
+    }
 
     h1 {
       margin: 0;
-      font-size: 2.5rem;
+      font-size: var(--font-size-2xl);
     }
 
     p {
       margin: 0;
+      color: var(--color-text-muted);
     }
 
-    &--victory h1 {
-      color: var(--palette-gold-600);
+    &--victory {
+      box-shadow: var(--frame-accent), var(--shadow-lg);
+
+      h1 {
+        color: var(--color-text-highlight);
+      }
     }
-    &--defeat h1 {
-      color: var(--palette-blood-600);
+
+    &--defeat {
+      box-shadow: var(--frame-danger), var(--shadow-lg);
+
+      h1 {
+        color: var(--color-danger);
+      }
     }
   }
 
   &__xp {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-3);
     inline-size: 100%;
+    padding-block-start: var(--space-4);
+    border-block-start: var(--pixel) solid var(--color-border-subtle);
+    text-align: start;
+
+    p {
+      color: var(--color-text-primary);
+    }
+
+    strong {
+      font-family: var(--font-family-display);
+      font-size: 1.25rem;
+      font-weight: var(--font-weight-regular);
+    }
+
+    :deep(progress) {
+      height: calc(2 * var(--pixel));
+      margin: var(--pixel);
+      background-color: var(--color-surface-sunken);
+      box-shadow: var(--frame-subtle);
+    }
   }
 
+  // The primary pixel key of the menus.
   &__continue {
-    padding: var(--space-2) var(--space-5);
-    border: 2px solid var(--palette-charcoal-700);
-    border-radius: 10px;
-    background: #fff;
-    color: inherit;
-    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 2.75rem;
+    margin: var(--pixel);
+    padding: var(--space-2) var(--space-6);
+    background: var(--color-accent);
+    box-shadow:
+      inset 0 var(--pixel) rgb(255 255 255 / 22%),
+      inset 0 calc(-1 * var(--pixel)) rgb(0 0 0 / 28%),
+      0 calc(-1 * var(--pixel)) var(--color-accent-shade),
+      0 var(--pixel) var(--color-accent-shade),
+      calc(-1 * var(--pixel)) 0 var(--color-accent-shade),
+      var(--pixel) 0 var(--color-accent-shade);
+    color: var(--color-text-inverse);
+    font-family: var(--font-family-display);
+    font-size: 1.5rem;
+    line-height: 1;
     text-decoration: none;
 
-    &:focus-visible {
-      outline: 3px solid var(--color-focus-ring);
-      outline-offset: 3px;
+    &:hover {
+      color: var(--color-text-inverse);
+      filter: brightness(1.1);
     }
+
+    &:focus-visible {
+      outline-offset: 6px;
+    }
+  }
+}
+
+@keyframes combat-outcome-in {
+  from {
+    opacity: 0;
+    scale: 0.9;
   }
 }
 </style>

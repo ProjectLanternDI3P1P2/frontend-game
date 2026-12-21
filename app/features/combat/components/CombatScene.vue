@@ -61,18 +61,43 @@ const BOSS_SLOT = [234, 128];
 
 // --- Scale: one source pixel on screen -----------------------------------------------------
 
+/** The band of the room the fighters stand in, names and gauges included (source pixels). */
+const FIGHT_BAND = { center: 186, width: 240 };
+
 const root = ref<HTMLElement | null>(null);
 const unit = ref(3);
+/** Where the room is drawn, in screen pixels: off the corner on a portrait screen. */
+const offset = ref({ x: 0, y: 0 });
+const portrait = ref(false);
 let observer: ResizeObserver | undefined;
+
+/**
+ * A landscape screen is covered by the room. A portrait one (a phone) would crop the
+ * fighters out of it: there the fighters' band fits the width, centred, and the room
+ * floats in the void under the HUD, above the command panel.
+ */
+function frame(width: number, height: number): void {
+  const roomWidth = COLUMNS * TILE;
+  const roomHeight = ROWS * TILE;
+  const cover = Math.max(width / roomWidth, height / roomHeight);
+  const fit = width / FIGHT_BAND.width;
+  portrait.value = cover > fit;
+  if (!portrait.value) {
+    unit.value = Math.max(1, cover);
+    offset.value = { x: 0, y: 0 };
+    return;
+  }
+  unit.value = Math.max(1, fit);
+  offset.value = {
+    x: width / 2 - FIGHT_BAND.center * unit.value,
+    // Under the HUD and the turn order (about 8.5rem), clear of the command panel.
+    y: Math.max(0, Math.min(136, (height - roomHeight * unit.value) / 2)),
+  };
+}
 
 onMounted(() => {
   observer = new ResizeObserver(([entry]) => {
-    if (!entry) return;
-    const { width, height } = entry.contentRect;
-    unit.value = Math.max(
-      1,
-      Math.max(width / (COLUMNS * TILE), height / (ROWS * TILE)),
-    );
+    if (entry) frame(entry.contentRect.width, entry.contentRect.height);
   });
   if (root.value) observer.observe(root.value);
 });
@@ -274,8 +299,15 @@ watch(
   <div
     ref="root"
     class="combat-scene"
-    :class="['combat-scene--' + theme, { 'combat-scene--shake': shaking }]"
-    :style="{ '--u': `${unit}px` }"
+    :class="[
+      'combat-scene--' + theme,
+      { 'combat-scene--shake': shaking, 'combat-scene--portrait': portrait },
+    ]"
+    :style="{
+      '--u': `${unit}px`,
+      '--ox': `${offset.x}px`,
+      '--oy': `${offset.y}px`,
+    }"
   >
     <CombatFilters />
     <div
@@ -382,8 +414,19 @@ watch(
 
   // The camera is the one isolated group: everything inside blends together.
   &__camera {
+    left: var(--ox, 0);
+    top: var(--oy, 0);
     filter: saturate(1.08) contrast(1.06);
     transition: scale 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+
+  // On a portrait screen the camera holds the room only: its light must not spill on the void.
+  &--portrait &__camera {
+    right: auto;
+    bottom: auto;
+    inline-size: calc(320 * var(--u));
+    block-size: calc(192 * var(--u));
+    overflow: hidden;
   }
 
   &__camera--punch {

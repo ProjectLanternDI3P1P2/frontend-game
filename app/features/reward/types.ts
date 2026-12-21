@@ -5,6 +5,8 @@ export interface ChestLootItem {
   name: string;
   rarity: string;
   quantity: number;
+  /** The catalogue type (`SWORD`, `POTION`…): not sent yet, the icon is then read from the name. */
+  type?: string;
 }
 
 /** Immutable Reward snapshot returned through Dungeon after a chest interaction. */
