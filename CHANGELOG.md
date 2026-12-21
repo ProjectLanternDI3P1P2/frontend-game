@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.18.1](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.18.0...v0.18.1) (2026-12-21)
+
+
+### Fixed
+
+* **combat:** replay the first round for a player who arrives late ([252c1a2](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/252c1a2d346dcbacec236f304ec03cf1e29b6e8a))
+* **combat:** stage every blow, and the first round for late players ([c5e449b](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/c5e449b3581039102e86c2e966088c156376eb65))
+* **combat:** stage the blows of teammates and monsters pushed by the server ([5d20d79](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/5d20d7911093ef10cf8161c4facf3f756968288e))
+
 ## [0.18.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.17.0...v0.18.0) (2026-12-21)
 
 
