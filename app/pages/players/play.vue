@@ -10,6 +10,7 @@ import ActiveSessionNotice from "~/features/player/components/ActiveSessionNotic
 import DungeonHall from "~/components/DungeonHall.vue";
 import HeroSprite from "~/features/player/components/HeroSprite.vue";
 import HeroSelectionModal from "~/features/player/components/HeroSelectionModal.vue";
+import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import { useActiveSessionResume } from "~/features/player/composables/useActiveSessionResume";
 import type { HeroSummary } from "~/features/player/types";
 import { formatSeed, missingSeedCharacters, seedError } from "~/features/dungeon/seed";
@@ -190,6 +191,7 @@ onBeforeUnmount(() => void hub?.disconnect());
                 <p>
                   <span class="join-game__class">{{ selectedHero.classCode }}</span>
                   level {{ selectedHero.level }}
+                  <NewGamePlusBadge :dungeon-level="selectedHero.dungeonLevel" />
                 </p>
               </div>
               <div class="join-game__hero-actions">

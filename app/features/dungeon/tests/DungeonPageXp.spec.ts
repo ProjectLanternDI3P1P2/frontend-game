@@ -7,7 +7,9 @@ import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
 import DungeonPage from "~/pages/dungeon/[runId].vue";
 
 const runStatus = ref("active");
-const party = ref<Pick<DungeonRunResponse, "heroes" | "combatEnabled">>({});
+const party = ref<
+  Pick<DungeonRunResponse, "heroes" | "combatEnabled" | "dungeonLevel">
+>({});
 vi.mock("~/features/reward/api/marketplaceApi", () => ({
   useMarketplaceApi: () => ({ listActiveListings: vi.fn() }),
 }));
@@ -86,6 +88,14 @@ it.each([
   const page = await openPage();
 
   expect(page.getComponent(SelectedHeroXp).props("afterCombat")).toBe(followed);
+  page.unmount();
+});
+
+it("shows the NG+ rank of the run by the floor", async () => {
+  party.value = { dungeonLevel: 3 };
+  const page = await openPage();
+
+  expect(page.get(".dungeon-hud__title").text()).toContain("NG+2");
   page.unmount();
 });
 

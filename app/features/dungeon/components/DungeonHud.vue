@@ -5,6 +5,7 @@
  * is an event for the page.
  */
 import type { DungeonPresence } from "../types";
+import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import AudioMuteToggle from "~/shared/audio/AudioMuteToggle.vue";
 import UiButton from "~/shared/ui/UiButton.vue";
 import UiPixelIcon from "~/shared/ui/UiPixelIcon.vue";
@@ -14,6 +15,8 @@ defineProps<{
   /** 1-based. */
   floor: number;
   floorCount: number;
+  /** Of the run, not of the hero: a party plays at its highest level. */
+  dungeonLevel?: number;
   turn: number;
   roomsVisited: number;
   roomsTotal: number;
@@ -50,12 +53,15 @@ defineExpose({ focusLeave: () => leaveButton.value?.$el.focus() });
   <header class="dungeon-hud">
     <div class="dungeon-hud__plate">
       <div class="dungeon-hud__heading">
-        <h1 class="dungeon-hud__floor">
-          Floor {{ floor
-          }}<span v-if="floorCount > 1" class="dungeon-hud__of">
-            / {{ floorCount }}</span
-          >
-        </h1>
+        <div class="dungeon-hud__title">
+          <h1 class="dungeon-hud__floor">
+            Floor {{ floor
+            }}<span v-if="floorCount > 1" class="dungeon-hud__of">
+              / {{ floorCount }}</span
+            >
+          </h1>
+          <NewGamePlusBadge :dungeon-level="dungeonLevel" />
+        </div>
         <dl class="dungeon-hud__facts">
           <div>
             <dt>Turn</dt>
@@ -214,6 +220,12 @@ defineExpose({ focusLeave: () => leaveButton.value?.$el.focus() });
     gap: var(--space-3);
     padding-block-end: var(--space-2);
     border-block-end: var(--pixel) solid var(--color-border-subtle);
+  }
+
+  // The NG+ badge goes under the floor: beside it, it would overflow the plate on a phone.
+  &__title {
+    display: grid;
+    gap: var(--space-1);
   }
 
   &__floor {

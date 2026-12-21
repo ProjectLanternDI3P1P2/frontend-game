@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ModalSize } from "~/shared/ui/UiModal.vue";
 import HeroPortraitPlaceholder from "./HeroPortraitPlaceholder.vue";
+import NewGamePlusBadge from "./NewGamePlusBadge.vue";
 import type { HeroSummary } from "../types";
 
 const props = withDefaults(
@@ -54,7 +55,10 @@ function choose(hero: HeroSummary): void {
         />
         <span>
           <strong>{{ hero.name }}</strong>
-          <small>{{ hero.classCode }} · level {{ hero.level }}</small>
+          <small
+            >{{ hero.classCode }} · level {{ hero.level }}
+            <NewGamePlusBadge :dungeon-level="hero.dungeonLevel"
+          /></small>
         </span>
         <em v-if="hero.id === selectedHeroId">Current</em>
         <em v-else-if="hero.isEngagedInActiveSession">In session</em>
@@ -103,7 +107,7 @@ function choose(hero: HeroSummary): void {
   width: 3.5rem;
   height: 3.5rem;
 }
-.hero-selection-modal__hero span {
+.hero-selection-modal__hero > span {
   display: grid;
   min-width: 0;
   gap: var(--space-1);

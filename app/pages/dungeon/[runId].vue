@@ -485,6 +485,7 @@ async function copyShareLink() {
         class="dungeon-page__hud"
         :floor="run.currentFloor + 1"
         :floor-count="run.floorCount"
+        :dungeon-level="run.dungeonLevel"
         :turn="run.turn"
         :rooms-visited="visitedRoomIds.length"
         :rooms-total="loaded.floor.rooms.length"

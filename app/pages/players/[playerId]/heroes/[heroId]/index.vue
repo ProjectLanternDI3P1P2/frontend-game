@@ -12,6 +12,7 @@ import { ATTRIBUTE_ICONS } from "~/features/reward/itemLooks";
 import type { InventoryItem } from "~/features/reward/types";
 import HeroDeletionModal from "~/features/player/components/HeroDeletionModal.vue";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
+import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import { useHeroDeletion } from "~/features/player/composables/useHeroDeletion";
 import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
 import type {
@@ -200,7 +201,10 @@ onMounted(load);
             </div>
             <div>
               <dt>Level</dt>
-              <dd>{{ hero.level }}</dd>
+              <dd>
+                {{ hero.level }}
+                <NewGamePlusBadge :dungeon-level="hero.dungeonLevel" />
+              </dd>
             </div>
             <div>
               <dt>Health</dt>

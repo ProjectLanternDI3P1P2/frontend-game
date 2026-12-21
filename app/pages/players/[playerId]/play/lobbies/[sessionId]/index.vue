@@ -9,6 +9,7 @@ import ActiveSessionNotice from "~/features/player/components/ActiveSessionNotic
 import DungeonHall from "~/components/DungeonHall.vue";
 import HeroSprite from "~/features/player/components/HeroSprite.vue";
 import HeroSelectionModal from "~/features/player/components/HeroSelectionModal.vue";
+import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import {
   runningDungeonPath,
@@ -295,6 +296,7 @@ onBeforeUnmount(() => {
                   <span>
                     <span class="lobby-page__class">{{ member.classCode }}</span> level
                     {{ member.level }}
+                    <NewGamePlusBadge :dungeon-level="member.dungeonLevel" />
                   </span>
                   <span
                     v-if="

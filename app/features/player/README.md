@@ -39,6 +39,9 @@ Player computes the stats from the level; the client shows them as sent. The cla
 shows `startingHealth` and `startingMana` (mana only above 0), the hero sheet `maximumMana`,
 `attack` and `speed` beside the health. A field an older Player does not send shows nothing.
 
+`NewGamePlusBadge` shows the NG+ rank, `dungeonLevel - 1`, beside the name, class or level of a hero, and
+nothing at rank 0. The dungeon HUD gives it the level of the run, the highest of the party.
+
 ## Hero appearance
 
 `createHero` sends an optional `appearance` (`gender` `female` | `male`,
