@@ -5,6 +5,7 @@
  * Nothing here decides an outcome: the service did. The stage only shows it.
  */
 import { ref } from "vue";
+import { useCombatSounds } from "../combatSounds";
 import { useMotionPreference } from "./useMotionPreference";
 
 /** The pose of a fighter. */
@@ -69,6 +70,14 @@ export interface FloatingText {
   kind: "damage" | "heavy" | "crit" | "miss" | "heal" | "mana";
 }
 
+/** The numbers that sound: heals and mana already sound with the effect that gives them. */
+const SOUNDING_POPS = new Set<FloatingText["kind"]>([
+  "damage",
+  "heavy",
+  "crit",
+  "miss",
+]);
+
 /** Durations of the choreography, in milliseconds. */
 export const TIMING = {
   run: 360,
@@ -87,6 +96,7 @@ export const TIMING = {
 
 export function useBattleStage() {
   const { reduced } = useMotionPreference();
+  const sounds = useCombatSounds();
   /** With reduced motion, the beats are kept but much shorter. */
   const factor = () => (reduced.value ? 0.25 : 1);
 
@@ -147,6 +157,7 @@ export function useBattleStage() {
       duration: duration * factor(),
     };
     effects.value = [...effects.value, effect];
+    sounds.play(kind);
     setTimeout(
       () => (effects.value = effects.value.filter((other) => other.key !== effect.key)),
       effect.duration,
@@ -161,6 +172,7 @@ export function useBattleStage() {
     if (!combatantId) return;
     const entry = { key: ++key, combatantId, text, kind };
     floating.value = [...floating.value, entry];
+    if (SOUNDING_POPS.has(kind)) sounds.play(kind);
     setTimeout(
       () => (floating.value = floating.value.filter((f) => f.key !== entry.key)),
       1100,

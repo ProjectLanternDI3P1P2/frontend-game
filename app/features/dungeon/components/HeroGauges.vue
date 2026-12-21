@@ -8,6 +8,7 @@ import type { HpTone } from "~/features/combat/combatRules";
 import { hpTone } from "~/features/combat/combatRules";
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import type { HeroSheet } from "~/features/player/types";
+import UiPixelIcon from "~/shared/ui/UiPixelIcon.vue";
 import UiProgressBar, { ProgressTone } from "~/shared/ui/UiProgressBar.vue";
 import type { DungeonHeroState } from "../types";
 
@@ -38,42 +39,91 @@ const gauges = computed(() => {
   const hp = Math.min(props.hero.currentHp ?? maxHp, maxHp);
   const mana = Math.min(props.hero.currentMana ?? maxMana, maxMana);
   return [
-    { label: "HP", value: hp, max: maxHp, tone: HP_TONES[hpTone(hp, maxHp)] },
-    { label: "MP", value: mana, max: maxMana, tone: ProgressTone.ARCANE },
+    {
+      label: "HP",
+      icon: "heart" as const,
+      value: hp,
+      max: maxHp,
+      tone: HP_TONES[hpTone(hp, maxHp)],
+    },
+    {
+      label: "MP",
+      icon: "drop" as const,
+      value: mana,
+      max: maxMana,
+      tone: ProgressTone.ARCANE,
+    },
   ].filter(({ max }) => max > 0);
 });
 </script>
 
 <template>
   <div v-if="gauges.length" class="hero-gauges">
-    <template v-for="{ label, value, max, tone } in gauges" :key="label">
-      <span>{{ label }} {{ value }} / {{ max }}</span>
+    <div
+      v-for="{ label, icon, value, max, tone } in gauges"
+      :key="label"
+      class="hero-gauges__gauge"
+      :class="`hero-gauges__gauge--${icon}`"
+    >
+      <span class="hero-gauges__label"
+        ><UiPixelIcon class="hero-gauges__icon" :name="icon" />{{ label }} {{ value }} /
+        {{ max }}</span
+      >
       <UiProgressBar aria-hidden="true" :value="value" :max="max" :tone="tone" />
-    </template>
+    </div>
   </div>
 </template>
 
 <style scoped lang="scss">
+// Pixel gauges: a sunken groove in a notched frame, the text above, the icon before it.
 .hero-gauges {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-1) var(--space-2);
-  align-items: center;
-  inline-size: 12rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
   color: var(--color-text-primary);
   font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
   line-height: var(--line-height-tight);
   white-space: nowrap;
 
-  // Both gauges on a single line, so that the header covers less of the board.
-  @media (max-width: 480px) {
-    grid-template-columns: repeat(2, auto minmax(0, 1fr));
-    inline-size: 100%;
+  @include bp.from("md") {
+    grid-template-columns: 1fr;
+  }
+
+  &__gauge {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  &__label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  &__icon {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+  }
+
+  &__gauge--heart &__icon {
+    color: var(--color-health);
+  }
+
+  &__gauge--drop &__icon {
+    color: var(--color-arcane);
   }
 
   :deep(progress) {
-    height: var(--space-2);
+    height: calc(3 * var(--pixel));
+    margin: var(--pixel);
+    inline-size: calc(100% - 2 * var(--pixel));
+    background-color: var(--color-surface-sunken);
+    box-shadow: var(--frame-subtle);
+  }
+
+  :deep(progress::-webkit-progress-bar) {
+    background-color: var(--color-surface-sunken);
   }
 }
 </style>

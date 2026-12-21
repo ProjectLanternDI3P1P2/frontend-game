@@ -54,6 +54,11 @@ describe("DungeonViewport teammates", () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(drawn()).toBe(frameOf("idle", "west"));
 
+    // Once knocked out, the player sees their own hero as a ghost too.
+    expect(view.findAll(".dungeon-token--ghost")).toHaveLength(0);
+    await view.setProps({ ghost: true });
+    expect(view.findAll(".dungeon-token--ghost")).toHaveLength(1);
+
     view.unmount();
     vi.useRealTimers();
   });

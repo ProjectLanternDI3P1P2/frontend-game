@@ -112,9 +112,28 @@ describe("ChestLootModal — taking the loot", () => {
     });
   }
 
+  it("stages the opening, and Skip shows the loot at once", async () => {
+    const wrapper = mountWithHero("hero-id");
+
+    expect(wrapper.find(".chest-loot--charging").exists()).toBe(true);
+    expect(wrapper.text()).not.toContain("Take the loot");
+    await wrapper
+      .findAll("button")
+      .find((b) => b.text() === "Skip")!
+      .trigger("click");
+
+    expect(wrapper.find(".chest-loot--done").exists()).toBe(true);
+    expect(wrapper.find(".chest-loot__item--landed").exists()).toBe(true);
+    expect(wrapper.text()).toContain("Take the loot");
+  });
+
   it("puts the loot in the hero's bag, then hides the action", async () => {
     claimChest.mockResolvedValue({ alreadyEmpty: false, items: [] });
     const wrapper = mountWithHero("hero-id");
+    await wrapper
+      .findAll("button")
+      .find((b) => b.text() === "Skip")!
+      .trigger("click");
 
     const take = wrapper.findAll("button").find((b) => b.text() === "Take the loot")!;
     await take.trigger("click");
@@ -134,6 +153,10 @@ describe("ChestLootModal — taking the loot", () => {
       }),
     );
     const wrapper = mountWithHero("hero-id");
+    await wrapper
+      .findAll("button")
+      .find((b) => b.text() === "Skip")!
+      .trigger("click");
 
     await wrapper
       .findAll("button")

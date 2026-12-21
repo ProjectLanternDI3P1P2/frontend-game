@@ -6,6 +6,7 @@
  */
 import { computed } from "vue";
 import UiButton from "~/shared/ui/UiButton.vue";
+import UiPixelIcon from "~/shared/ui/UiPixelIcon.vue";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
 import { useAudio } from "./useAudio";
 
@@ -23,8 +24,8 @@ const muted = computed(() => audio.preferences.value.muted);
     aria-keyshortcuts="M"
     @click="audio.toggleMuted()"
   >
-    <span aria-hidden="true">{{ muted ? "🔇" : "🔊" }}</span>
-    Mute sound
+    <template #icon><UiPixelIcon :name="muted ? 'mute' : 'sound'" /></template>
+    <span class="audio-mute-toggle__label">Mute sound</span>
   </UiButton>
 </template>
 

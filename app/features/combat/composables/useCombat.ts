@@ -74,8 +74,7 @@ export function useCombat(fightId: string, ownsHero?: (id: string) => boolean) {
     const current = fight.value;
     if (!current || busy.value) return undefined;
     const actor = activeHero(current);
-    if (actor && current.heroes.length > 1 && ownsHero && !ownsHero(actor.externalId))
-      return undefined;
+    if (actor && ownsHero && !ownsHero(actor.externalId)) return undefined;
     return actor;
   });
   const targets = computed(() =>

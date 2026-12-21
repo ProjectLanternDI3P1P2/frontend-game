@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The parchment at the bottom of the fight, as in the art team's mock-up: the party's
- * gauges on the left, the commands on the right (Fight, Object, Run), and the battle log.
+ * The panel at the bottom of the fight, in the look of the menus: the party's gauges on the
+ * left, the commands on the right (Fight, Object, Run), and the battle log.
  * Presentational: every choice is an event for the composable.
  */
 import type { CommandStep, Gauges } from "../combatRules";
@@ -16,6 +16,7 @@ import type { Ability, Combatant, CombatItem, FightResponse } from "../types";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import type { HeroProgress } from "~/features/player/types";
 import CombatEffects from "./CombatEffects.vue";
+import UiPixelIcon from "~/shared/ui/UiPixelIcon.vue";
 
 const props = defineProps<{
   fight: FightResponse;
@@ -156,7 +157,7 @@ const bag = computed(() => {
           :class="{ 'combat-panel__timer--urgent': secondsLeft <= 5 }"
           role="timer"
           :aria-label="`${secondsLeft} seconds left to act`"
-          >{{ secondsLeft }} s</span
+          ><UiPixelIcon name="hourglass" />{{ secondsLeft }} s</span
         >
       </p>
 
@@ -167,7 +168,7 @@ const bag = computed(() => {
           :disabled="!hero"
           @click="$emit('fight')"
         >
-          Fight
+          <UiPixelIcon name="sword" />Fight
         </button>
         <button
           v-if="bag.length > 0"
@@ -176,13 +177,13 @@ const bag = computed(() => {
           :disabled="!hero"
           @click="$emit('items')"
         >
-          Object
+          <UiPixelIcon name="potion" />Object
         </button>
       </div>
 
       <div v-else-if="step.kind === 'fight' && hero" class="combat-panel__buttons">
         <button type="button" class="combat-panel__button" @click="$emit('attack')">
-          Attack
+          <UiPixelIcon name="sword" />Attack
         </button>
         <button
           v-for="ability in hero.abilities"
@@ -192,20 +193,21 @@ const bag = computed(() => {
           :disabled="!canAfford(hero, ability)"
           @click="$emit('ability', ability)"
         >
-          {{ ability.name }} <small>{{ ability.manaCost }} MP</small>
+          <UiPixelIcon name="sparkle" />{{ ability.name }}
+          <small>{{ ability.manaCost }} MP</small>
         </button>
         <button type="button" class="combat-panel__button" @click="$emit('defend')">
-          Defend
+          <UiPixelIcon name="shield" />Defend
         </button>
         <button type="button" class="combat-panel__button" @click="$emit('pass')">
-          Pass
+          <UiPixelIcon name="hourglass" />Pass
         </button>
         <button
           type="button"
           class="combat-panel__button combat-panel__button--back"
           @click="$emit('back')"
         >
-          Back
+          <UiPixelIcon name="back" />Back
         </button>
       </div>
 
@@ -229,7 +231,7 @@ const bag = computed(() => {
           class="combat-panel__button combat-panel__button--back"
           @click="$emit('back')"
         >
-          Back
+          <UiPixelIcon name="back" />Back
         </button>
       </div>
 
@@ -239,7 +241,7 @@ const bag = computed(() => {
           class="combat-panel__button combat-panel__button--back"
           @click="$emit('back')"
         >
-          Back
+          <UiPixelIcon name="back" />Back
         </button>
       </div>
     </div>
@@ -249,107 +251,110 @@ const bag = computed(() => {
 </template>
 
 <style scoped lang="scss">
-.combat-panel__timer {
-  margin-inline-start: var(--space-2);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-muted);
-
-  &--urgent {
-    color: var(--color-danger);
-    font-weight: 700;
-  }
-}
-
-// The parchment of the mock-up, drawn with the design tokens' parchment palette.
+// A night panel in a notched pixel frame, like every panel of the game: the party on the
+// left, the commands on the right, the last line of the log underneath. On a phone: the
+// party in a tight list, then two columns of big keys for the thumbs.
 .combat-panel {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(12rem, 1fr) minmax(14rem, 1.3fr);
-  grid-template-areas:
-    "party commands"
-    "log log";
-  gap: var(--space-2) var(--space-5);
-  padding: var(--space-4) var(--space-6) var(--space-3);
-  color: var(--palette-charcoal-700);
-  background:
-    radial-gradient(ellipse at 20% 30%, rgb(255 255 255 / 35%), transparent 60%),
-    radial-gradient(ellipse at 80% 80%, rgb(117 101 80 / 25%), transparent 55%),
-    var(--palette-parchment-300);
-  border: 3px solid var(--palette-parchment-700);
-  border-radius: 14px 30px 12px 26px / 26px 12px 30px 14px;
-  box-shadow:
-    inset 0 0 22px rgb(117 101 80 / 55%),
-    0 8px 24px rgb(0 0 0 / 55%);
-  font-family: var(--font-family-display);
+  grid-template-areas: "party" "commands" "log";
+  gap: var(--space-2);
+  margin: var(--pixel);
+  padding: var(--space-3);
+  background-color: color-mix(in srgb, var(--color-surface-base) 94%, transparent);
+  box-shadow: var(--frame-strong), var(--shadow-lg);
+  color: var(--color-text-primary);
 
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr;
-    grid-template-areas: "party" "commands" "log";
-    padding: var(--space-3) var(--space-4);
+  @include bp.from("md") {
+    grid-template-columns: minmax(13rem, 1fr) minmax(16rem, 1.3fr);
+    grid-template-areas:
+      "party commands"
+      "log log";
+    gap: var(--space-3) var(--space-5);
+    padding: var(--space-4) var(--space-5) var(--space-3);
   }
 
   &__party {
     grid-area: party;
     display: grid;
-    gap: var(--space-2);
+    align-content: start;
+    gap: var(--space-1);
     margin: 0;
     padding: 0;
     list-style: none;
+
+    @include bp.from("md") {
+      gap: var(--space-2);
+    }
   }
 
   &__member {
     display: grid;
-    grid-template-columns: 5rem 1fr auto;
+    grid-template-columns: 4.5rem 1fr auto;
     align-items: center;
     gap: var(--space-1) var(--space-2);
-    padding: 2px var(--space-2);
-    border-radius: var(--radius-sm, 4px);
+    margin: var(--pixel);
+    padding: var(--space-1) var(--space-2);
+    background: var(--color-surface-raised);
+    box-shadow: var(--frame-subtle);
 
+    @include bp.from("md") {
+      grid-template-columns: 5.5rem 1fr auto;
+    }
+
+    // Whose turn it is: the accent frame, never the colour alone (the prompt says it).
     &--turn {
-      background: rgb(169 127 36 / 25%);
-      outline: 1px solid var(--palette-gold-600);
+      background: color-mix(
+        in srgb,
+        var(--color-accent) 12%,
+        var(--color-surface-raised)
+      );
+      box-shadow: var(--frame-accent);
     }
 
     &--red .combat-panel__name {
-      color: var(--palette-blood-600);
+      color: var(--color-health);
     }
     &--yellow .combat-panel__name {
-      color: var(--palette-gold-600);
+      color: var(--color-rarity-rare);
     }
     &--grey .combat-panel__name {
-      color: var(--palette-obsidian-500);
+      color: var(--color-text-muted);
     }
     &--blue .combat-panel__name {
-      color: #2f5f9e;
+      color: var(--color-mana);
     }
   }
 
   &__name {
-    font-variant: small-caps;
-    font-weight: 700;
-    text-align: right;
     overflow: hidden;
+    font-family: var(--font-family-display);
+    font-size: 1.25rem;
+    line-height: 1;
+    text-align: right;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   &__bars {
     display: grid;
-    gap: 2px;
+    gap: var(--pixel);
   }
 
+  // A sunken groove in a notched frame, as in the dungeon's gauges.
   &__bar {
     display: block;
-    block-size: 0.7rem;
+    block-size: calc(3 * var(--pixel));
+    margin: var(--pixel);
     overflow: hidden;
-    border: 1px solid var(--palette-charcoal-600);
-    border-radius: var(--radius-pill);
-    background: #fff;
+    background: var(--color-surface-sunken);
+    box-shadow: var(--frame-subtle);
 
     > span {
       display: block;
       block-size: 100%;
-      transition: inline-size 350ms ease-out;
+      box-shadow: inset 0 var(--pixel) rgb(255 255 255 / 25%);
+      transition: inline-size 350ms var(--easing-standard);
     }
 
     &--high > span {
@@ -361,23 +366,26 @@ const bag = computed(() => {
     }
 
     &--low > span {
-      background: var(--color-danger);
+      background: var(--color-health);
     }
 
     &--mana {
-      block-size: 0.35rem;
+      block-size: calc(2 * var(--pixel));
+
       > span {
         background: var(--color-arcane);
+        box-shadow: none;
       }
     }
   }
 
   &__numbers {
     display: grid;
-    line-height: 1;
-    min-inline-size: 4.5rem;
-    font-family: var(--font-family-mono);
+    min-inline-size: 3.75rem;
+    color: var(--color-text-muted);
     font-size: var(--font-size-xs);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
     text-align: right;
   }
 
@@ -385,6 +393,13 @@ const bag = computed(() => {
   &__xp,
   &__effects {
     grid-column: 2 / -1;
+  }
+
+  &__xp :deep(progress) {
+    height: calc(2 * var(--pixel));
+    margin: var(--pixel);
+    background-color: var(--color-surface-sunken);
+    box-shadow: var(--frame-subtle);
   }
 
   &__commands {
@@ -395,92 +410,180 @@ const bag = computed(() => {
   }
 
   &__prompt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
     margin: 0;
-    font-size: var(--font-size-sm);
-    font-style: italic;
+    color: var(--color-text-highlight);
+    font-family: var(--font-family-display);
+    font-size: 1.375rem;
+    line-height: 1.1;
+  }
+
+  &__timer {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin: var(--pixel);
+    padding: 0 var(--space-2);
+    background: var(--color-surface-sunken);
+    box-shadow: var(--frame-subtle);
+    color: var(--color-text-primary);
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+
+    &--urgent {
+      background: var(--color-danger-strong);
+      box-shadow: var(--frame-danger);
+
+      @include bp.motion-safe {
+        animation: combat-timer-urgent 1s steps(2) infinite;
+      }
+    }
   }
 
   &__buttons {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
+    padding: var(--pixel);
+
+    @include bp.from("md") {
+      display: flex;
+      flex-wrap: wrap;
+    }
   }
 
+  // The pixel key of the menus (UiButton): a lit top edge, a dark lower one it sinks into.
   &__button {
-    min-inline-size: 7rem;
+    --face: var(--color-surface-overlay);
+    --edge: var(--color-border-strong);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-block-size: 3rem;
+    min-inline-size: 0;
+    margin: var(--pixel);
     padding: var(--space-1) var(--space-4);
-    border: 2px solid var(--palette-charcoal-700);
-    border-radius: 10px;
-    background: #fff;
-    color: var(--palette-charcoal-700);
-    font-family: inherit;
-    font-size: var(--font-size-sm);
-    font-variant: small-caps;
-    font-weight: 700;
+    border: 0;
+    background: var(--face);
+    box-shadow:
+      inset 0 var(--pixel) rgb(255 255 255 / 22%),
+      inset 0 calc(-1 * var(--pixel)) rgb(0 0 0 / 28%),
+      0 calc(-1 * var(--pixel)) var(--edge),
+      0 var(--pixel) var(--edge),
+      calc(-1 * var(--pixel)) 0 var(--edge),
+      var(--pixel) 0 var(--edge);
+    color: var(--color-text-primary);
+    font-family: var(--font-family-display);
+    font-size: 1.25rem;
+    line-height: 1;
     cursor: pointer;
+    touch-action: manipulation;
+    transition: filter var(--duration-fast) var(--easing-standard);
+
+    @include bp.from("md") {
+      min-block-size: 2.75rem;
+      min-inline-size: 7.5rem;
+    }
 
     small {
-      font-variant: normal;
-      font-weight: 400;
-      opacity: 0.7;
+      color: var(--color-arcane);
+      font-family: var(--font-family-body);
+      font-size: var(--font-size-xs);
+      font-weight: var(--font-weight-bold);
+    }
+
+    :deep(.ui-pixel-icon) {
+      flex: none;
     }
 
     &:hover:not(:disabled, [aria-disabled="true"]) {
-      background: var(--palette-gold-400);
+      filter: brightness(1.15);
+    }
+
+    &:active:not(:disabled, [aria-disabled="true"]) {
+      translate: 0 2px;
+      filter: brightness(0.94);
     }
 
     &:focus-visible {
-      outline: 3px solid var(--color-focus-ring);
-      outline-offset: 2px;
+      outline-offset: 6px;
     }
 
     &:disabled {
-      opacity: 0.45;
+      opacity: 0.5;
       cursor: not-allowed;
     }
 
     // An item that cannot be used: greyed out beside a red cross. Only the item fades, never
     // the reason. Not `disabled`: the keyboard must still reach that reason.
     &[aria-disabled="true"] {
-      --cross: var(--color-danger-strong) 44% 56%;
+      --cross: var(--color-danger) 44% 56%;
+      --face: var(--color-surface-raised);
+      --edge: var(--color-border-subtle);
 
+      flex-direction: column;
+      align-items: start;
       padding-inline-start: calc(var(--space-5) + var(--space-4));
-      border-style: dashed;
       background:
         linear-gradient(45deg, transparent 44%, var(--cross), transparent 56%),
-        linear-gradient(-45deg, transparent 44%, var(--cross), transparent 56%);
+        linear-gradient(-45deg, transparent 44%, var(--cross), transparent 56%),
+        var(--face);
       background-position: var(--space-2) center;
       background-repeat: no-repeat;
-      background-size: var(--space-5) var(--space-5);
+      background-size:
+        var(--space-5) var(--space-5),
+        var(--space-5) var(--space-5),
+        auto;
       cursor: not-allowed;
 
       .combat-panel__item {
-        opacity: 0.75;
-      }
-
-      small {
-        opacity: 1;
+        opacity: 0.6;
       }
     }
 
+    // Back is a ghost key: a frame, no face.
     &--back {
-      min-inline-size: auto;
-      background: transparent;
+      --face: transparent;
+
+      box-shadow: var(--frame-subtle);
+      color: var(--color-text-muted);
     }
+  }
+
+  &__item {
+    display: grid;
+    gap: 2px;
+    text-align: start;
   }
 
   &__blocked {
     display: block;
+    color: var(--color-danger);
+    font-family: var(--font-family-body);
     font-size: var(--font-size-xs);
-    font-variant: normal;
+    font-weight: var(--font-weight-bold);
   }
 
   &__log {
     grid-area: log;
     min-block-size: 1.3em;
     margin: 0;
+    padding-block-start: var(--space-2);
+    border-block-start: var(--pixel) solid var(--color-border-subtle);
+    color: var(--color-text-muted);
     font-size: var(--font-size-sm);
     text-align: center;
+  }
+}
+
+@keyframes combat-timer-urgent {
+  50% {
+    filter: brightness(1.3);
   }
 }
 </style>

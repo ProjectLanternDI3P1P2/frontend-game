@@ -75,9 +75,9 @@ ADR-FE-010 says sharing them requires an explicit future decision. If you change
 a token here, decide whether the public site needs the same change — nothing
 will tell you automatically.
 
-## The dungeon and the fights keep the former look
+## The dungeon and the fights share the look
 
-The `game` layout puts `game-screens` on `<body>`, and `styles/_game-screens.scss` gives
-that scope the former tokens, headings, buttons and dialogs: those screens belong to
-another squad. A change to `UiButton`, `UiModal` or a token does not reach them. Delete the
-file, its import and the class once they take the new look.
+The dungeon and fight screens use the same tokens, buttons and dialogs as the menus. Their
+HUD panels, the fight commands and the end-of-fight dialog are night surfaces in a notched
+pixel frame (`--frame-*`), like the menus' panels and dialogs. The HUD icons are drawn in
+`UiPixelIcon`, one pixel of the art per cell.

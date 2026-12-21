@@ -59,6 +59,16 @@ export interface AudioEngineDependencies {
   baseUrl: string;
 }
 
+/**
+ * A sound built on the spot instead of read from a file: wires its nodes from `start`
+ * (the context's clock) into `output`, which leads to the bus.
+ */
+export type SynthVoice = (
+  context: BaseAudioContext,
+  output: AudioNode,
+  start: number,
+) => void;
+
 export interface PlayOptions {
   bus?: AudioBus;
   /** Relative to the bus, 0 to 1. */
@@ -140,6 +150,16 @@ export class AudioEngine {
       }
       source.start();
     });
+  }
+
+  /** Plays a synthesised sound once, under the same rules as `play`. */
+  synth(voice: SynthVoice, options: PlayOptions = {}): void {
+    const context = this.context;
+    if (!context || this.preferences.muted) return;
+    const output = context.createGain();
+    output.gain.value = options.volume ?? 1;
+    output.connect(this.buses.get(options.bus ?? "sfx")!);
+    voice(context, output, context.currentTime);
   }
 
   /**

@@ -329,7 +329,7 @@ const style = computed(() => {
 
   &--guard .combat-fighter__sprite,
   &--defending .combat-fighter__sprite {
-    filter: var(--filter) drop-shadow(0 0 calc(2 * var(--u)) var(--palette-gold-400));
+    filter: var(--filter) drop-shadow(0 0 calc(2 * var(--u)) var(--color-accent));
   }
 
   &--cheer &__body {
@@ -394,7 +394,7 @@ const style = computed(() => {
 
   &--guard .combat-fighter__player-sprite,
   &--defending .combat-fighter__player-sprite {
-    filter: drop-shadow(0 0 calc(2 * var(--u)) var(--palette-gold-400));
+    filter: drop-shadow(0 0 calc(2 * var(--u)) var(--color-accent));
   }
 
   &--cast .combat-fighter__player-sprite {

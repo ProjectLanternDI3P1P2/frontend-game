@@ -20,8 +20,12 @@ const currentCorridorKey = computed(() => props.currentCorridor?.join("-") ?? nu
 
 const minX = computed(() => Math.min(...props.rooms.map((room) => room.gridX)));
 const minY = computed(() => Math.min(...props.rooms.map((room) => room.gridY)));
-const columns = computed(() => Math.max(...props.rooms.map((room) => room.gridX)) - minX.value + 1);
-const rows = computed(() => Math.max(...props.rooms.map((room) => room.gridY)) - minY.value + 1);
+const columns = computed(
+  () => Math.max(...props.rooms.map((room) => room.gridX)) - minX.value + 1,
+);
+const rows = computed(
+  () => Math.max(...props.rooms.map((room) => room.gridY)) - minY.value + 1,
+);
 
 const visited = computed(() => new Set(props.visitedRoomIds));
 
@@ -95,9 +99,10 @@ const label = computed(
 </template>
 
 <style scoped lang="scss">
+// Square pixel cells: stone for the rooms seen, the torch for the one the hero stands in.
 .dungeon-minimap {
-  --cell: 1rem;
-  --gap: 0.375rem;
+  --cell: var(--cell-size, 1rem);
+  --gap: calc(var(--cell) * 0.4);
   --step: calc(var(--cell) + var(--gap));
 
   position: relative;
@@ -112,36 +117,55 @@ const label = computed(
   }
 
   &__room {
+    --edge: var(--color-border-strong);
+
     inline-size: var(--cell);
     block-size: var(--cell);
-    border-radius: var(--radius-sm);
+    box-shadow: inset 0 0 0 2px var(--edge);
 
     &--unexplored {
-      border: 1px dashed var(--color-border-strong);
+      --edge: var(--color-border-subtle);
+
+      background: repeating-linear-gradient(
+        45deg,
+        transparent 0 2px,
+        color-mix(in srgb, var(--color-border-subtle) 60%, transparent) 2px 4px
+      );
     }
 
     &--visited {
       background-color: var(--color-surface-overlay);
-      border: 1px solid var(--color-border-strong);
-    }
-
-    &--current {
-      background-color: var(--color-accent);
-      box-shadow: 0 0 0 2px var(--color-surface-base), 0 0 0 3px var(--color-accent);
     }
 
     &--visited.dungeon-minimap__room--start {
-      border-color: var(--color-accent-strong);
-      background-color: var(--color-accent-strong);
+      --edge: var(--color-accent-strong);
+
+      background-color: var(--color-accent-shade);
     }
 
     &--visited.dungeon-minimap__room--treasure {
-      border-color: var(--color-accent);
+      --edge: var(--color-rarity-rare);
     }
 
     &--visited.dungeon-minimap__room--boss {
-      border-color: var(--color-danger);
+      --edge: var(--color-danger);
+
       background-color: var(--color-danger-strong);
+    }
+
+    &--current {
+      --edge: var(--color-text-highlight);
+
+      z-index: 1;
+      background-color: var(--color-accent);
+      box-shadow:
+        inset 0 0 0 2px var(--edge),
+        0 0 0 2px var(--color-surface-sunken),
+        0 0 var(--cell) var(--color-accent);
+
+      @include bp.motion-safe {
+        animation: minimap-torch 1.6s steps(3) infinite;
+      }
     }
   }
 
@@ -166,6 +190,12 @@ const label = computed(
       background-color: var(--color-accent);
       box-shadow: 0 0 0 1px var(--color-accent);
     }
+  }
+}
+
+@keyframes minimap-torch {
+  50% {
+    filter: brightness(1.25);
   }
 }
 </style>
