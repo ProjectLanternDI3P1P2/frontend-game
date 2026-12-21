@@ -2,13 +2,14 @@
 
 Shared contracts and typed Gateway calls for US-PLAYER-07 to US-PLAYER-11.
 
-| API function   | Gateway route                                           | Used by |
-| -------------- | ------------------------------------------------------- | ------- |
-| `createHero`   | `POST /api/player/v1/:playerId/heroes`                  | US-07   |
-| `listHeroes`   | `GET /api/player/v1/:playerId/heroes`                   | US-08   |
-| `getHeroSheet` | `GET /api/player/v1/:playerId/heroes/:heroId`           | US-09   |
-| `deleteHero`   | `DELETE /api/player/v1/:playerId/heroes/:heroId`        | US-10   |
-| `startSoloRun` | `POST /api/player/v1/:playerId/heroes/:heroId/sessions` | US-11   |
+| API function   | Gateway route                                           | Used by    |
+| -------------- | ------------------------------------------------------- | ---------- |
+| `createHero`   | `POST /api/player/v1/:playerId/heroes`                  | US-07      |
+| `listHeroes`   | `GET /api/player/v1/:playerId/heroes`                   | US-08      |
+| `getHeroSheet` | `GET /api/player/v1/:playerId/heroes/:heroId`           | US-09      |
+| `deleteHero`   | `DELETE /api/player/v1/:playerId/heroes/:heroId`        | US-10      |
+| `renameHero`   | `PUT /api/player/v1/me/heroes/:heroId/name`             | Hero sheet |
+| `startSoloRun` | `POST /api/player/v1/:playerId/heroes/:heroId/sessions` | US-11      |
 
 ## From the home to the dungeon
 
@@ -51,6 +52,15 @@ headwear, to the Mana Seed sheets in `app/assets/heroes/mana-seed/`, and `HeroSp
 draws every layer of a frame in one canvas pass. Headwear hides the hair. No other file
 imports the sheets. The art has a single body: the gender only picks the underwear
 (`undi` or `boxr`).
+
+## Hero name
+
+`HeroRenameModal`, opened from the hero sheet, renames a hero at any time, even in session.
+Creation and renaming share `HERO_NAME_RULES` (`utils/heroName.ts`). Player answers 422 for
+an invalid name and 400 for the name of another hero of the player: both show under the
+field. Renaming is idempotent, so it can be sent again after an uncertain outcome.
+
+## Hero deletion
 
 US-PLAYER-10 deletion is idempotent (a replay answers `alreadyDeleted: true`).
 A hero waiting in a lobby is deleted after the lobby is closed for every member;

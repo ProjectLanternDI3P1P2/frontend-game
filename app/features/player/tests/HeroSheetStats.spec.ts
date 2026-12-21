@@ -1,13 +1,17 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, type Ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import HeroSheetPage from "~/pages/players/[playerId]/heroes/[heroId]/index.vue";
+import HeroRenameModal from "../components/HeroRenameModal.vue";
 import type { HeroSheet } from "../types";
 
 const getHeroSheet = vi.fn();
+const selectHero = vi.fn();
+const state = new Map<string, Ref<unknown>>();
 vi.mock("../api/playerApi", () => ({
   usePlayerApi: () => ({
     getHeroSheet,
+    selectHero,
     listHeroes: async () => [],
     listHeroClasses: async () => [],
   }),
@@ -39,6 +43,7 @@ async function showSheet(hero: HeroSheet) {
         EquippedHero: true,
         HeroEquipmentPreview: true,
         HeroDeletionModal: true,
+        HeroRenameModal: true,
         HeroXpBar: true,
         ItemIcon: true,
       },
@@ -64,13 +69,17 @@ describe("Hero sheet stats", () => {
       definePageMeta: vi.fn(),
       navigateTo: vi.fn(),
       useRoute: () => ({ params: { playerId: "me", heroId: "lyra" } }),
-      useState: (_key: string, init: () => unknown) => ref(init()),
+      useState: (key: string, init: () => unknown) => {
+        if (!state.has(key)) state.set(key, ref(init()));
+        return state.get(key);
+      },
     }))
       vi.stubGlobal(name, value);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.resetAllMocks();
+    state.clear();
   });
 
   it("shows health, mana, attack and speed next to the level", async () => {
@@ -96,5 +105,23 @@ describe("Hero sheet stats", () => {
       "Health: 139 HP",
       "Created: 01/12/2026",
     ]);
+  });
+
+  it("shows the renamed hero again, even after a failed selection", async () => {
+    const page = await showSheet(sheet);
+    selectHero.mockRejectedValue(new Error("down"));
+    await page.get('[aria-label="Select this hero"]').trigger("click");
+    await flushPromises();
+    expect(page.find(".hero-detail__identity").exists()).toBe(false);
+
+    getHeroSheet.mockResolvedValue({ ...sheet, name: "Maëlle" });
+    page.getComponent(HeroRenameModal).vm.$emit("renamed", "Maëlle");
+    await flushPromises();
+
+    expect(page.find(".hero-detail__identity").exists()).toBe(true);
+    expect(page.get("h1").text()).toBe("Maëlle");
+    expect(getHeroSheet).toHaveBeenCalledTimes(2);
+    expect(state.get("toasts")!.value).toMatchObject([{ title: "Hero renamed" }]);
+    expect(state.get("lantern.heroes.version")!.value).toBe(1);
   });
 });

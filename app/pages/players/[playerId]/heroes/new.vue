@@ -10,9 +10,8 @@ import {
   DEFAULT_HERO_APPEARANCE,
   type HeroAppearance,
 } from "~/features/player/appearance";
-import PlayerValidatedInput, {
-  type TextValidationRule,
-} from "~/features/player/components/PlayerValidatedInput.vue";
+import PlayerValidatedInput from "~/features/player/components/PlayerValidatedInput.vue";
+import { HERO_NAME_RULES } from "~/features/player/utils/heroName";
 import { HERO_ROSTER_CAPACITY } from "~/features/player/types";
 import type {
   HeroClassCode,
@@ -23,20 +22,6 @@ import type {
 definePageMeta({ layout: "default" });
 
 const MAX_HEROES = HERO_ROSTER_CAPACITY;
-const HERO_NAME_RULES: readonly TextValidationRule[] = [
-  {
-    message: "Enter a hero name.",
-    isValid: (value) => value.trim().length > 0,
-  },
-  {
-    message:
-      "Hero name must contain 3 to 24 letters and may include spaces, hyphens, or apostrophes.",
-    isValid: (value) => {
-      const name = value.trim();
-      return name.length >= 3 && name.length <= 24 && /^\p{L}[\p{L} '-]*$/u.test(name);
-    },
-  },
-];
 
 const route = useRoute();
 const router = useRouter();

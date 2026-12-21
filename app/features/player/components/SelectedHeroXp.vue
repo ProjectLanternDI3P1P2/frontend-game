@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Name, XP and inventory link of the hero selected in the roster, read again on each page
- * change. Shows nothing without a selected hero, or when one of the two requests fails.
+ * change and when the hero sheet renames or (de)selects a hero. Shows nothing without a selected hero, or when one of the two requests fails.
  */
 import { usePlayerApi } from "../api/playerApi";
 import { useHeroProgress } from "../composables/useHeroProgress";
@@ -25,14 +25,15 @@ const emit = defineEmits<{
 }>();
 
 const route = useRoute();
+const heroesVersion = useState("lantern.heroes.version", () => 0);
 const playerApi = usePlayerApi();
 const { progress, refresh, followCombat } = useHeroProgress();
 const hero = ref<HeroSummary>();
 const xp = computed(() => hero.value && progress.value[hero.value.id]);
 
 watch(
-  () => route.path,
-  async (_path, _previous, onCleanup) => {
+  [() => route.path, heroesVersion],
+  async (_current, _previous, onCleanup) => {
     const request = new AbortController();
     onCleanup(() => request.abort());
     const heroes = await playerApi
