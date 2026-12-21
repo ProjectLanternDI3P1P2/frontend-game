@@ -11,7 +11,14 @@ import UiButton from "~/shared/ui/UiButton.vue";
 import UiNotice from "~/shared/ui/UiNotice.vue";
 import { ButtonVariant, NoticeTone } from "~/shared/ui/ui.types";
 import { useHeroInventory } from "../composables/useHeroInventory";
-import { availableActions, defaultSlot, isFull, slotLabel } from "../inventoryRules";
+import {
+  availableActions,
+  defaultSlot,
+  drinkBlockReason,
+  isFull,
+  slotLabel,
+  type HeroGaugeLevels,
+} from "../inventoryRules";
 import { itemIcon, type IconCell } from "../itemLooks";
 import {
   FeedbackTone,
@@ -34,6 +41,8 @@ const props = defineProps<{
   drink?: DrinkPotion;
   /** Potions of the run whose last drink has no known outcome. */
   unconfirmedDrinks?: InventoryItem[];
+  /** The hero's gauges during a run: a potion that would do nothing is shown blocked. */
+  gauges?: HeroGaugeLevels | null;
 }>();
 
 const {
@@ -139,6 +148,12 @@ async function onEquip(item: InventoryItem, slotId: string) {
   if (feedback.value?.tone === FeedbackTone.SUCCESS) effectKey.value++;
 }
 
+/** Why this potion cannot be drunk now; null out of a run or while the gauges are unknown. */
+const drinkBlock = (item: InventoryItem) =>
+  props.drink && props.gauges && isConsumable(item)
+    ? drinkBlockReason(item, props.gauges)
+    : null;
+
 function onDrink(item: InventoryItem) {
   if (props.drink) void drinkWith(item, props.drink);
 }
@@ -153,7 +168,11 @@ const goneUnconfirmed = computed(() =>
 /** Double click: the obvious thing to do with the item, never its removal. */
 function act(item: InventoryItem) {
   if (pendingItemId.value || stale.value) return;
-  const actions = availableActions(item, isConsumable(item), Boolean(props.drink));
+  const actions = availableActions(
+    item,
+    isConsumable(item),
+    Boolean(props.drink) && !drinkBlock(item),
+  );
   const slot = defaultSlot(item, allItems.value);
   if (actions.includes(InventoryAction.DRINK)) onDrink(item);
   else if (actions.includes(InventoryAction.UNEQUIP)) void unequip(item);
@@ -277,6 +296,7 @@ function act(item: InventoryItem) {
                   :item="item"
                   :selected="item.id === picked?.id"
                   :busy="item.id === pendingItemId"
+                  :block-reason="drinkBlock(item)"
                   @select="pickedId = item.id"
                   @act="act(item)"
                 />
@@ -301,6 +321,7 @@ function act(item: InventoryItem) {
             :busy="pendingItemId === picked.id"
             :locked="isLocked(picked)"
             :in-run="Boolean(drink)"
+            :drink-block-reason="drinkBlock(picked)"
             @equip="(slotId) => onEquip(picked!, slotId)"
             @unequip="unequip(picked!)"
             @remove="remove(picked!)"

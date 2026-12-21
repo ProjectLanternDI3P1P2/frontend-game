@@ -109,6 +109,19 @@ const ownHero = computed(() =>
 );
 /** Read by the gauges; the bag draws the hero from it. */
 const heroSheet = ref<HeroSheet | null>(null);
+/** What the gauges show, read the same way: the bag blocks a potion that would do nothing. */
+const ownGauges = computed(() => {
+  if (!ownHero.value || !heroSheet.value) return null;
+  const maxHp = heroSheet.value.maximumHealth;
+  const maxMana = heroSheet.value.maximumMana ?? 0;
+  const { currentHp, currentMana } = ownHero.value;
+  return {
+    hp: Math.min(currentHp ?? maxHp, maxHp),
+    maxHp,
+    mana: Math.min(currentMana ?? maxMana, maxMana),
+    maxMana,
+  };
+});
 
 /** A member of a group leaves alone; only the owner ends the run for everyone. */
 const leavesAlone = ref(false);
@@ -609,6 +622,7 @@ async function copyShareLink() {
         :hero="heroSheet"
         :drink="drinkPotion"
         :unconfirmed-drinks="unconfirmedDrinks"
+        :gauges="ownGauges"
         @close="closeInventory"
       >
         <template #gauges><HeroGauges :hero="ownHero" /></template>
