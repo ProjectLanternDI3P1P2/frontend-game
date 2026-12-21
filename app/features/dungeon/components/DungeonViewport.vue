@@ -65,6 +65,8 @@ const props = defineProps<{
   }[];
   /** Where the hero last tried to go: it faces that way. */
   facing: Direction;
+  /** The hero is knocked out: it shows see-through, like its ghost teammates, and sees no boss. */
+  ghost?: boolean;
   /** What the hero looks like: its body, clothes, hair, weapon and shield. */
   appearance: HeroAppearance;
   revealed: Uint8Array;
@@ -174,7 +176,7 @@ const visibleElements = computed<VisibleSprite[]>(() => {
         revealed[element.y * floor.width + element.x] === 1 &&
         // Enemies only give the spawn tiles: the mobs of the run are drawn below.
         element.type !== "enemy" &&
-        !(element.type === "boss" && props.floorBossDefeated),
+        !(element.type === "boss" && (props.floorBossDefeated || props.ghost)),
     )
     .map((element) => {
       const isOpenedChest = element.type === "item" && openedChestIds.has(element.id);
@@ -437,8 +439,11 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
       <div
         v-for="mate in teammateTokens"
         :key="mate.key"
-        class="dungeon-token dungeon-token--hero"
-        :style="`${mate.token};${mate.ghost ? 'opacity:.45' : ''}`"
+        :class="[
+          'dungeon-token dungeon-token--hero',
+          { 'dungeon-token--ghost': mate.ghost },
+        ]"
+        :style="mate.token"
       >
         <span class="dungeon-token__body">
           <span :key="mate.pose" class="dungeon-hero" :style="mate.style">
@@ -452,7 +457,13 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
         </span>
       </div>
 
-      <div class="dungeon-token dungeon-token--hero" :style="tokenStyle(hero)">
+      <div
+        :class="[
+          'dungeon-token dungeon-token--hero',
+          { 'dungeon-token--ghost': ghost },
+        ]"
+        :style="tokenStyle(hero)"
+      >
         <span
           :key="bump?.id ?? 0"
           :class="[
@@ -954,6 +965,7 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
   filter: none;
 }
 
+// A pixel key over the chest, with its keyboard letter: the same key as the hotbar's.
 .dungeon-chest-prompt {
   position: absolute;
   left: calc(var(--x) * var(--tile) + var(--tile) / 2);
@@ -961,28 +973,32 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
   z-index: calc(2 * var(--y) + 20);
   display: flex;
   align-items: center;
-  gap: var(--space-1);
-  min-height: 2.25rem;
+  gap: var(--space-2);
+  min-height: 2.75rem;
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-accent-strong);
-  border-radius: var(--radius-sm);
+  border: 0;
   background-color: var(--color-accent);
+  box-shadow:
+    inset 0 var(--pixel) rgb(255 255 255 / 25%),
+    inset 0 calc(-1 * var(--pixel)) rgb(0 0 0 / 25%),
+    0 calc(-1 * var(--pixel)) var(--color-accent-shade),
+    0 var(--pixel) var(--color-accent-shade),
+    calc(-1 * var(--pixel)) 0 var(--color-accent-shade),
+    var(--pixel) 0 var(--color-accent-shade),
+    var(--shadow-md);
   color: var(--color-text-inverse);
-  box-shadow: var(--shadow-inset);
   font-family: var(--font-family-display);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0.035em;
-  font-size: var(--font-size-sm);
+  font-size: 1.25rem;
   line-height: 1;
   white-space: nowrap;
   translate: -50% -100%;
   scale: 1;
   opacity: 1;
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--easing-standard);
+  transition: filter var(--duration-fast) var(--easing-standard);
 
   &:hover {
-    background-color: var(--color-accent-strong);
+    filter: brightness(1.12);
   }
 
   &:focus-visible {
@@ -1046,6 +1062,10 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
     @include bp.motion-safe {
       transition: transform var(--slide) ease-in-out;
     }
+  }
+
+  &--ghost {
+    opacity: 0.45;
   }
 
   &__body {

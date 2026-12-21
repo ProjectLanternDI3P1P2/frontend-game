@@ -6,24 +6,17 @@
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import { useDungeonAudio } from "~/features/dungeon/audio/useDungeonAudio";
 import DungeonControls from "~/features/dungeon/components/DungeonControls.vue";
+import DungeonHud from "~/features/dungeon/components/DungeonHud.vue";
 import DungeonMinimap from "~/features/dungeon/components/DungeonMinimap.vue";
 import DungeonViewport from "~/features/dungeon/components/DungeonViewport.vue";
 import HeroGauges from "~/features/dungeon/components/HeroGauges.vue";
 import { useBoardViewport } from "~/features/dungeon/composables/useBoardViewport";
 import { useDungeonExplorer } from "~/features/dungeon/composables/useDungeonExplorer";
-import {
-  MOVE_COOLDOWN_MS,
-  createCooldown,
-  directionForKey,
-} from "~/features/dungeon/dungeonRules";
+import { useHeldMove } from "~/features/dungeon/composables/useHeldMove";
+import { directionForKey } from "~/features/dungeon/dungeonRules";
 import { SANDBOX_SEED } from "~/features/dungeon/seed";
 import { JOIN_GAME_PATH } from "~/features/player/lobbyClosure";
-import type {
-  Direction,
-  DungeonPresence,
-  EnemyKindName,
-  Position,
-} from "~/features/dungeon/types";
+import type { Direction, EnemyKindName, Position } from "~/features/dungeon/types";
 import type { HeroSheet } from "~/features/player/types";
 import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
 import { PlayerHubClient, playerHubUrl } from "~/features/player/api/playerHub";
@@ -32,7 +25,6 @@ import HeroInventoryModal from "~/features/reward/components/HeroInventoryModal.
 import MarketplaceModal from "~/features/reward/components/MarketplaceModal.vue";
 import { useMarketplace } from "~/features/reward/composables/useMarketplace";
 import type { InventoryItem } from "~/features/reward/types";
-import AudioMuteToggle from "~/shared/audio/AudioMuteToggle.vue";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
 import { ModalSize } from "~/shared/ui/UiModal.vue";
 
@@ -46,7 +38,7 @@ const config = useRuntimeConfig();
 const leaveOpen = ref(false);
 const leaving = ref(false);
 const leaveError = ref("");
-const leaveButton = ref<{ $el: HTMLElement } | null>(null);
+const hud = ref<{ focusLeave: () => void } | null>(null);
 const keepPlayingButton = ref<{ $el: HTMLElement } | null>(null);
 // ADR-FE-016: the explorer decides which cue plays; the page wires the sound.
 const dungeonAudio = useDungeonAudio();
@@ -83,6 +75,7 @@ const {
   currentRoom,
   currentCorridor,
   floorBossDefeated,
+  isGhost,
   mobs,
   dyingMobs,
   openableChest,
@@ -98,12 +91,6 @@ const {
 const selfPlayerId = computed(() =>
   typeof route.query.playerId === "string" ? route.query.playerId : null,
 );
-const presenceLabels: Record<DungeonPresence, string> = {
-  connected: "here",
-  disconnected: "connection lost",
-  absent: "away — the party goes on",
-  notJoined: "not arrived yet",
-};
 
 const mustAbandon = computed(
   () => run.value?.status === "active" && Boolean(run.value.heroes?.length),
@@ -154,7 +141,7 @@ async function openLeave(): Promise<void> {
 function closeLeave(): void {
   if (leaving.value) return;
   leaveOpen.value = false;
-  leaveButton.value?.$el.focus();
+  hud.value?.focusLeave();
 }
 
 async function abandonRun(): Promise<void> {
@@ -193,13 +180,11 @@ const leftCombatId = computed(() => {
 /**
  * A contact opened a fight: once Combat confirms it, the fight screen takes over, and
  * comes back here when it is over. A reload in mid-fight lands here again and goes back
- * to the same fight: the run snapshot carries its id.
+ * to the same fight: the run snapshot carries its id. A player whose hero is a ghost goes
+ * too, to watch it.
  */
 watch(
-  () =>
-    !ownHero.value?.ghost && encounter.value?.status === "active"
-      ? encounter.value.combatId
-      : null,
+  () => (encounter.value?.status === "active" ? encounter.value.combatId : null),
   (combatId) => {
     if (!combatId || combatId === leftCombatId.value) return;
     const back = `/dungeon/${encodeURIComponent(String(route.params.runId))}`;
@@ -340,12 +325,29 @@ onBeforeUnmount(() => {
   dungeonAudio.stopAmbience();
 });
 
-const canMove = createCooldown(MOVE_COOLDOWN_MS);
+/** From the keyboard as from the on-screen pad. A step is dropped while a dialog is open. */
+const walk = useHeldMove(
+  (direction) => controlsBlocked.value || explorer.move(direction),
+);
 
-/** One move per slide, from the keyboard as from the on-screen pad. */
-function move(direction: Direction) {
-  if (!controlsBlocked.value && canMove()) explorer.move(direction);
+function tap(direction: Direction) {
+  walk.press(direction);
+  walk.release(direction);
 }
+
+function onKeyup(event: KeyboardEvent) {
+  const direction = directionForKey(event.code);
+  if (direction) walk.release(direction);
+}
+// On the window: the key may go up once the focus has left the board.
+onMounted(() => {
+  window.addEventListener("keyup", onKeyup);
+  window.addEventListener("blur", walk.stop);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("keyup", onKeyup);
+  window.removeEventListener("blur", walk.stop);
+});
 
 function spawnAt(position: Position) {
   if (isSandbox.value && !controlsBlocked.value)
@@ -375,7 +377,7 @@ function onKeydown(event: KeyboardEvent) {
   const direction = directionForKey(event.code);
   if (!direction) return;
   event.preventDefault();
-  move(direction);
+  walk.press(direction);
 }
 
 async function copyShareLink() {
@@ -424,6 +426,7 @@ async function copyShareLink() {
           :hero="hero"
           :teammates="teammates"
           :facing="facing"
+          :ghost="isGhost"
           :appearance="appearance"
           :revealed="revealed"
           :reveal-version="revealVersion"
@@ -453,82 +456,46 @@ async function copyShareLink() {
         </label>
       </fieldset>
 
-      <header class="dungeon-page__panel dungeon-page__hud">
-        <h1 class="dungeon-page__title">
-          Floor {{ run.currentFloor + 1
-          }}<span v-if="run.floorCount > 1"> / {{ run.floorCount }}</span>
-        </h1>
-        <dl class="dungeon-page__facts">
-          <div>
-            <dt>Turn</dt>
-            <dd>{{ run.turn }}</dd>
-          </div>
-          <div>
-            <dt>Rooms</dt>
-            <dd>{{ visitedRoomIds.length }} / {{ loaded.floor.rooms.length }}</dd>
-          </div>
-        </dl>
-        <!-- The page is mounted again on the way back from a fight: so is the XP. Only a
-             won fight gives XP: a lost run has none to wait for. -->
-        <SelectedHeroXp
-          :after-combat="isLost ? null : leftCombatId"
-          :inventory-link="false"
-          @selected="selectedHeroId = $event"
-        />
-        <HeroGauges
-          v-if="ownHero"
-          :key="ownHero.heroId"
-          :hero="ownHero"
-          @sheet="heroSheet = $event"
-        />
-        <div class="dungeon-page__links">
-          <AudioMuteToggle />
-          <UiButton
+      <DungeonHud
+        ref="hud"
+        class="dungeon-page__hud"
+        :floor="run.currentFloor + 1"
+        :floor-count="run.floorCount"
+        :turn="run.turn"
+        :rooms-visited="visitedRoomIds.length"
+        :rooms-total="loaded.floor.rooms.length"
+        :party="party"
+        :self-player-id="selfPlayerId"
+        :has-hero="Boolean(ownHero)"
+        :can-browse="canBrowse"
+        :copied="copied"
+        :must-abandon="mustAbandon"
+        @inventory="openInventory"
+        @marketplace="marketplace.open"
+        @share="copyShareLink"
+        @leave="openLeave"
+      >
+        <template #hero>
+          <!-- The page is mounted again on the way back from a fight: so is the XP. Only
+               a won fight gives XP: a lost run has none to wait for. -->
+          <SelectedHeroXp
+            :after-combat="isLost || isGhost ? null : leftCombatId"
+            :inventory-link="false"
+            @selected="selectedHeroId = $event"
+          />
+          <HeroGauges
             v-if="ownHero"
-            :variant="ButtonVariant.GHOST"
-            :size="ButtonSize.SM"
-            :disabled="!canBrowse"
-            aria-haspopup="dialog"
-            aria-keyshortcuts="I"
-            title="Inventory (I)"
-            @click="openInventory"
-          >
-            Inventory
-          </UiButton>
-          <UiButton
-            :variant="ButtonVariant.GHOST"
-            :size="ButtonSize.SM"
-            :disabled="!canBrowse"
-            aria-haspopup="dialog"
-            aria-keyshortcuts="B"
-            title="Marketplace (B)"
-            @click="marketplace.open"
-          >
-            Marketplace
-          </UiButton>
-          <UiButton
-            :variant="ButtonVariant.GHOST"
-            :size="ButtonSize.SM"
-            @click="copyShareLink"
-          >
-            {{ copied ? "Link copied" : "Share" }}
-          </UiButton>
-          <UiButton
-            v-if="mustAbandon"
-            ref="leaveButton"
-            :variant="ButtonVariant.GHOST"
-            :size="ButtonSize.SM"
-            @click="openLeave"
-          >
-            Leave
-          </UiButton>
-          <NuxtLink v-else to="/players/play" class="dungeon-page__leave"
-            >Leave</NuxtLink
-          >
-        </div>
-      </header>
+            :key="ownHero.heroId"
+            :hero="ownHero"
+            @sheet="heroSheet = $event"
+          />
+        </template>
+      </DungeonHud>
 
       <aside class="dungeon-page__panel dungeon-page__map" aria-label="Map">
+        <p class="dungeon-page__map-title" aria-hidden="true">
+          <UiPixelIcon name="map" /> Map
+        </p>
         <DungeonMinimap
           :rooms="loaded.floor.rooms"
           :visited-room-ids="visitedRoomIds"
@@ -546,35 +513,17 @@ async function copyShareLink() {
         >
           Victory! The final boss is defeated.
         </output>
-        <section
-          v-if="party.length > 1"
-          class="dungeon-page__panel dungeon-page__party"
-          aria-label="Party"
-        >
-          <ul>
-            <li
-              v-for="(member, index) in party"
-              :key="member.playerId"
-              :class="`dungeon-page__member--${member.presence}`"
-            >
-              <span class="dungeon-page__presence-dot" aria-hidden="true" />
-              Member {{ index + 1
-              }}{{ member.playerId === selfPlayerId ? " (you)" : "" }}:
-              {{ presenceLabels[member.presence] }}
-            </li>
-          </ul>
-        </section>
         <div v-if="notice" class="dungeon-page__panel dungeon-page__notice">
           <output aria-label="Reconnection notice" aria-live="polite">{{
             notice
           }}</output>
-          <button
-            type="button"
-            class="dungeon-page__retry"
+          <UiButton
+            :variant="ButtonVariant.GHOST"
+            :size="ButtonSize.SM"
             @click="explorer.dismissNotice"
           >
             OK
-          </button>
+          </UiButton>
         </div>
         <p
           v-if="errorMessage"
@@ -598,22 +547,21 @@ async function copyShareLink() {
           aria-live="polite"
         >
           <p>{{ encounterMessage }}</p>
-          <button
+          <UiButton
             v-if="encounter?.status === 'failed'"
-            type="button"
-            class="dungeon-page__retry"
-            :disabled="explorer.isRetrying.value"
+            :size="ButtonSize.SM"
+            :busy="explorer.isRetrying.value"
             @click="explorer.retryFight"
           >
             Retry
-          </button>
+          </UiButton>
         </div>
       </div>
 
       <DungeonControls
         class="dungeon-page__pad"
         :disabled="controlsBlocked"
-        @move="move"
+        @move="tap"
       />
 
       <p id="dungeon-help" class="visually-hidden">
@@ -644,13 +592,7 @@ async function copyShareLink() {
             }}
             This exploration is over.
           </p>
-          <NuxtLink
-            ref="defeatContinue"
-            to="/players/play"
-            class="dungeon-page__defeat-link"
-          >
-            Back to the lobby
-          </NuxtLink>
+          <UiButton ref="defeatContinue" to="/players/play">Back to the lobby</UiButton>
         </div>
       </div>
 
@@ -716,118 +658,6 @@ async function copyShareLink() {
 </template>
 
 <style scoped lang="scss">
-.dungeon-page__leave-copy {
-  color: var(--color-text-primary);
-}
-
-.dungeon-page__defeat {
-  position: absolute;
-  z-index: calc(var(--z-overlay) + 1);
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgb(0 0 0 / 60%);
-}
-
-.dungeon-page__defeat-card {
-  display: grid;
-  gap: var(--space-3);
-  justify-items: center;
-  padding: var(--space-6) var(--space-7);
-  border: 3px solid var(--palette-parchment-700);
-  border-radius: 18px;
-  background: var(--palette-parchment-300);
-  color: var(--palette-charcoal-700);
-  font-family: var(--font-family-display);
-  text-align: center;
-
-  h1 {
-    margin: 0;
-    font-size: 2.5rem;
-    color: var(--palette-blood-600);
-  }
-
-  p {
-    margin: 0;
-  }
-}
-
-.dungeon-page__defeat-link {
-  padding: var(--space-2) var(--space-5);
-  border: 2px solid var(--palette-charcoal-700);
-  border-radius: 10px;
-  background: #fff;
-  color: inherit;
-  font-weight: 700;
-  text-decoration: none;
-
-  &:focus-visible {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 2px;
-  }
-}
-
-.dungeon-page__no-combat {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
-.dungeon-page__encounter,
-.dungeon-page__notice {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-
-  p {
-    margin: 0;
-  }
-}
-
-.dungeon-page__party ul {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dungeon-page__presence-dot {
-  display: inline-block;
-  width: 0.6em;
-  height: 0.6em;
-  margin-right: var(--space-1);
-  border-radius: 50%;
-  background: currentcolor;
-}
-
-// The colour only repeats the text label (ADR-FE-015).
-.dungeon-page__member--connected .dungeon-page__presence-dot {
-  background: var(--color-success);
-}
-
-.dungeon-page__member--disconnected .dungeon-page__presence-dot {
-  background: var(--color-accent);
-}
-
-.dungeon-page__member--absent .dungeon-page__presence-dot,
-.dungeon-page__member--notJoined .dungeon-page__presence-dot {
-  background: var(--color-text-muted);
-}
-
-.dungeon-page__retry {
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-md);
-  background-color: var(--color-surface-raised);
-  color: var(--color-text-primary);
-  cursor: pointer;
-
-  &:focus-visible {
-    outline: 2px solid var(--color-focus-ring);
-    outline-offset: 2px;
-  }
-}
-
 .dungeon-page {
   position: absolute;
   inset: 0;
@@ -846,112 +676,68 @@ async function copyShareLink() {
     }
   }
 
-  // Overlays float over the board, which stays visible around them.
+  // Overlays float over the board, which stays visible around them: the night surface of
+  // the menus in a notched pixel frame.
   &__panel {
     position: absolute;
     z-index: var(--z-overlay);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    background-color: color-mix(in srgb, var(--color-surface-raised) 82%, transparent);
-    box-shadow: var(--shadow-md);
-    backdrop-filter: blur(4px);
-  }
-
-  &__hud {
-    top: var(--space-4);
-    left: var(--space-4);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3) var(--space-5);
-    max-inline-size: calc(100% - 2 * var(--space-4));
-    @media (max-width: 480px) {
-      padding: var(--space-2);
-      gap: var(--space-2);
-    }
-  }
-
-  &__title {
     margin: 0;
-    font-size: var(--font-size-lg);
-    white-space: nowrap;
-  }
+    padding: var(--space-2) var(--space-3);
+    background-color: color-mix(in srgb, var(--color-surface-base) 90%, transparent);
+    box-shadow: var(--frame-strong), var(--shadow-md);
 
-  &__facts {
-    display: flex;
-    gap: var(--space-4);
-    margin: 0;
-
-    dt {
-      font-size: var(--font-size-xs);
-      color: var(--color-text-muted);
-      text-transform: uppercase;
-    }
-
-    dd {
-      margin: 0;
-      font-variant-numeric: tabular-nums;
+    @include bp.from("md") {
+      padding: var(--space-3) var(--space-4);
     }
   }
 
-  &__links {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-    @media (max-width: 480px) {
-      gap: var(--space-1);
-    }
-  }
-
-  &__leave {
-    font-size: var(--font-size-sm);
-  }
-
+  // ---- Map: bottom left on a phone, top right from a tablet up ------------------------
   &__map {
-    top: var(--space-4);
-    right: var(--space-4);
+    bottom: calc(var(--space-2) + var(--pixel));
+    left: calc(var(--space-2) + var(--pixel));
     display: grid;
-    place-items: center;
-    min-inline-size: 7rem;
-    min-block-size: 5rem;
-
-    // On a narrow screen the HUD, XP included, takes the top: the map goes below it.
-    @media (max-width: 1100px) {
-      top: auto;
-      bottom: var(--space-4);
-      left: var(--space-4);
-      right: auto;
-    }
-  }
-  &__sandbox {
-    top: 50%;
-    left: var(--space-4);
-    display: flex;
-    flex-direction: column;
     gap: var(--space-2);
-    margin: 0;
-    translate: 0 -50%;
+    justify-items: center;
+    min-inline-size: 6rem;
+    max-inline-size: calc(100% - 12rem);
+    padding: var(--space-2);
+    --cell-size: 0.625rem;
 
-    legend {
-      float: left;
-      margin-block-end: var(--space-2);
-      font-size: var(--font-size-sm);
-      font-weight: 600;
-    }
-
-    label {
-      display: flex;
-      gap: var(--space-2);
-      text-transform: capitalize;
+    @include bp.from("md") {
+      top: calc(var(--space-4) + var(--pixel));
+      right: calc(var(--space-4) + var(--pixel));
+      bottom: auto;
+      left: auto;
+      min-inline-size: 9rem;
+      max-inline-size: 22rem;
+      padding: var(--space-3);
+      --cell-size: 1rem;
     }
   }
 
+  &__map-title {
+    display: none;
+
+    @include bp.from("md") {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      justify-self: stretch;
+      margin: 0;
+      padding-block-end: var(--space-2);
+      border-block-end: var(--pixel) solid var(--color-border-subtle);
+      color: var(--color-text-muted);
+      font-family: var(--font-family-display);
+      font-size: 1.125rem;
+      line-height: 1;
+    }
+  }
+
+  // ---- Messages: centred, above the pad and the map ------------------------------------
   &__actions {
     position: absolute;
     z-index: var(--z-overlay);
-    bottom: var(--space-6);
+    bottom: 11.5rem;
     left: 50%;
     display: flex;
     flex-direction: column;
@@ -961,6 +747,11 @@ async function copyShareLink() {
     inline-size: max-content;
     max-inline-size: calc(100% - 2 * var(--space-4));
 
+    @include bp.from("lg") {
+      bottom: var(--space-6);
+      max-inline-size: min(36rem, calc(100% - 2 * var(--space-4)));
+    }
+
     > .dungeon-page__panel {
       position: static;
     }
@@ -968,26 +759,69 @@ async function copyShareLink() {
 
   &__victory {
     display: block;
-    margin: 0;
-    color: var(--color-accent);
-    font-weight: 600;
+    color: var(--color-text-highlight);
+    font-family: var(--font-family-display);
+    font-size: var(--font-size-lg);
+    box-shadow: var(--frame-accent), var(--shadow-md);
   }
 
   &__error {
-    margin: 0;
     color: var(--color-danger);
     font-size: var(--font-size-sm);
+    box-shadow: var(--frame-danger), var(--shadow-md);
+  }
+
+  &__no-combat {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__encounter,
+  &__notice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__encounter {
+    box-shadow: var(--frame-accent), var(--shadow-md);
   }
 
   // The directional pad is for touch screens: with a mouse, the keyboard plays.
   &__pad {
     position: absolute;
     z-index: var(--z-overlay);
-    right: var(--space-4);
-    bottom: var(--space-4);
+    right: var(--space-3);
+    bottom: var(--space-3);
 
     @media (hover: hover) and (pointer: fine) {
       display: none;
+    }
+  }
+
+  &__sandbox {
+    top: 50%;
+    left: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    translate: 0 -50%;
+
+    legend {
+      float: left;
+      margin-block-end: var(--space-2);
+      font-size: var(--font-size-sm);
+      font-weight: var(--font-weight-bold);
+    }
+
+    label {
+      display: flex;
+      gap: var(--space-2);
+      text-transform: capitalize;
     }
   }
 
@@ -998,6 +832,50 @@ async function copyShareLink() {
     margin: 0;
     translate: -50% -50%;
     color: var(--color-text-muted);
+    font-family: var(--font-family-display);
+    font-size: var(--font-size-lg);
+  }
+
+  &__leave-copy {
+    margin: 0;
+    color: var(--color-text-primary);
+  }
+
+  // ---- End of the run: the dialog of the menus, in the frame of danger ----------------
+  &__defeat {
+    position: absolute;
+    z-index: calc(var(--z-overlay) + 1);
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: var(--space-4);
+    background: rgb(16 13 20 / 72%);
+  }
+
+  &__defeat-card {
+    display: grid;
+    gap: var(--space-4);
+    justify-items: center;
+    max-inline-size: 28rem;
+    padding: var(--space-6) var(--space-5) var(--space-5);
+    background: var(--color-surface-raised);
+    box-shadow: var(--frame-danger), var(--shadow-lg);
+    color: var(--color-text-muted);
+    text-align: center;
+
+    @include bp.from("md") {
+      padding: var(--space-6) var(--space-7) var(--space-5);
+    }
+
+    h1 {
+      margin: 0;
+      color: var(--color-danger);
+      font-size: var(--font-size-2xl);
+    }
+
+    p {
+      margin: 0;
+    }
   }
 }
 </style>

@@ -198,6 +198,7 @@ export function useDungeonExplorer(
   let generation = 0;
   let bumpCount = 0;
   let isFighting = false;
+  let answerPending = false;
   let chestRequestGeneration = 0;
   /** One per opening, kept for its retries: the server answers the same loot again. */
   let chestCommandId: string | null = null;
@@ -219,8 +220,13 @@ export function useDungeonExplorer(
     floor.value ? corridorAt(floor.value, hero.value) : undefined,
   );
   const floorBossDefeated = computed(() => run.value?.floorBossDefeated ?? false);
+  /**
+   * The hero of this player is knocked out: it walks as a ghost. It sees neither the mobs nor
+   * anything the living heroes have not revealed, so that it cannot scout for them.
+   */
+  const isGhost = computed(() => ownState.value?.ghost === true);
   /** Where the server last saw the mobs: they move on its turn, not on the prediction. */
-  const mobs = computed(() => run.value?.mobs ?? []);
+  const mobs = computed(() => (isGhost.value ? [] : (run.value?.mobs ?? [])));
   /** Mobs the last turn killed: they slide to where they fell, then fade out. */
   const dyingMobs = shallowRef<MobState[]>([]);
   /** The fight in progress, or the one settled this turn (shown once). */
@@ -242,7 +248,7 @@ export function useDungeonExplorer(
     () =>
       disposed ||
       chestLoot.value !== null ||
-      (inCombat.value && !ownState.value?.ghost) ||
+      inCombat.value ||
       runOver.value ||
       Boolean(ownState.value?.atGate),
   );
@@ -253,7 +259,7 @@ export function useDungeonExplorer(
     (next, previous) => {
       if (!next || !previous || next.turn === previous.turn) return;
       const killed = next.killedMobs;
-      if (killed.length === 0) return;
+      if (killed.length === 0 || isGhost.value) return;
       dyingMobs.value = [...dyingMobs.value, ...killed];
       setTimeout(() => {
         dyingMobs.value = dyingMobs.value.filter((mob) => !killed.includes(mob));
@@ -283,7 +289,7 @@ export function useDungeonExplorer(
     if (
       state?.status !== "active" ||
       !current ||
-      ownState.value?.ghost ||
+      isGhost.value ||
       ownState.value?.atGate
     )
       return null;
@@ -362,6 +368,7 @@ export function useDungeonExplorer(
 
     const previousRoom = roomAt(current, hero.value);
     hero.value = position;
+    if (isGhost.value) return;
     if (reveal(current, revealed.value, position)) revealVersion.value++;
 
     const room = roomAt(current, position);
@@ -406,13 +413,16 @@ export function useDungeonExplorer(
     return false;
   }
 
-  function move(direction: Direction): void {
+  /** @returns false when the step cannot be taken yet: the caller may try it again. */
+  function move(direction: Direction): boolean {
     const current = floor.value;
     const state = run.value;
-    if (!current || state?.status !== "active") return;
-    if (movementBlocked.value) return;
-    if (pendingMoves.value >= MAX_PENDING_MOVES) return;
-    if (dyingMobs.value.length > 0) return;
+    if (!current || state?.status !== "active") return true;
+    if (movementBlocked.value) return true;
+    if (pendingMoves.value >= MAX_PENDING_MOVES) return false;
+    // After a contact or the gate, only the answer says where the hero stands.
+    if (answerPending) return false;
+    if (dyingMobs.value.length > 0) return false;
 
     facing.value = direction;
     const target = step(hero.value, direction);
@@ -422,14 +432,14 @@ export function useDungeonExplorer(
       // With Combat, the server opens the boss fight on the move; else the stand-in.
       if (combatEnabled.value) sendContact(direction);
       else void fightBoss();
-      return;
+      return true;
     }
     if (goesDown(current, target, state.floorBossDefeated)) {
       void goDown(direction);
-      return;
+      return true;
     }
 
-    if (stepRefused(current, target, direction)) return;
+    if (stepRefused(current, target, direction)) return true;
 
     placeHero(target);
     sound.play("step");
@@ -464,6 +474,7 @@ export function useDungeonExplorer(
         flushBroadcast();
       }
     });
+    return true;
   }
 
   /**
@@ -471,6 +482,7 @@ export function useDungeonExplorer(
    * server opens the fight, so nothing is predicted here.
    */
   function sendContact(direction: Direction): void {
+    answerPending = true;
     pendingMoves.value++;
     const moveGeneration = generation;
     queue = queue.then(async () => {
@@ -482,6 +494,7 @@ export function useDungeonExplorer(
       } catch (error) {
         await resynchronise(error);
       } finally {
+        answerPending = false;
         pendingMoves.value--;
         flushBroadcast();
       }
@@ -541,6 +554,7 @@ export function useDungeonExplorer(
   /** Through the open gate: the next floor, down the ladder in the middle of its start room. */
   async function goDown(direction: Direction): Promise<void> {
     const moveGeneration = generation;
+    answerPending = true;
     pendingMoves.value++;
     try {
       await queue;
@@ -557,6 +571,7 @@ export function useDungeonExplorer(
     } catch (error) {
       await resynchronise(error);
     } finally {
+      answerPending = false;
       pendingMoves.value--;
       flushBroadcast();
     }
@@ -988,6 +1003,7 @@ export function useDungeonExplorer(
     currentRoom,
     currentCorridor,
     floorBossDefeated,
+    isGhost,
     mobs,
     dyingMobs,
     canFightBoss,

@@ -54,18 +54,17 @@ const turnsLeft = (turns: number) => `${turns} ${turns === 1 ? "turn" : "turns"}
     align-items: baseline;
     gap: var(--space-1);
     padding: 0 var(--space-2);
-    border: 1px solid currentcolor;
-    border-radius: var(--radius-pill);
-    background: #fff;
-    color: var(--palette-charcoal-700);
+    background: var(--color-surface-sunken);
+    box-shadow: 0 0 0 1px currentcolor;
+    color: var(--color-text-muted);
     font-size: var(--font-size-xs);
 
     &--buff {
-      color: #1f6b3a;
+      color: var(--color-success);
     }
 
     &--debuff {
-      color: var(--palette-blood-600);
+      color: var(--color-danger);
     }
   }
 }
