@@ -187,8 +187,8 @@ function act(item: InventoryItem) {
     <p
       v-if="status === InventoryLoadStatus.LOADING"
       class="hero-inventory__status"
-      role="status"
       aria-live="polite"
+      aria-atomic="true"
     >
       Opening the bag…
     </p>
