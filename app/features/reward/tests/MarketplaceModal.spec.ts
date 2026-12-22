@@ -55,7 +55,9 @@ describe("MarketplaceModal", () => {
       expect(wrapper.get("li").text()).toContain("Iron sword");
     }
     await wrapper.get("input").setValue("boots");
-    expect(wrapper.get('[role="status"]').text()).toContain("No matching listings");
+    expect(wrapper.get('[aria-live="polite"]').text()).toContain(
+      "No matching listings",
+    );
     await wrapper.get("input").setValue("");
     await wrapper.get("select").setValue("asc");
     expect(wrapper.get("h3").text()).toBe("Amber ring");
@@ -68,10 +70,10 @@ describe("MarketplaceModal", () => {
 
   it("distinguishes loading, empty and failure states and supports retry", async () => {
     const wrapper = mountModal("loading");
-    expect(wrapper.get('[role="status"]').text()).toContain("Loading");
+    expect(wrapper.get('[aria-live="polite"]').text()).toContain("Loading");
     expect(wrapper.get("footer button").attributes("disabled")).toBeDefined();
     await wrapper.setProps({ status: "ready" });
-    expect(wrapper.get('[role="status"]').text()).toContain("No active listings");
+    expect(wrapper.get('[aria-live="polite"]').text()).toContain("No active listings");
     await wrapper.setProps({ status: "error" });
     expect(wrapper.get('[role="alert"]').text()).toContain("could not be loaded");
     await wrapper.get("footer button").trigger("click");
