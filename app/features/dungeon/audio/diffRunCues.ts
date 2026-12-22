@@ -14,7 +14,7 @@ export function diffRunCues(
   next: DungeonRunResponse | null,
 ): DungeonCue[] {
   // The first snapshot of a session has nothing to compare with: silence.
-  if (!previous || previous.id !== next?.id) return [];
+  if (!next || previous?.id !== next.id) return [];
 
   if (previous.status === "active" && next.status === "won") return ["victory"];
 
