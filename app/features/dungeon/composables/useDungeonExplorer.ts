@@ -72,14 +72,14 @@ export const CHEST_REQUEST_TIMEOUT_MS = 15_000;
 export const DRINK_REQUEST_TIMEOUT_MS = 15_000;
 
 /** The refusals that prove the command did nothing. After anything else, it may have. */
-const CERTAIN_REFUSALS = [
+const CERTAIN_REFUSALS = new Set([
   "validation",
   "forbidden",
   "notFound",
   "conflict",
   "inCombat",
   "refused",
-];
+]);
 
 interface PotionDrink {
   runId: string;
@@ -785,7 +785,7 @@ export function useDungeonExplorer(
       // Not awaited: a stalled hub must not hold up the movement queue.
       void refresh();
       const code = error instanceof DungeonCommandRefusedError ? error.code : undefined;
-      const certain = code != null && CERTAIN_REFUSALS.includes(code);
+      const certain = code != null && CERTAIN_REFUSALS.has(code);
       // `inCombat` and the like say nothing of an earlier attempt: its id is still needed.
       if (code === "refused" || (certain && !drinks.get(key)?.uncertain))
         drinks.delete(key);
