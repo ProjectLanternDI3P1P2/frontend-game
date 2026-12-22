@@ -118,26 +118,23 @@ export interface GatewayClientOptions {
   retry?: GatewayRetryOptions | false;
 }
 
+/** What a shortcut method leaves to the caller. */
+type GatewayRequestOptions = Omit<GatewayRequest, "path" | "method" | "body">;
+
 export interface GatewayClient {
   request: <TResponse>(req: GatewayRequest) => Promise<TResponse>;
-  get: <TResponse>(
-    path: string,
-    req?: Omit<GatewayRequest, "path" | "method" | "body">,
-  ) => Promise<TResponse>;
+  get: <TResponse>(path: string, req?: GatewayRequestOptions) => Promise<TResponse>;
   post: <TResponse>(
     path: string,
     body?: unknown,
-    req?: Omit<GatewayRequest, "path" | "method" | "body">,
+    req?: GatewayRequestOptions,
   ) => Promise<TResponse>;
   put: <TResponse>(
     path: string,
     body?: unknown,
-    req?: Omit<GatewayRequest, "path" | "method" | "body">,
+    req?: GatewayRequestOptions,
   ) => Promise<TResponse>;
-  delete: <TResponse>(
-    path: string,
-    req?: Omit<GatewayRequest, "path" | "method" | "body">,
-  ) => Promise<TResponse>;
+  delete: <TResponse>(path: string, req?: GatewayRequestOptions) => Promise<TResponse>;
 }
 
 function defaultCorrelationId(): string {
