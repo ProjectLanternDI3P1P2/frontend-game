@@ -74,7 +74,9 @@ export interface HeroAppearance {
 }
 
 /** The class and look of a hero as Dungeon passes them on: codes of another service, unchecked. */
-type ReceivedLook = Partial<Record<keyof PlayerHeroAppearance | "classCode", unknown>>;
+interface ReceivedLook extends Partial<Record<keyof PlayerHeroAppearance, unknown>> {
+  classCode?: unknown;
+}
 
 /**
  * The hero of a run as the fights draw it (`heroCombatPieces`): the skin and hair chosen in
