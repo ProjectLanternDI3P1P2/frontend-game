@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Name, XP and inventory link of the hero selected in the roster, read again on each page
- * change and when the hero sheet renames or (de)selects a hero. Shows nothing without a selected hero, or when one of the two requests fails.
+ * change and when the hero sheet renames or (de)selects a hero. Shows nothing without a
+ * selected hero, or when one of the two requests fails.
  */
 import { usePlayerApi } from "../api/playerApi";
 import { useHeroProgress } from "../composables/useHeroProgress";

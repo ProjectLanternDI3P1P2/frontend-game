@@ -81,19 +81,17 @@ async function save() {
     @update:model-value="close"
   >
     <form class="hero-rename" @submit.prevent="save">
-      <fieldset class="hero-rename__field" :disabled="saving">
-        <PlayerValidatedInput
-          id="hero-rename-name"
-          :model-value="name"
-          label="Hero name"
-          :rules="HERO_NAME_RULES"
-          hint="3 to 24 letters, spaces and hyphens allowed."
-          :server-error="error"
-          :max-length="24"
-          required
-          @update:model-value="updateName"
-        />
-      </fieldset>
+      <PlayerValidatedInput
+        id="hero-rename-name"
+        :model-value="name"
+        label="Hero name"
+        :rules="HERO_NAME_RULES"
+        hint="3 to 24 letters, spaces and hyphens allowed."
+        :server-error="error"
+        :max-length="24"
+        required
+        @update:model-value="updateName"
+      />
 
       <footer class="hero-rename__actions">
         <UiButton :variant="ButtonVariant.GHOST" :disabled="saving" @click="close"
@@ -111,13 +109,6 @@ async function save() {
 .hero-rename {
   display: grid;
   gap: var(--space-5);
-
-  &__field {
-    min-width: 0;
-    margin: 0;
-    border: 0;
-    padding: 0;
-  }
 
   &__actions {
     display: flex;
