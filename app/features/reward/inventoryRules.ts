@@ -254,7 +254,8 @@ export function effectLabel(effect: InventoryItemEffect): string | null {
   const label = EFFECT_LABELS[effect.effect];
   if (!label) return null;
   const turns = effect.durationTurns;
-  const duration = turns > 0 ? ` for ${turns} turn${turns === 1 ? "" : "s"}` : "";
+  const unit = turns === 1 ? "turn" : "turns";
+  const duration = turns > 0 ? ` for ${turns} ${unit}` : "";
   return (
     label(`${effect.value}${effect.valueType === "PERCENT" ? "%" : ""}`) + duration
   );

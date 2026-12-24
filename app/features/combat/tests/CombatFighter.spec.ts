@@ -129,13 +129,17 @@ describe("CombatFighter", () => {
       mountFighter(...args)
         .findAll(".combat-fighter__odd")
         .map((badge) => badge.text());
+    const spokenOdds = (...args: Parameters<typeof mountFighter>) =>
+      mountFighter(...args)
+        .get(".combat-fighter__label .visually-hidden")
+        .text();
 
     it("shows both over a monster, critical first, and says them in words", () => {
       const odds = mountFighter("Monster", both).get(".combat-fighter__odds");
 
       expect(badges("Monster", both)).toEqual(["15%", "8%"]);
-      expect(odds.attributes("role")).toBe("img");
-      expect(odds.attributes("aria-label")).toBe("Critical 15%, dodge 8%");
+      expect(odds.attributes("aria-hidden")).toBe("true");
+      expect(spokenOdds("Monster", both)).toBe("Critical 15%, dodge 8%");
     });
 
     it.each([
@@ -145,11 +149,7 @@ describe("CombatFighter", () => {
       [{ heroDodgeChance: 6 }, "6%", "You dodge 6%"],
     ])("shows the only one known: %o", (known, badge, words) => {
       expect(badges("Monster", known)).toEqual([badge]);
-      expect(
-        mountFighter("Monster", known)
-          .get(".combat-fighter__odds")
-          .attributes("aria-label"),
-      ).toBe(words);
+      expect(spokenOdds("Monster", known)).toBe(words);
     });
 
     it.each([
@@ -164,12 +164,8 @@ describe("CombatFighter", () => {
     });
 
     it("adds the hero's chance to dodge a monster as a third badge", () => {
-      const odds = mountFighter("Monster", all).get(".combat-fighter__odds");
-
       expect(badges("Monster", all)).toEqual(["15%", "8%", "6%"]);
-      expect(odds.attributes("aria-label")).toBe(
-        "Critical 15%, dodge 8%, you dodge 6%",
-      );
+      expect(spokenOdds("Monster", all)).toBe("Critical 15%, dodge 8%, you dodge 6%");
     });
 
     it("shows its critical chance over a hero, for the eye only like its name", () => {
@@ -177,9 +173,7 @@ describe("CombatFighter", () => {
       const label = hero.get(".combat-fighter__label");
 
       expect(badges("Hero", { criticalChance: 10 })).toEqual(["10%"]);
-      expect(label.get(".combat-fighter__odds").attributes("aria-label")).toBe(
-        "Critical 10%",
-      );
+      expect(label.get(".visually-hidden").text()).toBe("Critical 10%");
       expect(label.attributes("aria-hidden")).toBe("true");
       expect(label.find(".combat-fighter__marker").exists()).toBe(true);
     });

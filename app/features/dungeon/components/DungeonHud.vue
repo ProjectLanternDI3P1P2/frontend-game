@@ -73,7 +73,7 @@ defineExpose({ focusLeave: () => leaveButton.value?.$el.focus() });
       </div>
 
       <section v-if="party.length > 1" class="dungeon-hud__party" aria-label="Party">
-        <ul role="list">
+        <ul>
           <li
             v-for="(member, index) in party"
             :key="member.playerId"
@@ -298,7 +298,8 @@ defineExpose({ focusLeave: () => leaveButton.value?.$el.focus() });
     margin: 0;
     padding: var(--space-2) 0 0;
     border-block-start: var(--pixel) solid var(--color-border-subtle);
-    list-style: none;
+    // Not `none`: Safari would stop announcing the list.
+    list-style-type: "";
     color: var(--color-text-muted);
     font-size: var(--font-size-xs);
   }

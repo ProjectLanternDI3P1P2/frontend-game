@@ -297,7 +297,7 @@ async function claim(): Promise<void> {
           <p v-if="interaction.result?.alreadyGenerated" class="chest-loot__recalled">
             This chest was already opened. Here is its saved loot.
           </p>
-          <ul ref="list" class="chest-loot__items" role="list" aria-label="Chest items">
+          <ul ref="list" class="chest-loot__items" aria-label="Chest items">
             <li
               v-for="(item, index) in items"
               :key="item.itemId"
@@ -565,7 +565,8 @@ $rarities: (
     gap: var(--space-3);
     margin: 0;
     padding: 0;
-    list-style: none;
+    // Not `none`: Safari would stop announcing the list.
+    list-style-type: "";
   }
 
   &__item {

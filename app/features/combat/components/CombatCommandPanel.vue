@@ -98,26 +98,33 @@ const bag = computed(() => {
           }}<span class="visually-hidden">{{ ` level ${member.level}` }}</span></span
         >
         <span class="combat-panel__bars">
-          <!-- Not <meter>: browsers paint their own green bar and ignore its content. -->
+          <!-- Browsers paint their own <meter>: it is only read out, the bar is drawn beside it. -->
+          <meter
+            class="visually-hidden"
+            :aria-label="`${member.name} health`"
+            min="0"
+            :max="member.maxHp"
+            :value="gauge(member).hp"
+          />
           <span
             class="combat-panel__bar"
             :class="'combat-panel__bar--' + hpTone(gauge(member).hp, member.maxHp)"
-            role="meter"
-            :aria-label="`${member.name} health`"
-            :aria-valuenow="gauge(member).hp"
-            aria-valuemin="0"
-            :aria-valuemax="member.maxHp"
+            aria-hidden="true"
           >
             <span :style="{ inlineSize: percent(gauge(member).hp, member.maxHp) }" />
           </span>
+          <meter
+            v-if="member.maxMana > 0"
+            class="visually-hidden"
+            :aria-label="`${member.name} mana`"
+            min="0"
+            :max="member.maxMana"
+            :value="gauge(member).mana"
+          />
           <span
             v-if="member.maxMana > 0"
             class="combat-panel__bar combat-panel__bar--mana"
-            role="meter"
-            :aria-label="`${member.name} mana`"
-            :aria-valuenow="gauge(member).mana"
-            aria-valuemin="0"
-            :aria-valuemax="member.maxMana"
+            aria-hidden="true"
           >
             <span
               :style="{ inlineSize: percent(gauge(member).mana, member.maxMana) }"
@@ -337,6 +344,7 @@ const bag = computed(() => {
   }
 
   &__bars {
+    position: relative;
     display: grid;
     gap: var(--pixel);
   }

@@ -58,17 +58,21 @@ useDialogFocus(content);
         />
         <UiSelect id="market-sort" v-model="order" label="Sort by" :options="orders" />
       </div>
-      <p v-if="status === 'loading'" role="status">Loading listings…</p>
+      <p v-if="status === 'loading'" aria-live="polite" aria-atomic="true">
+        Loading listings…
+      </p>
       <p v-else-if="status === 'error'" role="alert">
         The marketplace could not be loaded.
       </p>
-      <p v-else-if="!listings.length" role="status">No active listings available.</p>
+      <p v-else-if="!listings.length" aria-live="polite" aria-atomic="true">
+        No active listings available.
+      </p>
       <template v-else>
-        <p v-if="!results.length" role="status">
+        <p v-if="!results.length" aria-live="polite" aria-atomic="true">
           No matching listings. Try a different search.
         </p>
         <template v-else>
-          <p role="status">
+          <p aria-live="polite" aria-atomic="true">
             {{ results.length }} of {{ listings.length }} active
             {{ listings.length === 1 ? "listing" : "listings" }}
           </p>

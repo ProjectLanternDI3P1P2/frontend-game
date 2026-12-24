@@ -74,7 +74,9 @@ export interface HeroAppearance {
 }
 
 /** The class and look of a hero as Dungeon passes them on: codes of another service, unchecked. */
-type ReceivedLook = Partial<Record<keyof PlayerHeroAppearance | "classCode", unknown>>;
+interface ReceivedLook extends Partial<Record<keyof PlayerHeroAppearance, unknown>> {
+  classCode?: unknown;
+}
 
 /**
  * The hero of a run as the fights draw it (`heroCombatPieces`): the skin and hair chosen in
@@ -114,7 +116,8 @@ export function isKnownPlayerAppearance(
   if (!chosen) return false;
   const look = resolveAppearance(chosen as Partial<PlayerHeroAppearance>);
   return (
-    Object.keys(CLASS_GEAR).includes(String(chosen.classCode)) &&
+    typeof chosen.classCode === "string" &&
+    Object.keys(CLASS_GEAR).includes(chosen.classCode) &&
     // Absent from a Player or a Dungeon older than the choice: drawn as the default one.
     (chosen.gender == null || look.gender === chosen.gender) &&
     look.skinTone === chosen.skinTone &&
