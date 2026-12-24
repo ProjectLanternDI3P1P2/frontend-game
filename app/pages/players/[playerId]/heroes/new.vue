@@ -162,7 +162,7 @@ onMounted(load);
             :rules="HERO_NAME_RULES"
             hint="3 to 24 letters, spaces and hyphens allowed."
             :server-error="nameServerError"
-            placeholder="Maëlle"
+            placeholder="Select a name"
             :max-length="24"
             required
             @update:model-value="updateName"
