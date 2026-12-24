@@ -61,6 +61,15 @@ export function createPlayerApi(client: GatewayClient) {
       );
     },
 
+    /** Answers 422 for an invalid name, 400 for the name of another hero of the player. */
+    renameHero(_playerId: string, heroId: string, name: string): Promise<undefined> {
+      return client.put<undefined>(
+        `${heroesPath()}/${encodeURIComponent(heroId)}/name`,
+        { name },
+        { idempotent: true },
+      );
+    },
+
     /**
      * US-PLAYER-10. Idempotent: safe to retry after an uncertain outcome.
      * Answers 409 while the hero is playing a running dungeon.

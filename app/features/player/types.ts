@@ -31,6 +31,8 @@ export interface HeroSummary {
   name: string;
   classCode: HeroClassCode;
   level: number;
+  /** NG+ rank + 1; absent on older Player versions. */
+  dungeonLevel?: number;
   maximumHealth: number;
   /** Derived by the backend from `activeSession`: true exactly when it is set. */
   isEngagedInActiveSession: boolean;
@@ -115,6 +117,8 @@ export interface HeroSheet {
   name: string;
   classCode: HeroClassCode;
   level: number;
+  /** NG+ rank + 1; absent on older Player versions. */
+  dungeonLevel?: number;
   createdAt: string;
   attributes: HeroAttributes;
   maximumHealth: number;

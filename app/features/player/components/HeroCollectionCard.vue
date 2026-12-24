@@ -3,6 +3,8 @@ import type { HeroProgress, HeroSummary } from "../types";
 import DungeonHall from "~/components/DungeonHall.vue";
 import HeroSprite from "./HeroSprite.vue";
 import HeroXpBar from "./HeroXpBar.vue";
+import NewGamePlusBadge from "./NewGamePlusBadge.vue";
+import { newGamePlusLabel } from "../utils/newGamePlus";
 
 const props = defineProps<{
   hero: HeroSummary;
@@ -13,11 +15,16 @@ const props = defineProps<{
 
 /** The level of Leaderboard when it answered, Player's otherwise: never both. */
 const label = computed(() => {
-  const { name, level } = props.hero;
+  const { name, level, dungeonLevel } = props.hero;
   const xp = props.progress;
-  return xp
-    ? `View ${name}'s hero sheet, level ${xp.level}, ${xp.xpIntoLevel} / ${xp.xpForNextLevel} XP`
-    : `View ${name}'s hero sheet, level ${level}`;
+  return [
+    `View ${name}'s hero sheet`,
+    `level ${xp?.level ?? level}`,
+    newGamePlusLabel(dungeonLevel),
+    xp && `${xp.xpIntoLevel} / ${xp.xpForNextLevel} XP`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 });
 
 const createdAt = computed(() => {
@@ -58,7 +65,9 @@ const createdAt = computed(() => {
       {{ selected ? "Selected" : "In session" }}
     </span>
     <span class="hero-collection-card__name">{{ hero.name }}</span>
-    <span class="hero-collection-card__class">{{ hero.classCode }}</span>
+    <span class="hero-collection-card__class">
+      {{ hero.classCode }} <NewGamePlusBadge :dungeon-level="hero.dungeonLevel" />
+    </span>
     <span class="hero-collection-card__details">
       <template v-if="!progress">Level {{ hero.level }}, </template
       >{{ hero.maximumHealth }} HP

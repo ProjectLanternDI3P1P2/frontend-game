@@ -11,7 +11,9 @@ import ItemIcon from "~/features/reward/components/ItemIcon.vue";
 import { ATTRIBUTE_ICONS } from "~/features/reward/itemLooks";
 import type { InventoryItem } from "~/features/reward/types";
 import HeroDeletionModal from "~/features/player/components/HeroDeletionModal.vue";
+import HeroRenameModal from "~/features/player/components/HeroRenameModal.vue";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
+import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import { useHeroDeletion } from "~/features/player/composables/useHeroDeletion";
 import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
 import type {
@@ -36,8 +38,11 @@ const equipped = ref<InventoryItem[]>([]);
 const heroClass = ref<HeroClassOption | null>(null);
 const loading = ref(true);
 const updatingSelection = ref(false);
+const renameOpen = ref(false);
 const error = ref("");
 const { success } = useToast();
+/** Tells the site header to read the roster again. */
+const heroesVersion = useState("lantern.heroes.version", () => 0);
 const { progress, refresh: refreshProgress } = useHeroProgress();
 
 const isSelected = computed(() => heroSummary.value?.isSelected ?? false);
@@ -115,6 +120,7 @@ async function toggleSelection() {
         title: "Hero selected",
       });
     }
+    heroesVersion.value++;
     await refreshHero();
   } catch (cause) {
     error.value =
@@ -123,6 +129,18 @@ async function toggleSelection() {
         : "Unable to update hero selection.";
   } finally {
     updatingSelection.value = false;
+  }
+}
+
+async function onRenamed(name: string) {
+  error.value = "";
+  heroesVersion.value++;
+  success("Your hero is now called " + name + ".", { title: "Hero renamed" });
+  try {
+    await refreshHero();
+  } catch (cause) {
+    error.value =
+      cause instanceof GatewayError ? cause.message : "Unable to load this hero.";
   }
 }
 
@@ -148,9 +166,27 @@ onMounted(load);
 <template>
   <div class="hero-detail">
     <header class="hero-detail__header">
-      <h1>{{ hero?.name ?? "Hero" }}</h1>
+      <div class="hero-detail__name">
+        <h1>{{ hero?.name ?? "Hero" }}</h1>
+        <UiButton
+          v-if="hero"
+          :size="ButtonSize.SM"
+          :variant="ButtonVariant.GHOST"
+          @click="renameOpen = true"
+          >Rename</UiButton
+        >
+      </div>
       <NuxtLink :to="heroesPath">Back to my heroes</NuxtLink>
     </header>
+
+    <HeroRenameModal
+      v-if="hero"
+      v-model="renameOpen"
+      :player-id="playerId"
+      :hero-id="hero.id"
+      :hero-name="hero.name"
+      @renamed="onRenamed"
+    />
 
     <UiNotice v-if="error" class="hero-detail__notice" :tone="NoticeTone.DANGER">
       {{ error }}
@@ -200,7 +236,10 @@ onMounted(load);
             </div>
             <div>
               <dt>Level</dt>
-              <dd>{{ hero.level }}</dd>
+              <dd>
+                {{ hero.level }}
+                <NewGamePlusBadge :dungeon-level="hero.dungeonLevel" />
+              </dd>
             </div>
             <div>
               <dt>Health</dt>
@@ -325,6 +364,14 @@ onMounted(load);
     a {
       color: var(--color-text-muted);
     }
+  }
+
+  &__name {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
   }
 
   &__session-notice {
