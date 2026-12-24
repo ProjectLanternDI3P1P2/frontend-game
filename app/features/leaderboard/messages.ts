@@ -77,7 +77,7 @@ function labels(locale: RankingLocale) {
     account: text("Account", "Compte"),
     wallet: text("Wallet", "Portefeuille"),
     family: text("Family", "Famille"),
-    allFamilies: text("Search all families", "Recherche dans toutes les familles"),
+    allFamilies: text("Search all families", "Recherche globale"),
     noResults: text("No matches.", "Aucun résultat."),
     noHeroes: text(
       "Create a hero to start your journal.",

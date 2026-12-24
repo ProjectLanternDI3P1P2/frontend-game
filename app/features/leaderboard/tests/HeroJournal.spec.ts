@@ -148,6 +148,9 @@ describe("personal journal in the ranking HUD", () => {
     await view.get(statsButton).trigger("click");
     await flushPromises();
     expect(get.mock.lastCall?.[1].query.locale).toBe("fr");
+    expect(view.get(".journal__publication time").text()).toBe(
+      `Publication du ${displayTime(asOf, "fr-FR")}`,
+    );
     expect(view.get("#statistic-1 .statistics__reading").text()).toBe("0");
     expect(view.get("#statistic-2").text()).toContain("Portefeuille");
     expect(view.get("#statistic-2").text()).toContain("12,5 or");

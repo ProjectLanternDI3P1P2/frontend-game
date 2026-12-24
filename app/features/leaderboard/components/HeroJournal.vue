@@ -157,7 +157,7 @@ function openFamily(id: string | number, number?: number) {
       >
         <div class="journal__publication">
           <time v-if="page.asOf" :datetime="page.asOf"
-            ><span>{{ t.published }} </span>{{ displayTime(page.asOf, locale) }}</time
+            ><span>{{ t.published }}</span> {{ displayTime(page.asOf, locale) }}</time
           >
           <UiButton
             :size="ButtonSize.SM"
