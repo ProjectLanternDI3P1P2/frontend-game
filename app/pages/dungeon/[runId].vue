@@ -4,6 +4,7 @@
  * Composes the dungeon feature; holds no rule of its own.
  */
 import LeaderboardHud from "~/features/leaderboard/components/LeaderboardHud.vue";
+import { useAuth } from "~/features/auth/composables/useAuth";
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import { useDungeonAudio } from "~/features/dungeon/audio/useDungeonAudio";
 import DungeonControls from "~/features/dungeon/components/DungeonControls.vue";
@@ -36,6 +37,7 @@ useHead({ title: "Exploration" });
 const route = useRoute();
 const router = useRouter();
 const config = useRuntimeConfig();
+const { user } = useAuth();
 const leaveOpen = ref(false);
 const leaving = ref(false);
 const leaveError = ref("");
@@ -624,6 +626,8 @@ async function copyShareLink() {
 
       <LeaderboardHud
         v-if="leaderboardOpen"
+        :key="user?.id"
+        :preferred-hero-id="ownHero?.heroId"
         :public-site-url="config.public.publicSiteUrl"
         @close="closeLeaderboard"
       />

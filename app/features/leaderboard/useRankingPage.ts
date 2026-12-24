@@ -22,7 +22,7 @@ function pageCount(data?: RankingPage) {
   return Math.max(1, Math.ceil(data.totalCount / data.pageSize));
 }
 
-export function useRankingPage() {
+export function useRankingPage(visible: () => boolean) {
   const api = useLeaderboardApi();
   const query = reactive<RankingQuery>({ ...readFilters(), page: 1, search: "" });
   const page = shallowRef<RankingPage>();
@@ -70,6 +70,7 @@ export function useRankingPage() {
   async function load(refresh = false) {
     clearTimeout(timer);
     request?.abort();
+    if (!visible()) return;
     request = new AbortController();
     const { signal } = request;
     const params = { ...query };
@@ -114,6 +115,7 @@ export function useRankingPage() {
     { flush: "sync" },
   );
   watch(query, () => void load());
+  watch(visible, () => void load(true));
   onMounted(() => {
     document.addEventListener("visibilitychange", visibilityChanged);
     void load();
