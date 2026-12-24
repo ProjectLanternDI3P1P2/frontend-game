@@ -241,6 +241,11 @@ services:
       <<: [*api-environment, *grpc-environment]
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=combat;Username=combat;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
       OTEL_SERVICE_NAME: combat
+      RabbitMq__PublishBestiary: "true"
+      RabbitMq__PublishEvidence: "true"
+      RabbitMq__ConsumeCombatProofs: "true"
+      RabbitMq__DungeonAcceptanceQueueName: "combat.dungeon-acceptance"
+      RabbitMq__RewardConfirmationQueueName: "combat.reward-confirmation"
       RabbitMq__ExchangeName: combat.events
       ExternalServices__Player__IsMockFallbackEnabled: "false"
       ExternalServices__Rewards__IsMockFallbackEnabled: "false"
@@ -255,6 +260,11 @@ services:
       <<: [*api-environment, *grpc-environment]
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=reward;Username=reward;Password=${SERVICE_DB_PASSWORD:-lantern-local}"
       OTEL_SERVICE_NAME: rewards
+      RabbitMq__PublishContextFacts: "true"
+      RabbitMq__PublishInventoryFacts: "true"
+      RabbitMq__ConsumeRunClosures: "true"
+      RabbitMq__RunClosureQueueName: "reward.dungeon-run-ended"
+      RabbitMq__PublishCombatConfirmations: "true"
       RabbitMq__ConsumeAccountDeletions: "true"
       Grpc__Player__UseDevelopmentMock: "false"
       RabbitMq__ExchangeName: rewards.events
@@ -294,6 +304,8 @@ services:
       ConnectionStrings__Mongo: "mongodb://mongo:27017/?replicaSet=rs0&directConnection=true"
       PlayerApi__BaseAddress: http://player:8080
       OTEL_SERVICE_NAME: leaderboard
+      RabbitMq__ConsumeCombatAcceptances: "true"
+      RabbitMq__AcceptanceQueueName: "leaderboard.dungeon-acceptance"
       RabbitMq__UserName: lantern-leaderboard
       RabbitMq__Password: ${LEADERBOARD_RABBITMQ_PASSWORD:-lantern-leaderboard-local}
       RabbitMq__ConsumeCombatXp: "true"

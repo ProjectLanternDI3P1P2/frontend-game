@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import LeaderboardHud from "~/features/leaderboard/components/LeaderboardHud.vue";
+import { leaderboardPath } from "~/features/leaderboard/ranking";
 import { useAuth } from "~/features/auth/composables/useAuth";
 import { keycloakRedirectUrl } from "~/features/auth/keycloakRedirectUrl";
 import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
@@ -29,7 +30,7 @@ const loginFromNavigation = async () => {
 const publicNavigationItems = [
   {
     label: "Leaderboard",
-    to: `${config.public.publicSiteUrl}leaderboard`,
+    to: leaderboardPath(config.public.publicSiteUrl),
     external: true,
   },
 ];
@@ -80,6 +81,7 @@ const brandTo = computed(() => (isAuthenticated.value ? "/home" : "/auth"));
     <LeaderboardHud
       v-if="leaderboardOpen && isAuthenticated"
       :key="user?.id"
+      :public-site-url="config.public.publicSiteUrl"
       @close="leaderboardOpen = false"
     />
     <main

@@ -425,3 +425,9 @@ sur `player.events` à la file `reward.account-deleted` et crée sa file de reje
 deux files, accorder au compte RabbitMQ de Rewards la lecture de la file
 principale et appliquer la migration Rewards avant d’activer
 `RabbitMq__ConsumeAccountDeletions`.
+
+### Collecte statistique du lot E
+
+Utiliser les cinq branches du lot E ensemble. La variante de développement compile les paquets officiels depuis les dépôts voisins aux versions attendues par les consommateurs. Les fichiers Compose utilisent les liaisons RabbitMQ de GitOps pour les ouvertures et fermetures de partie, les confirmations de combat, les inventaires, les catalogues et les écritures de portefeuille. Importer les définitions de la même révision avant de produire les premiers messages. Le consommateur Leaderboard doit reconnaître les champs Protobuf 40 et 41 avant la mise en service des producteurs.
+
+Pour la variante qui restaure depuis GitHub Packages, publier d’abord les préversions référencées par les projets. Une restauration échouée doit être corrigée à la source. Les contrats compilés dans les conteneurs de développement et les paquets publiés proviennent des mêmes projets.

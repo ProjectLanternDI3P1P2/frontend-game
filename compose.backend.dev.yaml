@@ -30,6 +30,8 @@ services:
       additional_contexts:
         player-contracts: ../player-backend
         dungeon-contracts: ../dungeon-backend
+        leaderboard-contracts: ../leaderboard-backend
+        reward-contracts: ../reward-backend
   dungeon:
     extends: { file: compose.backend.yaml, service: dungeon }
     build:
@@ -61,6 +63,7 @@ services:
       additional_contexts:
         player-contracts: ../player-backend
         reward-contracts: ../reward-backend
+        dungeon-contracts: ../dungeon-backend
 
 networks:
   web:
