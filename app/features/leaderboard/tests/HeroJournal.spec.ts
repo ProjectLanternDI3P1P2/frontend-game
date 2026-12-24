@@ -26,7 +26,7 @@ const ranking = {
   pageSize: 50,
 };
 const asOf = "2026-03-26T14:00:00Z";
-const statsButton = ".ranking__views button:nth-child(2)";
+const statsButton = ".ranking__views button:nth-of-type(2)";
 const achievementsButton = ".ranking__views button:last-child";
 
 function statistics(heroId = "private-two", category = 1): StatisticsPage {
@@ -207,7 +207,7 @@ describe("personal journal in the ranking HUD", () => {
     expect(view.text()).not.toContain("Metric 0");
     expect(view.text()).toContain("On the rise");
     get.mockResolvedValueOnce(ranking);
-    await view.get(".ranking__views button:first-child").trigger("click");
+    await view.get(".ranking__views button:first-of-type").trigger("click");
     await flushPromises();
     expect(get.mock.lastCall?.[0]).toBe("leaderboard/heroes");
     expect(view.text()).not.toContain("On the rise");

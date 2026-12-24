@@ -2,7 +2,9 @@ import { ref, shallowRef, watchEffect } from "vue";
 
 // Re-run when the selected hero, view or family changes. Never keep a previous
 // publication visible or commit a late response, even if the transport ignores abort.
-export function usePrivateRead<T>(read: (signal: AbortSignal) => Promise<T>) {
+export function usePrivateRead<T>(
+  read: (signal: AbortSignal) => Promise<T> | undefined,
+) {
   const data = shallowRef<T>();
   const failed = ref(false);
   const revision = ref(0);

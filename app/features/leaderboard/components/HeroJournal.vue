@@ -4,7 +4,11 @@ import { usePlayerApi } from "~/features/player/api/playerApi";
 import UiButton, { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
 import UiInput, { InputType } from "~/shared/ui/UiInput.vue";
 import UiSelect, { type SelectOption } from "~/shared/ui/UiSelect.vue";
-import { useLeaderboardApi } from "../api/leaderboardApi";
+import {
+  useLeaderboardApi,
+  type AchievementsPage,
+  type StatisticsPage,
+} from "../api/leaderboardApi";
 import { families } from "../journal";
 import type { RankingLocale } from "../messages";
 import { displayTime, rankingLabels } from "../ranking";
@@ -52,7 +56,7 @@ const {
   data: page,
   failed,
   reload,
-} = usePrivateRead(async (signal) => {
+} = usePrivateRead<AchievementsPage | StatisticsPage>((signal) => {
   if (!hero.value) return;
   return props.view === "statistics"
     ? api.getStatistics(hero.value.id, Number(category.value), props.locale, signal)
@@ -143,7 +147,14 @@ function openFamily(id: string | number, number?: number) {
         <UiButton :size="ButtonSize.SM" @click="reload">{{ t.retry }}</UiButton>
       </p>
       <output v-else-if="!page" :aria-label="t[view]">{{ t.loadingPage }}</output>
-      <template v-else>
+      <!-- Tab reaches the native refresh button inside the scrollable results.
+           Page Up/Down then scroll the journal, including read-only lists. -->
+      <section
+        v-else
+        :key="status + search"
+        class="journal__results"
+        :aria-label="t[view]"
+      >
         <div class="journal__publication">
           <time v-if="page.asOf" :datetime="page.asOf"
             ><span>{{ t.published }} </span>{{ displayTime(page.asOf, locale) }}</time
@@ -171,7 +182,7 @@ function openFamily(id: string | number, number?: number) {
           :search="search"
           :status="status"
         />
-      </template>
+      </section>
     </template>
   </div>
 </template>
@@ -201,6 +212,29 @@ function openFamily(id: string | number, number?: number) {
 
     & > * {
       min-inline-size: 0;
+    }
+  }
+
+  &__results {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-block-size: 13rem;
+    gap: var(--space-3);
+    overflow: auto;
+    padding: var(--space-1);
+
+    > * {
+      flex: none;
+    }
+    :deep(ul) {
+      margin: 0;
+      padding: 0;
+      line-height: var(--line-height-tight);
+      // Suppress only the bullet, preserving native list semantics.
+      li::marker {
+        content: "";
+      }
     }
   }
 

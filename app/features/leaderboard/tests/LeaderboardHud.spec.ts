@@ -190,7 +190,7 @@ describe("in-game leaderboard", () => {
       "https://site.test/play/leaderboard",
     );
     expect(view.get("footer a:last-child").attributes("href")).toBe(
-      "https://site.test/play/leaderboard/statistics#achievement-title",
+      "https://site.test/play/leaderboard/statistics?section=achievements",
     );
     for (const link of view.findAll("footer a")) {
       expect(link.attributes("target")).toBe("_blank");

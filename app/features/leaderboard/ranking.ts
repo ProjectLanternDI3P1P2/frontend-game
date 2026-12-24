@@ -85,7 +85,7 @@ export function siteLinks(publicSiteUrl: string, query: RankingQuery) {
   if (!query.search && query.page > 1) params.set("page", String(query.page));
   return {
     ranking: params.size ? root + "?" + params.toString() : root,
-    achievements: root + "/statistics#achievement-title",
+    achievements: root + "/statistics?section=achievements",
   };
 }
 

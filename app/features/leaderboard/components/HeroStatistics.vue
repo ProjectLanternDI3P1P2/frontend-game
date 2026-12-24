@@ -39,15 +39,7 @@ onMounted(() => {
       >
     </div>
     <output v-if="!results.length" :aria-label="t.search">{{ t.noResults }}</output>
-    <ul
-      v-else
-      :key="search"
-      ref="list"
-      class="statistics"
-      role="list"
-      tabindex="0"
-      :aria-label="t.statistics"
-    >
+    <ul v-else ref="list" class="statistics">
       <li
         v-for="item in results"
         :id="'statistic-' + item.number"
@@ -129,12 +121,8 @@ dl div {
   font-size: var(--font-size-sm);
 }
 .statistics {
-  overflow: auto;
-  min-block-size: 11rem;
-  flex: 1;
   background: var(--color-surface-sunken);
   box-shadow: var(--frame-subtle);
-  line-height: var(--line-height-tight);
 
   li {
     padding: var(--space-3) var(--space-4);

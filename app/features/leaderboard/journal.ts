@@ -58,7 +58,7 @@ export function statisticFormatter(locale: RankingLocale) {
         });
       }
       const iso = value.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00");
-      return displayTime(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + "Z", locale);
+      return displayTime(/(?:z|[+-]\d\d:\d\d)$/i.test(iso) ? iso : iso + "Z", locale);
     }
     // PostgreSQL can serialize very small floating-point rates with an exponent.
     if (!/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(value)) return "—";

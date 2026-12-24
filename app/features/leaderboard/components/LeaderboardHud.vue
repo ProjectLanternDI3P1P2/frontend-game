@@ -95,7 +95,8 @@ onBeforeUnmount(() => dialog.value?.close());
         >{{ t.close }}</UiButton
       >
     </header>
-    <div class="ranking__views" role="group" :aria-label="t.views">
+    <fieldset class="ranking__views">
+      <legend class="visually-hidden">{{ t.views }}</legend>
       <button
         v-for="name in views"
         :key="name"
@@ -105,7 +106,7 @@ onBeforeUnmount(() => dialog.value?.close());
       >
         {{ t[name] }}
       </button>
-    </div>
+    </fieldset>
     <HeroJournal
       v-if="view !== 'ranking'"
       :view="view"
@@ -328,7 +329,10 @@ onBeforeUnmount(() => dialog.value?.close());
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     background: var(--color-surface-sunken);
-    margin-block-end: var(--space-4);
+    min-inline-size: 0;
+    margin: 0 0 var(--space-4);
+    padding: 0;
+    border: 0;
     box-shadow: var(--frame-subtle);
     button {
       min-block-size: 2.75rem;

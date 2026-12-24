@@ -39,14 +39,7 @@ const percent = computed(
       />
     </div>
     <output v-if="!results.length" :aria-label="t.search">{{ t.noResults }}</output>
-    <ul
-      v-else
-      :key="status + search"
-      role="list"
-      class="achievements"
-      tabindex="0"
-      :aria-label="t.achievements"
-    >
+    <ul v-else class="achievements">
       <li
         v-for="item in results"
         :key="item.achievementId + '/' + item.version"
@@ -105,11 +98,6 @@ const percent = computed(
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   align-content: start;
   gap: var(--space-3);
-  flex: 1;
-  min-block-size: 13rem;
-  padding: var(--pixel);
-  overflow: auto;
-  line-height: var(--line-height-tight);
 
   li {
     padding: var(--space-4);
