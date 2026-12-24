@@ -55,7 +55,7 @@ describe("in-game leaderboard", () => {
 
   it("uses a single authenticated read and identifies owned heroes even beyond the top 50", async () => {
     const view = mount(LeaderboardHud);
-    expect(view.get('[role="status"]').text()).toContain("Loading");
+    expect(view.get("output").text()).toContain("Loading");
     await flushPromises();
     expect(get).toHaveBeenCalledExactlyOnceWith("leaderboard/heroes", {
       query: { page: 1, pageSize: 50, sort: "score", period: "all-time" },

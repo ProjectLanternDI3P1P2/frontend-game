@@ -70,7 +70,9 @@ export function saveFilters({ period, sort, heroClass }: RankingFilters) {
 }
 
 export function leaderboardPath(publicSiteUrl = "/") {
-  return publicSiteUrl.replace(/\/+$/, "") + "/leaderboard";
+  let end = publicSiteUrl.length;
+  while (end > 0 && publicSiteUrl[end - 1] === "/") end--;
+  return publicSiteUrl.slice(0, end) + "/leaderboard";
 }
 
 // Do not put typed names or private identifiers in a public link.

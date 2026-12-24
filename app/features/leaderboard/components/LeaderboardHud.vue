@@ -129,12 +129,14 @@ onBeforeUnmount(() => dialog.value?.close());
       >
     </form>
 
-    <p v-if="reset" role="status">{{ t.reset }}</p>
+    <output v-if="reset" for="ranking-sort" :aria-label="t.sort">{{ t.reset }}</output>
     <p v-if="failed" role="alert">
       {{ page ? t.stale : t.failed }}
       <UiButton :size="ButtonSize.SM" @click="refresh">{{ t.retry }}</UiButton>
     </p>
-    <p v-if="!page && busy" role="status">{{ t.loading }}</p>
+    <output v-if="!page && busy" aria-labelledby="ranking-title">{{
+      t.loading
+    }}</output>
     <template v-if="page">
       <div class="ranking__summary">
         <p class="ranking__publication">
@@ -202,7 +204,7 @@ onBeforeUnmount(() => dialog.value?.close());
           </tbody>
         </table>
       </div>
-      <p v-else role="status">{{ t.empty }}</p>
+      <output v-else aria-labelledby="ranking-title">{{ t.empty }}</output>
       <nav v-if="pages > 1" class="ranking__pagination" :aria-label="t.heroes">
         <UiButton
           :size="ButtonSize.SM"
@@ -301,6 +303,7 @@ onBeforeUnmount(() => dialog.value?.close());
     min-inline-size: 0;
   }
 
+  output,
   &__publication span,
   &__publication strong {
     display: block;

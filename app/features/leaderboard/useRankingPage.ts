@@ -17,6 +17,11 @@ import { readFilters, saveFilters } from "./ranking";
 
 const refreshMs = 30_000;
 
+function pageCount(data?: RankingPage) {
+  if (!data?.pageSize || !data.totalCount) return 1;
+  return Math.max(1, Math.ceil(data.totalCount / data.pageSize));
+}
+
 export function useRankingPage() {
   const api = useLeaderboardApi();
   const query = reactive<RankingQuery>({ ...readFilters(), page: 1, search: "" });
@@ -25,11 +30,7 @@ export function useRankingPage() {
   const failed = ref(false);
   const busy = ref(true);
   const reset = ref(false);
-  const pages = computed(() => {
-    const data = page.value;
-    if (!data || !data.pageSize || !data.totalCount) return 1;
-    return Math.max(1, Math.ceil(data.totalCount / data.pageSize));
-  });
+  const pages = computed(() => pageCount(page.value));
   let request: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -37,6 +38,33 @@ export function useRankingPage() {
     reset.value = true;
     query.sort = "score";
     saveFilters(query);
+  }
+
+  function applyPage(params: RankingQuery, response: RankingPage) {
+    // Do not label a server's default page or lifetime results as the requested slice.
+    if (
+      (response.periodInfo?.kind ?? "all-time") !== params.period ||
+      (response.page ?? 1) !== params.page
+    ) {
+      failed.value = true;
+      return;
+    }
+    catalogue.value = response.catalogue;
+    if (
+      params.sort !== "score" &&
+      !response.catalogue.some((item) => item.key === params.sort && item.sortable)
+    ) {
+      resetSort();
+      return;
+    }
+    // A newer publication may have removed the last page.
+    const last = pageCount(response);
+    if (params.page > last) {
+      query.page = last;
+      return;
+    }
+    page.value = response;
+    saveFilters(params);
   }
 
   async function load(refresh = false) {
@@ -52,32 +80,7 @@ export function useRankingPage() {
     try {
       const response = await api.getPage(params, signal);
       if (signal.aborted) return;
-      // Do not label a server's default page or lifetime results as the requested slice.
-      if (
-        (response.periodInfo?.kind ?? "all-time") !== params.period ||
-        (response.page ?? 1) !== params.page
-      ) {
-        failed.value = true;
-        return;
-      }
-      catalogue.value = response.catalogue;
-      if (
-        params.sort !== "score" &&
-        !response.catalogue.some((item) => item.key === params.sort && item.sortable)
-      ) {
-        resetSort();
-        return;
-      }
-      // A newer publication may have removed the last page.
-      if (params.page > 1 && response.pageSize > 0) {
-        const last = Math.max(1, Math.ceil(response.totalCount / response.pageSize));
-        if (params.page > last) {
-          query.page = last;
-          return;
-        }
-      }
-      page.value = response;
-      saveFilters(params);
+      applyPage(params, response);
     } catch (error) {
       if (signal.aborted) return;
       if (
