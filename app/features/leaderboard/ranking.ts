@@ -69,7 +69,7 @@ export function saveFilters({ period, sort, heroClass }: RankingFilters) {
   }
 }
 
-export function leaderboardPath(publicSiteUrl: string) {
+export function leaderboardPath(publicSiteUrl = "/") {
   return publicSiteUrl.replace(/\/+$/, "") + "/leaderboard";
 }
 

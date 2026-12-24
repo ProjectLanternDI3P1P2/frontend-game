@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LeaderboardHud from "../components/LeaderboardHud.vue";
 import type { RankingPage } from "../api/leaderboardApi";
 import { GatewayError } from "~/shared/utils/gateway";
-import { metric } from "../ranking";
+import { leaderboardPath, metric } from "../ranking";
 
 const get = vi.hoisted(() => vi.fn());
 vi.mock("~/shared/composables/useGateway", () => ({ useGateway: () => ({ get }) }));
@@ -74,6 +74,14 @@ describe("in-game leaderboard", () => {
     await view.get("dialog").trigger("cancel");
     expect(view.emitted("close")).toHaveLength(1);
     view.unmount();
+  });
+
+  it("uses the current origin when no public site URL is configured", () => {
+    expect(leaderboardPath()).toBe("/leaderboard");
+    expect(leaderboardPath("/")).toBe("/leaderboard");
+    expect(leaderboardPath("https://site.test/path/")).toBe(
+      "https://site.test/path/leaderboard",
+    );
   });
 
   it("reloads both sections on changes, remembers only filters and ignores a late request", async () => {
