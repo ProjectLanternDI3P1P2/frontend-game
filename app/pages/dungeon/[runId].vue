@@ -622,7 +622,11 @@ async function copyShareLink() {
         </div>
       </div>
 
-      <LeaderboardHud v-if="leaderboardOpen" @close="closeLeaderboard" />
+      <LeaderboardHud
+        v-if="leaderboardOpen"
+        :public-site-url="config.public.publicSiteUrl"
+        @close="closeLeaderboard"
+      />
       <MarketplaceModal
         v-if="marketplaceOpen"
         :status="marketStatus"
