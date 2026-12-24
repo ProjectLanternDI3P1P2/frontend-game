@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.20.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.19.0...v0.20.0) (2026-12-24)
+
+
+### Added
+
+* **leaderboard:** afficher le classement publié et le rang personnel en jeu ([5531362](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/55313625a3ff328292572d870c0f085c55b8685b))
+* **leaderboard:** show published rankings and personal positions in game ([1506d99](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/1506d99e81163192d1a7346992a91504be9e836b))
+
+
+### Fixed
+
+* clear the open SonarCloud issues ([b85a127](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/b85a127a084ffc52357e08698f10339363aad4a0))
+* **dungeon:** only accept a class code that is a string ([ee1c74c](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/ee1c74c94af506f9f42e2cdbe82f5b34fd65d622))
+
+
+### Performance
+
+* **dungeon:** look the certain refusals up in a set ([f9d2902](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/f9d29023160c90bedd9bd80ba8cf08edac80cef3))
+
+
+### Changed
+
+* **audio:** compare the run ids with an optional chain ([2bc3949](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/2bc3949189809fae8e7abbf97658c68c05e7c3d4))
+* **chest:** drop the redundant list role of the loot ([b5b73c1](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/b5b73c11d0b12e8ca5e36f2fd292a0dd585bc063))
+* **combat:** read the odds out as hidden text instead of an img role ([a2724b8](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/a2724b8ede283d0b9558cdb86095fd5edf2ecba3))
+* **combat:** read the party gauges out with native meters ([a1541db](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/a1541dbff58e94ec65cd250893cf18776a72e56b))
+* **dungeon:** declare the class code of a received look apart ([eb49213](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/eb4921356b014fd022d360729200f8860428f5e1))
+* **dungeon:** drop the redundant list role of the party ([49f5e58](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/49f5e587fe66913f8f55c246073e9644db69a108))
+* **dungeon:** name the facing of a teammate instead of nesting ternaries ([ffdcc22](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/ffdcc2210f1a5b163bdeb02c1e0bd676de387413))
+* **dungeon:** read the hero sheet in a mount hook ([bd7d6fe](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/bd7d6fe94153430058bef0c64ec4760eedd380d2))
+* **gateway:** extract the error of an attempt without response ([18d2a07](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/18d2a07e0ee590dddbbe19f548b759a02363f116))
+* **gateway:** name the options of the shortcut methods ([213c045](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/213c045e94a4760c8c5d3b413c972bbcac471cc1))
+* **inventory:** announce the loading bag with a live region ([85d875a](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/85d875a7cbf0c423dcef9447f9e682605b24daba))
+* **inventory:** name the turn unit of an effect label ([7a6672c](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/7a6672c7014854db9fa247f4325056b315e631a7))
+* **marketplace:** announce the listing states with live regions ([e60c6fa](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/e60c6fac2a3c8845bb6083623e88717b44c92fee))
+* **player:** separate the assignment of the progress request from its return ([c2d6922](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/c2d69225cbc965cb57afa4a2808f491007293be2))
+* **player:** separate the creation of the hub from its return ([e643eeb](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/e643eeb0aae8cabf0ce9ef6a51b9b2aa6ac7f6a3))
+
 ## [0.19.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.18.1...v0.19.0) (2026-12-21)
 
 
