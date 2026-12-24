@@ -184,7 +184,8 @@ const style = computed(() => {
       <span v-if="isTurn" class="combat-fighter__marker" aria-hidden="true" />
       <span class="combat-fighter__name">{{ combatant.name }}</span>
       <span>{{ ` Lv ${combatant.level}` }}</span>
-      <span v-if="odds" class="combat-fighter__odds" role="img" :aria-label="odds">
+      <span v-if="odds" class="visually-hidden">{{ odds }}</span>
+      <span v-if="odds" class="combat-fighter__odds" aria-hidden="true">
         <span v-if="combatant.criticalChance !== null" class="combat-fighter__odd">
           <!-- A four-pointed burst. -->
           <svg viewBox="0 0 12 12" aria-hidden="true">

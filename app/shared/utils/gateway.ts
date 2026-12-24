@@ -118,26 +118,23 @@ export interface GatewayClientOptions {
   retry?: GatewayRetryOptions | false;
 }
 
+/** What a shortcut method leaves to the caller. */
+type GatewayRequestOptions = Omit<GatewayRequest, "path" | "method" | "body">;
+
 export interface GatewayClient {
   request: <TResponse>(req: GatewayRequest) => Promise<TResponse>;
-  get: <TResponse>(
-    path: string,
-    req?: Omit<GatewayRequest, "path" | "method" | "body">,
-  ) => Promise<TResponse>;
+  get: <TResponse>(path: string, req?: GatewayRequestOptions) => Promise<TResponse>;
   post: <TResponse>(
     path: string,
     body?: unknown,
-    req?: Omit<GatewayRequest, "path" | "method" | "body">,
+    req?: GatewayRequestOptions,
   ) => Promise<TResponse>;
   put: <TResponse>(
     path: string,
     body?: unknown,
-    req?: Omit<GatewayRequest, "path" | "method" | "body">,
+    req?: GatewayRequestOptions,
   ) => Promise<TResponse>;
-  delete: <TResponse>(
-    path: string,
-    req?: Omit<GatewayRequest, "path" | "method" | "body">,
-  ) => Promise<TResponse>;
+  delete: <TResponse>(path: string, req?: GatewayRequestOptions) => Promise<TResponse>;
 }
 
 function defaultCorrelationId(): string {
@@ -237,6 +234,34 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
   const { maxAttempts, baseDelayMs, timeoutMs, sleep, random } =
     resolveRetrySettings(retry);
 
+  /** The failure of an attempt that got no response at all. */
+  function unreachable(
+    cause: unknown,
+    timedOut: boolean,
+    correlationId: string,
+  ): GatewayError {
+    if (timedOut) {
+      return new GatewayError(
+        408,
+        {
+          code: "REQUEST_TIMEOUT",
+          message: "The API Gateway took too long to answer.",
+        },
+        correlationId,
+      );
+    }
+    // Network-level failure: the outcome of a write is genuinely unknown.
+    return new GatewayError(
+      0,
+      {
+        code: "NETWORK_UNAVAILABLE",
+        message: "The API Gateway is unreachable.",
+        details: String(cause),
+      },
+      correlationId,
+    );
+  }
+
   /** Sends one attempt. Retries of transient failures wrap it in `request`. */
   async function send<TResponse>(
     req: GatewayRequest,
@@ -268,26 +293,7 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
         },
       );
     } catch (cause) {
-      if (attemptTimeout.timedOut()) {
-        throw new GatewayError(
-          408,
-          {
-            code: "REQUEST_TIMEOUT",
-            message: "The API Gateway took too long to answer.",
-          },
-          correlationId,
-        );
-      }
-      // Network-level failure: the outcome of a write is genuinely unknown.
-      throw new GatewayError(
-        0,
-        {
-          code: "NETWORK_UNAVAILABLE",
-          message: "The API Gateway is unreachable.",
-          details: String(cause),
-        },
-        correlationId,
-      );
+      throw unreachable(cause, attemptTimeout.timedOut(), correlationId);
     }
 
     if (response.status === 204) return undefined as TResponse;

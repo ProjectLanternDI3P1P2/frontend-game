@@ -90,10 +90,12 @@ describe("CombatCommandPanel", () => {
       },
     });
 
-    const health = panel.get('[role="meter"][aria-label="Aldric health"]');
+    const health = panel.get('meter[aria-label="Aldric health"]');
 
-    expect(health.attributes("aria-valuenow")).toBe("10");
-    expect(health.classes()).toContain("combat-panel__bar--low");
+    expect(health.attributes("value")).toBe("10");
+    expect(panel.get(".combat-panel__bar").classes()).toContain(
+      "combat-panel__bar--low",
+    );
   });
 
   it("reads out the level of a hero, hidden from screen readers on the board", () => {

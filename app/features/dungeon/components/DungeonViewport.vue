@@ -285,6 +285,13 @@ const gaits = reactive(
     }
   >(),
 );
+/** The way a teammate faces after a step; sideways wins over a diagonal. */
+function facingOf(from: { x: number; y: number }, to: { x: number; y: number }) {
+  if (to.x > from.x) return "east";
+  if (to.x < from.x) return "west";
+  return to.y > from.y ? "south" : "north";
+}
+
 watch(
   () => props.teammates,
   (mates) => {
@@ -299,8 +306,7 @@ watch(
       gaits.set(heroId, {
         x,
         y,
-        facing:
-          x > last.x ? "east" : x < last.x ? "west" : y > last.y ? "south" : "north",
+        facing: facingOf(last, { x, y }),
         walking: true,
         timer: setTimeout(() => (gaits.get(heroId)!.walking = false), 280),
       });

@@ -4,6 +4,7 @@
  * decorative. Shows nothing until the hero sheet gives the maximums, nor when it cannot be
  * read: the run goes on without gauges. One instance per hero: the sheet is read once.
  */
+import { onBeforeMount } from "vue";
 import type { HpTone } from "~/features/combat/combatRules";
 import { hpTone } from "~/features/combat/combatRules";
 import { usePlayerApi } from "~/features/player/api/playerApi";
@@ -25,13 +26,17 @@ const HP_TONES: Record<HpTone, ProgressTone> = {
 };
 
 const sheet = ref<HeroSheet>();
-usePlayerApi()
-  .getHeroSheet("me", props.hero.heroId)
-  .then((answer) => {
+const playerApi = usePlayerApi();
+// Not a top-level await: the component would suspend, and hold the page with it.
+onBeforeMount(async () => {
+  try {
+    const answer = await playerApi.getHeroSheet("me", props.hero.heroId);
     sheet.value = answer;
     emit("sheet", answer);
-  })
-  .catch(() => undefined);
+  } catch {
+    // No sheet, no gauges: the run goes on without them.
+  }
+});
 
 const gauges = computed(() => {
   const maxHp = sheet.value?.maximumHealth ?? 0;

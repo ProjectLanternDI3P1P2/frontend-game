@@ -19,7 +19,8 @@ export function useHeroProgress(api = useHeroProgressApi()) {
   function restart(): AbortController {
     current?.abort();
     isLate.value = false;
-    return (current = new AbortController());
+    current = new AbortController();
+    return current;
   }
 
   async function read(heroIds: string[], signal: AbortSignal): Promise<void> {

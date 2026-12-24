@@ -36,10 +36,11 @@ const replaySeed = ref(
 );
 let hub: PlayerHubClient | null = null;
 function playerHub(): PlayerHubClient {
-  return (hub ??= new PlayerHubClient(
+  hub ??= new PlayerHubClient(
     playerHubUrl(config.public.apiGatewayUrl),
     () => undefined,
-  ));
+  );
+  return hub;
 }
 const { activeSessionId, resuming, resumeError, capture, clear, resume } =
   useActiveSessionResume(playerId, {

@@ -27,7 +27,13 @@ defineProps<{
   mustAbandon: boolean;
 }>();
 
-defineEmits<{ inventory: []; marketplace: []; share: []; leave: [] }>();
+defineEmits<{
+  inventory: [];
+  marketplace: [];
+  leaderboard: [];
+  share: [];
+  leave: [];
+}>();
 
 const PRESENCE_LABELS: Record<DungeonPresence, string> = {
   connected: "here",
@@ -67,7 +73,7 @@ defineExpose({ focusLeave: () => leaveButton.value?.$el.focus() });
       </div>
 
       <section v-if="party.length > 1" class="dungeon-hud__party" aria-label="Party">
-        <ul role="list">
+        <ul>
           <li
             v-for="(member, index) in party"
             :key="member.playerId"
@@ -111,6 +117,20 @@ defineExpose({ focusLeave: () => leaveButton.value?.$el.focus() });
         <template #icon><UiPixelIcon name="coins" /></template>
         <span class="dungeon-hud__label">Marketplace</span>
         <kbd class="dungeon-hud__key" aria-hidden="true">B</kbd>
+      </UiButton>
+      <UiButton
+        class="dungeon-hud__tool"
+        :variant="ButtonVariant.GHOST"
+        :size="ButtonSize.SM"
+        :disabled="!canBrowse"
+        aria-haspopup="dialog"
+        aria-keyshortcuts="L"
+        title="Leaderboard (L)"
+        @click="$emit('leaderboard')"
+      >
+        <template #icon><UiPixelIcon name="trophy" /></template>
+        <span class="dungeon-hud__label">Leaderboard</span>
+        <kbd class="dungeon-hud__key" aria-hidden="true">L</kbd>
       </UiButton>
       <AudioMuteToggle class="dungeon-hud__tool" title="Mute sound (M)" />
       <UiButton
@@ -278,7 +298,8 @@ defineExpose({ focusLeave: () => leaveButton.value?.$el.focus() });
     margin: 0;
     padding: var(--space-2) 0 0;
     border-block-start: var(--pixel) solid var(--color-border-subtle);
-    list-style: none;
+    // Not `none`: Safari would stop announcing the list.
+    list-style-type: "";
     color: var(--color-text-muted);
     font-size: var(--font-size-xs);
   }
