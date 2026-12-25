@@ -1,5 +1,6 @@
 import Keycloak from "keycloak-js";
 import { withoutKeycloakCallbackFragment } from "~/features/auth/keycloakCallbackUrl";
+import { keycloakRedirectUrl } from "~/features/auth/keycloakRedirectUrl";
 import { restoreKeycloakSession } from "~/features/auth/keycloakSession";
 
 export default defineNuxtPlugin(async (nuxtApp) => {
@@ -17,6 +18,12 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   await restoreKeycloakSession(
     () =>
       keycloak.init({
+        onLoad: "check-sso",
+        silentCheckSsoRedirectUri: keycloakRedirectUrl(
+          window.location,
+          config.app.baseURL,
+          "silent-check-sso.html",
+        ),
         pkceMethod: "S256",
         checkLoginIframe: false,
         token: tokens?.token,
