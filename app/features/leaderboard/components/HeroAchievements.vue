@@ -37,8 +37,7 @@ const results = computed(() =>
     <p v-if="rarest" class="rarest">
       <UiPixelIcon name="trophy" />
       <span
-        >{{ t.rarestGrant }} ·
-        <strong>{{ achievementLabels(rarest, locale).title }}</strong> ·
+        >{{ t.rarestGrant }} · <strong>{{ achievementLabels(rarest).title }}</strong> ·
         {{ formatRate(rarest, locale) }}</span
       >
     </p>

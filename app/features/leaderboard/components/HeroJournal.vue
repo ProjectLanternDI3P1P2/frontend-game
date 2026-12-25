@@ -69,7 +69,7 @@ const account = usePrivateRead((signal) =>
 const personal = usePrivateRead<AchievementsPage | StatisticsPage>((signal) => {
   if (!hero.value) return;
   return props.view === "statistics"
-    ? api.getStatistics(hero.value.id, Number(category.value), props.locale, signal)
+    ? api.getStatistics(hero.value.id, Number(category.value), signal)
     : api.getAchievements(hero.value.id, signal);
 });
 const summaries = computed(() => {

@@ -1,254 +1,146 @@
 {
   "dungeons_started": {
     "title": "First steps",
-    "condition": {
-      "en-GB": "Dungeons started",
-      "fr-FR": "Donjons commencés"
-    }
+    "condition": "Dungeons started"
   },
   "dungeons_completed": {
     "title": "Victorious return",
-    "condition": {
-      "en-GB": "Dungeons won",
-      "fr-FR": "Donjons remportés"
-    }
+    "condition": "Dungeons won"
   },
   "games_completed": {
     "title": "Veteran",
-    "condition": {
-      "en-GB": "Games completed",
-      "fr-FR": "Parties terminées"
-    }
+    "condition": "Games completed"
   },
   "total-xp": {
     "title": "Experience earned",
-    "condition": {
-      "en-GB": "Total XP",
-      "fr-FR": "XP totale"
-    }
+    "condition": "Total XP"
   },
   "level": {
     "title": "On the rise",
-    "condition": {
-      "en-GB": "Level",
-      "fr-FR": "Niveau du héros"
-    }
+    "condition": "Level"
   },
   "max_levels_per_award": {
     "title": "Double level-up",
-    "condition": {
-      "en-GB": "Levels gained from one XP award",
-      "fr-FR": "Niveaux gagnés en un seul gain d’XP"
-    }
+    "condition": "Levels gained from one XP award"
   },
   "best_run_xp": {
     "title": "XP harvest",
-    "condition": {
-      "en-GB": "XP earned in one run",
-      "fr-FR": "XP gagnée en une partie"
-    }
+    "condition": "XP earned in one run"
   },
   "best_win_streak": {
     "title": "On a roll",
-    "condition": {
-      "en-GB": "Consecutive dungeon wins",
-      "fr-FR": "Donjons remportés d’affilée"
-    }
+    "condition": "Consecutive dungeon wins"
   },
   "recovery_wins": {
     "title": "Comeback",
-    "condition": {
-      "en-GB": "Wins immediately after a defeat",
-      "fr-FR": "Victoires juste après une défaite"
-    }
+    "condition": "Wins immediately after a defeat"
   },
   "solo_wins": {
     "title": "Lone explorer",
-    "condition": {
-      "en-GB": "Solo dungeon wins",
-      "fr-FR": "Donjons remportés en solo"
-    }
+    "condition": "Solo dungeon wins"
   },
   "party_wins": {
     "title": "Together",
-    "condition": {
-      "en-GB": "Group dungeon wins",
-      "fr-FR": "Donjons remportés en groupe"
-    }
+    "condition": "Group dungeon wins"
   },
   "full_party_wins": {
     "title": "Everyone comes home",
-    "condition": {
-      "en-GB": "Group wins with everyone standing",
-      "fr-FR": "Victoires en groupe avec tous les héros debout"
-    }
+    "condition": "Group wins with everyone standing"
   },
   "last_survivor_wins": {
     "title": "Last one standing",
-    "condition": {
-      "en-GB": "Wins as the last survivor",
-      "fr-FR": "Victoires en tant que dernier survivant"
-    }
+    "condition": "Wins as the last survivor"
   },
   "winning_teammates": {
     "title": "Fellow travellers",
-    "condition": {
-      "en-GB": "Different teammates you have won with",
-      "fr-FR": "Coéquipiers différents avec qui vous avez gagné"
-    }
+    "condition": "Different teammates you have won with"
   },
   "wins_with_same_teammate": {
     "title": "Loyal allies",
-    "condition": {
-      "en-GB": "Wins with the same teammate",
-      "fr-FR": "Victoires avec un même coéquipier"
-    }
+    "condition": "Wins with the same teammate"
   },
   "hosted_wins": {
     "title": "Expedition leader",
-    "condition": {
-      "en-GB": "Wins as the party host",
-      "fr-FR": "Victoires en tant que chef de groupe"
-    }
+    "condition": "Wins as the party host"
   },
   "highest_difficulty_won": {
     "title": "High stakes",
-    "condition": {
-      "en-GB": "Highest dungeon difficulty won",
-      "fr-FR": "Difficulté maximale remportée"
-    }
+    "condition": "Highest dungeon difficulty won"
   },
   "above_level_wins": {
     "title": "Beyond your limits",
-    "condition": {
-      "en-GB": "Wins above your starting level",
-      "fr-FR": "Victoires au-dessus de votre niveau de départ"
-    }
+    "condition": "Wins above your starting level"
   },
   "bosses_killed": {
     "title": "Boss hunter",
-    "condition": {
-      "en-GB": "Bosses killed",
-      "fr-FR": "Boss vaincus"
-    }
+    "condition": "Bosses killed"
   },
   "secondary_bosses_killed": {
     "title": "Mini-boss hunter",
-    "condition": {
-      "en-GB": "Mini-bosses killed",
-      "fr-FR": "Mini-boss vaincus"
-    }
+    "condition": "Mini-bosses killed"
   },
   "monster_types_defeated": {
     "title": "Living bestiary",
-    "condition": {
-      "en-GB": "Different monster types defeated",
-      "fr-FR": "Types de monstres différents vaincus"
-    }
+    "condition": "Different monster types defeated"
   },
   "one_hp_wins": {
     "title": "By a breath",
-    "condition": {
-      "en-GB": "Combat wins with one HP left",
-      "fr-FR": "Combats remportés avec un seul PV restant"
-    }
+    "condition": "Combat wins with one HP left"
   },
   "podium_finishes": {
     "title": "At the top",
-    "condition": {
-      "en-GB": "Global top-three finishes at season end",
-      "fr-FR": "Podiums au classement général en fin de saison"
-    }
+    "condition": "Global top-three finishes at season end"
   },
   "flawless_combat_wins": {
     "title": "Untouchable",
-    "condition": {
-      "en-GB": "Combat wins without taking damage",
-      "fr-FR": "Combats remportés sans subir de dégâts"
-    }
+    "condition": "Combat wins without taking damage"
   },
   "no_damage_wins": {
     "title": "Without a scratch",
-    "condition": {
-      "en-GB": "Dungeon wins without taking damage",
-      "fr-FR": "Donjons remportés sans subir de dégâts"
-    }
+    "condition": "Dungeon wins without taking damage"
   },
   "no_consumable_wins": {
     "title": "Empty pockets",
-    "condition": {
-      "en-GB": "Dungeon wins without using consumables",
-      "fr-FR": "Donjons remportés sans utiliser de consommable"
-    }
+    "condition": "Dungeon wins without using consumables"
   },
   "max_kills_one_action": {
     "title": "Area master",
-    "condition": {
-      "en-GB": "Enemies defeated in a single action",
-      "fr-FR": "Ennemis vaincus en une action"
-    }
+    "condition": "Enemies defeated in a single action"
   },
   "critical_hits": {
     "title": "Eagle eye",
-    "condition": {
-      "en-GB": "Critical hits that dealt damage",
-      "fr-FR": "Coups critiques ayant infligé des dégâts"
-    }
+    "condition": "Critical hits that dealt damage"
   },
   "best_dodge_streak": {
     "title": "Elusive",
-    "condition": {
-      "en-GB": "Consecutive dodges in one combat",
-      "fr-FR": "Esquives consécutives au cours d’un même combat"
-    }
+    "condition": "Consecutive dodges in one combat"
   },
   "emergency_heals": {
     "title": "First aid",
-    "condition": {
-      "en-GB": "Heals on allies at 20% HP or less",
-      "fr-FR": "Soins à des alliés à 20 % de PV ou moins"
-    }
+    "condition": "Heals on allies at 20% HP or less"
   },
   "ally_healing": {
     "title": "Healer",
-    "condition": {
-      "en-GB": "HP restored to allies",
-      "fr-FR": "PV rendus aux alliés"
-    }
+    "condition": "HP restored to allies"
   },
   "secret_rooms": {
     "title": "Curiosity rewarded",
-    "condition": {
-      "en-GB": "Secret rooms discovered",
-      "fr-FR": "Salles secrètes découvertes"
-    }
+    "condition": "Secret rooms discovered"
   },
   "full_floors": {
     "title": "Cartographer",
-    "condition": {
-      "en-GB": "Floors with every ordinary room explored",
-      "fr-FR": "Étages dont toutes les salles ordinaires ont été visitées"
-    }
+    "condition": "Floors with every ordinary room explored"
   },
   "chests_opened": {
     "title": "Treasure hunter",
-    "condition": {
-      "en-GB": "Chests opened",
-      "fr-FR": "Coffres ouverts"
-    }
+    "condition": "Chests opened"
   },
   "legendary_items": {
     "title": "Legendary find",
-    "condition": {
-      "en-GB": "Legendary items received",
-      "fr-FR": "Objets légendaires obtenus"
-    }
+    "condition": "Legendary items received"
   },
   "distinct_items": {
     "title": "Collector",
-    "condition": {
-      "en-GB": "Different item types received",
-      "fr-FR": "Types d’objets différents obtenus"
-    }
+    "condition": "Different item types received"
   }
 }

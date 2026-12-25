@@ -1,6 +1,5 @@
 import { useGateway } from "~/shared/composables/useGateway";
 import type { HeroClassCode } from "~/features/player/types";
-import type { RankingLocale } from "../messages";
 
 export interface HeroStatistic {
   number: number;
@@ -38,7 +37,6 @@ export interface HeroAchievement {
   scope?: AchievementScope;
   heroClass?: HeroClassCode | null;
   labelEn?: string;
-  conditionFr?: string;
   conditionEn?: string;
   classProgress?: string[] | null;
 }
@@ -117,16 +115,11 @@ export function useLeaderboardApi() {
     return page;
   }
   return {
-    async getStatistics(
-      heroId: string,
-      category: number,
-      locale: RankingLocale,
-      signal: AbortSignal,
-    ) {
+    async getStatistics(heroId: string, category: number, signal: AbortSignal) {
       const page = await gateway.get<StatisticsPage>(
         `${ownHero(heroId)}/statistics/explorer`,
         {
-          query: { category, locale: locale === "fr-FR" ? "fr" : "en" },
+          query: { category, locale: "en" },
           cache: "no-store",
           signal,
         },

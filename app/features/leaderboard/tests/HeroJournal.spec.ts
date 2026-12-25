@@ -156,7 +156,7 @@ describe("personal journal in the ranking HUD", () => {
     const view = mount(LeaderboardHud, { props: { preferredHeroId: "private-one" } });
     await view.get(statsButton).trigger("click");
     await flushPromises();
-    expect(get.mock.lastCall?.[1].query.locale).toBe("fr");
+    expect(get.mock.lastCall?.[1].query.locale).toBe("en");
     expect(view.get(".journal__publication time").text()).toBe(
       `Publication du ${displayTime(asOf, "fr-FR")}`,
     );
@@ -345,7 +345,7 @@ describe("achievement rules", () => {
     expect(view.text()).toContain("Area master");
     expect(view.text()).toContain("Empty pockets");
     get.mockResolvedValueOnce({
-      items: [achievement("distinct_items", { version: 2, label: "New title" })],
+      items: [achievement("distinct_items", { version: 2, labelEn: "New title" })],
       asOf,
     });
     await view.get(".journal__publication button").trigger("click");
@@ -372,7 +372,7 @@ describe("achievement rules", () => {
         value: null,
       }),
       achievement("retired", {
-        label: "Archiviste",
+        labelEn: "Archivist",
         grantedAt: asOf,
         retired: true,
         unlockRate: 0.8,
@@ -383,7 +383,7 @@ describe("achievement rules", () => {
     await view.get(achievementsButton).trigger("click");
     await flushPromises();
     expect(view.text()).toContain("Débloqués · 1 / 4");
-    expect(view.text()).toContain("Coffres ouverts ≥ 50");
+    expect(view.text()).toContain("Chests opened ≥ 50");
     expect(view.text()).toContain("Débloqué · " + displayTime(asOf, "fr-FR"));
     expect(view.text()).toContain("Progression · 0 / 10");
     expect(view.text()).toContain("Progression · Indisponible");
@@ -392,42 +392,43 @@ describe("achievement rules", () => {
     expect(view.findAll(".achievements__rate")).toHaveLength(1);
     await view.get("#journal-status").setValue("locked");
     expect(view.findAll(".achievements li")).toHaveLength(3);
-    expect(view.text()).toContain("Œil de lynx");
-    await view.get("#journal-search").setValue("ennemis vaincus");
+    expect(view.text()).toContain("Eagle eye");
+    await view.get("#journal-search").setValue("enemies defeated");
     expect(view.findAll(".achievements li")).toHaveLength(1);
-    expect(view.text()).toContain("Maître de zone");
+    expect(view.text()).toContain("Area master");
     await view.get("#journal-status").setValue("unlocked");
     expect(view.text()).toContain("Aucun résultat");
     await view.get("#journal-search").setValue("");
     expect(view.findAll(".achievements li")).toHaveLength(1);
-    expect(view.text()).toContain("Chasseur de trésors");
+    expect(view.text()).toContain("Treasure hunter");
     await view.get("#journal-status").setValue("retired");
-    expect(view.text()).toContain("Archiviste");
+    expect(view.text()).toContain("Archivist");
     expect(view.text()).toContain("Retiré");
     view.unmount();
   });
 });
 
 describe("hero and account achievement journals", () => {
-  const allClasses = achievement("all_classes_victory", {
-    scope: "player",
-    statKey: "classes_with_win",
-    label: "Maître des trois classes",
-    labelEn: "Master of three classes",
-    conditionEn: "Win with all three classes.",
+  const allClasses = {
+    ...achievement("all_classes_victory", {
+      scope: "player",
+      statKey: "classes_with_win",
+      label: "Maître des trois classes",
+      labelEn: "Master of three classes",
+      conditionEn: "Win with all three classes.",
+      target: 3,
+      value: 2,
+      classProgress: ["warrior", "mage"],
+      unlockRate: 0.000002,
+    }),
     conditionFr: "Gagner avec les trois classes.",
-    target: 3,
-    value: 2,
-    classProgress: ["warrior", "mage"],
-    unlockRate: 0.000002,
-  });
+  };
   const specialty = achievement("warrior_vanguard", {
     scope: "hero",
     heroClass: "warrior",
     label: "Avant-garde",
     labelEn: "Vanguard",
     conditionEn: "Block 10 attacks.",
-    conditionFr: "Bloquer 10 attaques.",
     unlockRate: 0.2,
     grantedAt: asOf,
   });
@@ -525,8 +526,10 @@ describe("hero and account achievement journals", () => {
     await flushPromises();
     expect(view.get(accountButton).attributes("aria-pressed")).toBe("true");
     expect(view.get(heroButton).attributes("disabled")).toBeDefined();
-    expect(view.get(".achievements h3").text()).toBe("Maître des trois classes");
-    expect(view.text()).toContain("Gagner avec les trois classes.");
+    expect(view.get(".achievements h3").text()).toBe("Master of three classes");
+    expect(view.text()).not.toContain("Maître des trois classes");
+    expect(view.text()).toContain("Win with all three classes.");
+    expect(view.text()).not.toContain("Gagner avec les trois classes.");
     expect(view.text()).not.toContain("≥");
     expect(view.text()).toContain("Progression · Indisponible");
     expect(

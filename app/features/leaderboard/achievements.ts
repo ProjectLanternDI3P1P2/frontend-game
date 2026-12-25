@@ -5,21 +5,21 @@ import { messages, type RankingLocale } from "./messages";
 import { displayNumber } from "./ranking";
 
 // Older hero publications carry a French title and a separate numeric target.
-// The bilingual conditions on newer grants already contain the complete rule.
-type Translation = { title: string; condition: Record<RankingLocale, string> };
+// Published English conditions already contain the complete rule.
+type Translation = { title: string; condition: string };
 const definitions = new Map<string, Translation>(Object.entries(translations));
 
-export function achievementLabels(item: HeroAchievement, locale: RankingLocale) {
+export function achievementLabels(item: HeroAchievement) {
   const title =
-    locale === "en-GB"
-      ? item.labelEn?.trim() ||
-        (item.version === 1 && definitions.get(item.achievementId)?.title) ||
-        item.label
-      : item.label;
-  const published = locale === "en-GB" ? item.conditionEn : item.conditionFr;
-  const legacy = definitions.get(item.statKey)?.condition[locale] ?? title;
+    item.labelEn?.trim() ||
+    (item.version === 1 && definitions.get(item.achievementId)?.title) ||
+    "Achievement";
+  const legacy = definitions.get(item.statKey)?.condition;
   const condition =
-    published?.trim() || `${legacy} ≥ ${displayNumber(item.target, locale)}`;
+    item.conditionEn?.trim() ||
+    (legacy
+      ? `${legacy} ≥ ${displayNumber(item.target, "en-GB")}`
+      : "Condition unavailable");
   return { title, condition };
 }
 
@@ -78,7 +78,7 @@ export function achievementList(
         !item.retired && Boolean(item.grantedAt) === (filters.status === "unlocked")
       );
     })
-    .map((item) => ({ ...item, ...achievementLabels(item, locale) }))
+    .map((item) => ({ ...item, ...achievementLabels(item) }))
     .filter(({ title, condition, heroClass }) => {
       const specialty = heroClass ? messages[locale][heroClass] : "";
       return normalizeSearch(`${title} ${condition} ${specialty}`).includes(query);
