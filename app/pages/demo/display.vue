@@ -9,7 +9,7 @@ import {
   StatTone,
   PanelHeadingLevel,
 } from "~/shared/ui/ui.types";
-useHead({ title: "Game data · UI kit" });
+useHead({ title: "Game data (UI kit)" });
 const experience = ref(68);
 const selectedItem = ref("Azure Scepter");
 </script>

@@ -11,13 +11,13 @@ describe("useToast", () => {
   it("adds typed notifications and lets callers dismiss them", () => {
     const { success, error, remove, toasts } = useToast();
 
-    const id = success("Maëlle · Mage", { title: "Hero created", duration: 0 });
+    const id = success("Maëlle (Mage)", { title: "Hero created", duration: 0 });
     error("Unable to select this hero.", { duration: 0 });
 
     expect(toasts.value).toEqual<Toast[]>([
       {
         id: "toast-id",
-        message: "Maëlle · Mage",
+        message: "Maëlle (Mage)",
         title: "Hero created",
         tone: "success",
       },

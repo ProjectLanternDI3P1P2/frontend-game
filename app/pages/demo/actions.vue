@@ -9,7 +9,7 @@ import {
   NoticeTone,
   PanelHeadingLevel,
 } from "~/shared/ui/ui.types";
-useHead({ title: "Actions · UI kit" });
+useHead({ title: "Actions (UI kit)" });
 const busy = ref(false);
 const showMessage = ref(false);
 const simulateLoading = () => {
