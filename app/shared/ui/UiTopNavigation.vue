@@ -20,7 +20,11 @@ defineProps<{
         <span class="top-navigation__torch" aria-hidden="true" />
         {{ brand }}
       </NuxtLink>
-      <nav class="top-navigation__links" aria-label="Main navigation">
+      <nav
+        v-if="items.length"
+        class="top-navigation__links"
+        aria-label="Main navigation"
+      >
         <NuxtLink
           v-for="item in items"
           :key="item.to"

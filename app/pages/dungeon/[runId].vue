@@ -3,8 +3,6 @@
  * The exploration screen. Client-rendered (ADR-FE-004): see routeRules.
  * Composes the dungeon feature; holds no rule of its own.
  */
-import LeaderboardHud from "~/features/leaderboard/components/LeaderboardHud.vue";
-import { useAuth } from "~/features/auth/composables/useAuth";
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import { useDungeonAudio } from "~/features/dungeon/audio/useDungeonAudio";
 import DungeonControls from "~/features/dungeon/components/DungeonControls.vue";
@@ -37,7 +35,6 @@ useHead({ title: "Exploration" });
 const route = useRoute();
 const router = useRouter();
 const config = useRuntimeConfig();
-const { user } = useAuth();
 const leaveOpen = ref(false);
 const leaving = ref(false);
 const leaveError = ref("");
@@ -271,16 +268,8 @@ const marketplace = useMarketplace();
 const { isOpen: marketplaceOpen, listings, status: marketStatus } = marketplace;
 const canBrowse = computed(() => !movementBlocked.value && !leaveOpen.value);
 const inventoryOpen = ref(false);
-const leaderboardOpen = ref(false);
-const browsing = computed(
-  () => marketplaceOpen.value || inventoryOpen.value || leaderboardOpen.value,
-);
+const browsing = computed(() => marketplaceOpen.value || inventoryOpen.value);
 const controlsBlocked = computed(() => !canBrowse.value || browsing.value);
-
-function closeLeaderboard() {
-  leaderboardOpen.value = false;
-  void nextTick(() => board.value?.focus());
-}
 
 function closeMarketplace() {
   marketplace.close();
@@ -304,7 +293,6 @@ watch(canBrowse, (available) => {
   if (available) return;
   if (marketplaceOpen.value) marketplace.close();
   inventoryOpen.value = false;
-  leaderboardOpen.value = false;
 });
 const copied = ref(false);
 const isSandbox = computed(() => import.meta.dev && run.value?.seed === SANDBOX_SEED);
@@ -381,12 +369,11 @@ function spawnAt(position: Position) {
 
 function onKeydown(event: KeyboardEvent) {
   if (leaveOpen.value || browsing.value) return;
-  if (event.code === "KeyB" || event.code === "KeyI" || event.code === "KeyL") {
+  if (event.code === "KeyB" || event.code === "KeyI") {
     if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
     event.preventDefault();
     if (!canBrowse.value || event.repeat) return;
     if (event.code === "KeyB") marketplace.open();
-    else if (event.code === "KeyL") leaderboardOpen.value = true;
     else openInventory();
     return;
   }
@@ -498,7 +485,6 @@ async function copyShareLink() {
         :copied="copied"
         :must-abandon="mustAbandon"
         @inventory="openInventory"
-        @leaderboard="leaderboardOpen = true"
         @marketplace="marketplace.open"
         @share="copyShareLink"
         @leave="openLeave"
@@ -596,9 +582,9 @@ async function copyShareLink() {
         Arrow keys, WASD or ZQSD to move, one tile per turn. Press E while standing on
         or next to a chest to open it.
         <template v-if="ownHero">Press I to open the bag of your hero.</template>
-        Press L to check the leaderboard. Press B to browse the marketplace. Press M to
-        mute or unmute the sound. Walk into the boss of the floor to fight it; once it
-        is defeated, walk into the gate behind it to go down.
+        Press B to browse the marketplace. Press M to mute or unmute the sound. Walk
+        into the boss of the floor to fight it. Once it is defeated, walk into the gate
+        behind it to go down.
       </p>
       <p class="visually-hidden" aria-live="polite">{{ announcement }}</p>
 
@@ -624,13 +610,6 @@ async function copyShareLink() {
         </div>
       </div>
 
-      <LeaderboardHud
-        v-if="leaderboardOpen"
-        :key="user?.id"
-        :preferred-hero-id="ownHero?.heroId"
-        :public-site-url="config.public.publicSiteUrl"
-        @close="closeLeaderboard"
-      />
       <MarketplaceModal
         v-if="marketplaceOpen"
         :status="marketStatus"
