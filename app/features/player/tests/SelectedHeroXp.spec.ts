@@ -25,6 +25,7 @@ const xp = (lastCombatId: string | null = null) => [
   },
 ];
 const route = reactive({ path: "/home" });
+const heroesVersion = ref(0);
 
 const NuxtLink = { props: ["to"], template: '<a :href="to"><slot /></a>' };
 
@@ -41,6 +42,7 @@ describe("SelectedHeroXp", () => {
       ref,
       watch,
       useRoute: () => route,
+      useState: () => heroesVersion,
     }))
       vi.stubGlobal(name, value);
     route.path = "/home";
@@ -106,6 +108,15 @@ describe("SelectedHeroXp", () => {
     await flushPromises();
 
     expect(getProgress).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the roster again when a hero changes on the same page", async () => {
+    const wrapper = await show();
+    listHeroes.mockResolvedValue([{ ...hero("lyra", true), name: "Maëlle" }]);
+    heroesVersion.value++;
+    await flushPromises();
+
+    expect(wrapper.get(".selected-hero-xp__name").text()).toBe("Maëlle");
   });
 
   it("ignores the roster of a page already left", async () => {

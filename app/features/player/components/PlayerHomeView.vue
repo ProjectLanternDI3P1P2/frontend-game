@@ -7,6 +7,7 @@ import { useQuickRun } from "../composables/useQuickRun";
 import { HERO_ROSTER_CAPACITY, type HeroSummary } from "../types";
 import { findSelectedHeroId } from "../utils/selectedHero";
 import HeroSprite from "./HeroSprite.vue";
+import NewGamePlusBadge from "./NewGamePlusBadge.vue";
 
 const playerId = ref("me");
 const heroesPath = `/players/${playerId.value}/heroes`;
@@ -90,6 +91,7 @@ onBeforeUnmount(() => void hub?.disconnect());
           <p class="player-home__facts">
             <span class="player-home__class">{{ shown.classCode }}</span> level
             {{ shown.level }}, {{ shown.maximumHealth }} HP
+            <NewGamePlusBadge :dungeon-level="shown.dungeonLevel" />
           </p>
           <!-- Through a lobby: only Player's start brings the hero into the run, to fight. -->
           <UiButton
@@ -140,6 +142,7 @@ onBeforeUnmount(() => void hub?.disconnect());
                       ? "Selected"
                       : `Level ${hero.level}`
                 }}
+                <NewGamePlusBadge :dungeon-level="hero.dungeonLevel" />
               </small>
             </span>
           </button>

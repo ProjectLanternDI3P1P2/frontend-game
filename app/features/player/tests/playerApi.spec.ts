@@ -29,6 +29,7 @@ describe("Player API", () => {
     });
     await api.selectHero(playerId, heroId);
     await api.deselectHero(playerId, heroId);
+    await api.renameHero(playerId, heroId, "Maëlle");
     await api.deleteHero(playerId, heroId);
 
     expect(gateway.get).toHaveBeenNthCalledWith(1, "player/me/heroes", {
@@ -49,6 +50,11 @@ describe("Player API", () => {
     expect(gateway.put).toHaveBeenCalledWith(
       "player/me/heroes/hero%2Fid/selection",
       undefined,
+      { idempotent: true },
+    );
+    expect(gateway.put).toHaveBeenCalledWith(
+      "player/me/heroes/hero%2Fid/name",
+      { name: "Maëlle" },
       { idempotent: true },
     );
     expect(gateway.delete).toHaveBeenNthCalledWith(
