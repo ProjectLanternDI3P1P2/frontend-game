@@ -69,10 +69,14 @@ export function saveFilters({ period, sort, heroClass }: RankingFilters) {
   }
 }
 
-export function leaderboardPath(publicSiteUrl = "/") {
+function publicSiteRoot(publicSiteUrl: string) {
   let end = publicSiteUrl.length;
   while (end > 0 && publicSiteUrl[end - 1] === "/") end--;
-  return publicSiteUrl.slice(0, end) + "/leaderboard";
+  return publicSiteUrl.slice(0, end);
+}
+
+export function leaderboardPath(publicSiteUrl = "/") {
+  return publicSiteRoot(publicSiteUrl) + "/leaderboard";
 }
 
 // Do not put typed names or private identifiers in a public link.
@@ -85,7 +89,7 @@ export function siteLinks(publicSiteUrl: string, query: RankingQuery) {
   if (!query.search && query.page > 1) params.set("page", String(query.page));
   return {
     ranking: params.size ? root + "?" + params.toString() : root,
-    achievements: root + "/statistics?section=achievements",
+    achievements: publicSiteRoot(publicSiteUrl) + "/account/achievements",
   };
 }
 
