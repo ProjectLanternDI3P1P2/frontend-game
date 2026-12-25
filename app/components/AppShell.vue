@@ -1,149 +1,82 @@
 <script setup lang="ts">
+import { ref } from "vue";
+import torchImage from "~/assets/dongeon/objects.png";
 import { useAuth } from "~/features/auth/composables/useAuth";
 import { keycloakRedirectUrl } from "~/features/auth/keycloakRedirectUrl";
 import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
-import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
+import UiSiteShell from "~/shared/ui/UiSiteShell.vue";
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     fullBleed?: boolean;
     holdContent?: boolean;
   }>(),
-  {
-    fullBleed: false,
-    holdContent: false,
-  },
+  { fullBleed: false, holdContent: false },
 );
 
 const config = useRuntimeConfig();
-const { isAuthenticated, user, login, logout } = useAuth();
 const route = useRoute();
+const { isAuthenticated, user, login, logout } = useAuth();
+const authPending = ref(false);
+const authError = ref("");
 
-const loginFromNavigation = async () => {
-  await login(keycloakRedirectUrl(window.location, config.app.baseURL, route.fullPath));
-};
-
-const navigationItems = computed(() =>
-  isAuthenticated.value
-    ? [
-        { label: "Play", to: "/home" },
-        { label: "Heroes", to: "/players/me/heroes" },
-        { label: "Lobby", to: "/players/play" },
-      ]
-    : [],
-);
-const brandTo = computed(() => (isAuthenticated.value ? "/home" : "/auth"));
+async function changeSession() {
+  authPending.value = true;
+  authError.value = "";
+  try {
+    if (isAuthenticated.value) {
+      await logout();
+    } else {
+      await login(
+        keycloakRedirectUrl(window.location, config.app.baseURL, route.fullPath),
+      );
+    }
+  } catch {
+    authError.value = "Could not reach sign-in. Please try again.";
+  } finally {
+    authPending.value = false;
+  }
+}
 </script>
 
 <template>
-  <div class="site-shell">
-    <a class="skip-link" href="#main">Skip to main content</a>
-
-    <UiTopNavigation
-      brand="Project Lantern"
-      :brand-to="brandTo"
-      :items="navigationItems"
-    >
-      <template #actions>
-        <SelectedHeroXp v-if="isAuthenticated" />
-        <span v-if="isAuthenticated" class="site-shell__identity">
-          {{ user?.username }}
-        </span>
-        <UiButton
-          :variant="isAuthenticated ? ButtonVariant.GHOST : ButtonVariant.PRIMARY"
-          :size="ButtonSize.SM"
-          @click="isAuthenticated ? logout() : loginFromNavigation()"
-        >
-          {{ isAuthenticated ? "Sign out" : "Sign in" }}
-        </UiButton>
-      </template>
-    </UiTopNavigation>
-
-    <main
-      id="main"
-      class="site-shell__main"
-      :class="{
-        'site-shell__main--full-bleed': props.fullBleed,
-        'layout-container': !props.fullBleed,
-      }"
-    >
-      <div v-show="!props.holdContent" class="site-shell__page">
-        <slot />
-      </div>
-      <p
-        v-show="props.holdContent"
-        data-testid="auth-loading"
-        class="site-shell__auth-loading"
-        aria-live="polite"
+  <UiSiteShell
+    :full-bleed="fullBleed"
+    :hold-content="holdContent"
+    :version="config.public.appVersion"
+    :commit="config.public.commitSha"
+  >
+    <template #navigation>
+      <UiTopNavigation
+        :torch-image="torchImage"
+        :public-base="config.public.publicSiteUrl"
+        in-game
+        :signed-in="isAuthenticated"
+        :username="user?.username"
+        :can-sign-in="true"
+        :auth-pending="authPending"
+        @session="changeSession"
       >
-        Checking session…
-      </p>
-    </main>
-
-    <footer class="site-shell__footer">
-      <div class="layout-container site-shell__credits">
-        <p>Redwood Games — Project Lantern</p>
-        <NuxtLink to="/demo">UI kit</NuxtLink>
-      </div>
-    </footer>
-  </div>
+        <template v-if="authError" #status>
+          <output aria-label="Session error">{{ authError }}</output>
+        </template>
+      </UiTopNavigation>
+    </template>
+    <div v-if="isAuthenticated" class="layout-container selected-hero-summary">
+      <SelectedHeroXp />
+    </div>
+    <slot />
+  </UiSiteShell>
 </template>
 
 <style scoped lang="scss">
-.site-shell {
+.selected-hero-summary {
   display: flex;
-  flex-direction: column;
-  min-block-size: 100vh;
+  justify-content: flex-end;
+  padding-block: var(--space-3);
 
-  &__main {
-    flex: 1;
-    min-block-size: 0;
-    padding-block: var(--space-6) var(--space-8);
-
-    &--full-bleed {
-      display: flex;
-      padding-block: 0;
-    }
-  }
-
-  &__footer {
-    padding-block: var(--space-3);
-    background-color: var(--color-surface-sunken);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-  }
-
-  &__credits {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-5);
-
-    a {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: 2.75rem;
-      color: inherit;
-    }
-  }
-
-  &__identity {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-
-    @media (max-width: 30rem) {
-      display: none;
-    }
-  }
-
-  &__auth-loading {
-    margin: var(--space-8) auto;
-    color: var(--color-text-muted);
-    text-align: center;
-  }
-
-  &__page {
-    display: contents;
+  &:empty {
+    display: none;
   }
 }
 </style>

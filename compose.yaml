@@ -49,6 +49,7 @@ services:
       NUXT_PUBLIC_API_GATEWAY_URL: /
       NUXT_PUBLIC_APP_NAME: game-client
       NUXT_PUBLIC_SITE_URL: http://localhost:${GAME_PORT:-3000}
+      NUXT_PUBLIC_PUBLIC_SITE_URL: http://localhost:${PUBLIC_PORT:-3001}
       NUXT_PUBLIC_KEYCLOAK_URL: http://localhost:${KEYCLOAK_PORT:-8081}
     depends_on:
       keycloak:
@@ -59,10 +60,13 @@ services:
     build:
       context: ../frontend-public
       dockerfile: ../frontend-game/deploy/frontend-public.Dockerfile
+      args:
+        NUXT_PUBLIC_GAME_URL: http://localhost:${GAME_PORT:-3000}/game/
     environment:
       NUXT_API_GATEWAY_SERVER_URL: http://traefik:3001
       NUXT_PUBLIC_API_GATEWAY_URL: /
       NUXT_PUBLIC_APP_NAME: public-site
+      NUXT_PUBLIC_GAME_URL: http://localhost:${GAME_PORT:-3000}/game/
       NUXT_PUBLIC_KEYCLOAK_URL: http://localhost:${KEYCLOAK_PORT:-8081}
     depends_on:
       keycloak:

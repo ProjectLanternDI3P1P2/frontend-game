@@ -74,6 +74,30 @@ a {
   }
 }
 
+.navigation-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-3);
+  border-block-end: var(--pixel) solid transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-family-display);
+  font-size: 1.125rem;
+  text-decoration: none;
+
+  &:hover,
+  &[aria-current="page"],
+  &--current {
+    background-color: var(--color-surface-overlay);
+    color: var(--color-text-highlight);
+  }
+
+  &[aria-current="page"],
+  &--current {
+    border-block-end-color: var(--color-accent);
+  }
+}
+
 // ADR-FE-015: a visible focus indicator is mandatory and must never be removed
 // without a documented exception.
 :focus-visible {

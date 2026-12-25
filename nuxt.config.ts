@@ -119,6 +119,7 @@ export default defineNuxtConfig({
       keycloakRealm: "lantern",
       keycloakClientId: "lantern-public",
       siteUrl: "",
+      publicSiteUrl: "/",
     },
   },
 
