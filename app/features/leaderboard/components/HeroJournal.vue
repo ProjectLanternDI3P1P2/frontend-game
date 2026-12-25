@@ -1,20 +1,23 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import UiButton, { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
 import UiInput, { InputType } from "~/shared/ui/UiInput.vue";
 import UiSelect, { type SelectOption } from "~/shared/ui/UiSelect.vue";
 import {
   useLeaderboardApi,
+  type AchievementScope,
   type AchievementsPage,
   type StatisticsPage,
 } from "../api/leaderboardApi";
+import { achievementSummary, type AchievementFilters } from "../achievements";
 import { families } from "../journal";
 import type { RankingLocale } from "../messages";
 import { displayTime, rankingLabels } from "../ranking";
 import { usePrivateRead } from "../usePrivateRead";
 import HeroStatistics from "./HeroStatistics.vue";
 import HeroAchievements from "./HeroAchievements.vue";
+import AchievementScopes from "./AchievementScopes.vue";
 
 const props = defineProps<{
   view: "statistics" | "achievements";
@@ -49,20 +52,57 @@ const hero = computed(() => heroes.value?.[Number(heroIndex.value)]);
 
 const category = ref("1");
 const focusNumber = ref<number>();
-const search = ref("");
-const status = ref("all");
 const familyOptions = ref<SelectOption[]>([]);
-const {
-  data: page,
-  failed,
-  reload,
-} = usePrivateRead<AchievementsPage | StatisticsPage>((signal) => {
+
+const chosenScope = ref<AchievementScope>("hero");
+const noHero = computed(() => heroes.value?.length === 0);
+const scope = computed<AchievementScope>(() => {
+  if (props.view === "statistics") return "hero";
+  return noHero.value ? "player" : chosenScope.value;
+});
+
+// Account grants are independent of the roster. A failed hero request must
+// leave the account view usable, and changing heroes must not reload it.
+const account = usePrivateRead((signal) =>
+  props.view === "achievements" ? api.getAccountAchievements(signal) : undefined,
+);
+const personal = usePrivateRead<AchievementsPage | StatisticsPage>((signal) => {
   if (!hero.value) return;
   return props.view === "statistics"
     ? api.getStatistics(hero.value.id, Number(category.value), props.locale, signal)
     : api.getAchievements(hero.value.id, signal);
 });
-watch(page, (publication) => {
+const summaries = computed(() => {
+  const publication = personal.data.value;
+  return {
+    hero: achievementSummary(
+      publication && !("category" in publication) ? publication.items : [],
+    ),
+    player: achievementSummary(account.data.value?.items ?? []),
+  };
+});
+const current = computed(() => (scope.value === "player" ? account : personal));
+const page = computed(() => current.value.data.value);
+const failed = computed(() => current.value.failed.value);
+const reload = () => current.value.reload();
+
+function initialFilters(): AchievementFilters {
+  return { search: "", status: "all", order: "default" };
+}
+const selections = reactive({
+  statistics: initialFilters(),
+  hero: initialFilters(),
+  player: initialFilters(),
+});
+const filters = computed(() =>
+  props.view === "statistics" ? selections.statistics : selections[scope.value],
+);
+const orders = computed(() => [
+  { label: t.value.defaultOrder, value: "default" },
+  { label: t.value.rarityOrder, value: "rarity" },
+]);
+
+watch(personal.data, (publication) => {
   // Retain only public menu labels while switching between families.
   if (publication && "category" in publication)
     familyOptions.value = families(publication.items);
@@ -70,31 +110,31 @@ watch(page, (publication) => {
 watch(
   () => props.view,
   () => {
-    search.value = "";
     focusNumber.value = undefined;
   },
 );
 const statuses = computed(() => {
-  const filters = ["all", "unlocked", "locked"] as const;
-  const options = filters.map((value) => ({
+  const states = ["all", "unlocked", "locked"] as const;
+  const options = states.map((value) => ({
     value: String(value),
     label: t.value[value],
   }));
   if (
-    page.value &&
-    !("category" in page.value) &&
-    page.value.items.some((item) => item.retired)
+    filters.value.status === "retired" ||
+    (page.value &&
+      !("category" in page.value) &&
+      page.value.items.some((item) => item.retired))
   ) {
     options.push({ value: "retired", label: t.value.retired });
   }
   return options;
 });
 watch(hero, () => {
-  status.value = "all";
+  selections.hero = initialFilters();
   focusNumber.value = undefined;
 });
 function openFamily(id: string | number, number?: number) {
-  search.value = "";
+  selections.statistics.search = "";
   focusNumber.value = number;
   category.value = String(id);
 }
@@ -102,15 +142,33 @@ function openFamily(id: string | number, number?: number) {
 
 <template>
   <div class="journal">
-    <p v-if="rosterFailed" role="alert">
+    <AchievementScopes
+      v-if="view === 'achievements'"
+      :locale="locale"
+      :scope="scope"
+      :summaries="summaries"
+      :no-hero="noHero"
+      @select="chosenScope = $event"
+    />
+    <p v-if="scope === 'hero' && rosterFailed" role="alert">
       {{ t.failedHero }}
       <UiButton :size="ButtonSize.SM" @click="reloadRoster">{{ t.retry }}</UiButton>
     </p>
-    <output v-else-if="!heroes" :aria-label="t.hero">{{ t.loadingHero }}</output>
-    <output v-else-if="!hero" :aria-label="t.hero">{{ t.noHeroes }}</output>
+    <output v-else-if="scope === 'hero' && !heroes" :aria-label="t.hero">{{
+      t.loadingHero
+    }}</output>
+    <output v-else-if="scope === 'hero' && !hero" :aria-label="t.hero">{{
+      t.noHeroes
+    }}</output>
     <template v-else>
-      <div class="journal__controls">
+      <div
+        class="journal__controls"
+        :class="{
+          'journal__controls--hero': view === 'achievements' && scope === 'hero',
+        }"
+      >
         <UiSelect
+          v-if="scope === 'hero'"
           id="journal-hero"
           :label="t.hero"
           :model-value="heroIndex"
@@ -126,16 +184,23 @@ function openFamily(id: string | number, number?: number) {
           :options="familyOptions"
           @update:model-value="openFamily"
         />
-        <UiSelect
-          v-else
-          id="journal-status"
-          v-model="status"
-          :label="t.status"
-          :options="statuses"
-        />
+        <template v-else>
+          <UiSelect
+            id="journal-status"
+            v-model="filters.status"
+            :label="t.status"
+            :options="statuses"
+          />
+          <UiSelect
+            id="journal-order"
+            v-model="filters.order"
+            :label="t.sort"
+            :options="orders"
+          />
+        </template>
         <UiInput
           id="journal-search"
-          v-model="search"
+          v-model="filters.search"
           :type="InputType.SEARCH"
           :label="view === 'statistics' ? t.allFamilies : t.searchAchievements"
           :max-length="128"
@@ -151,7 +216,7 @@ function openFamily(id: string | number, number?: number) {
            Page Up/Down then scroll the journal, including read-only lists. -->
       <section
         v-else
-        :key="status + search"
+        :key="scope + filters.status + filters.order + filters.search"
         class="journal__results"
         :aria-label="t[view]"
       >
@@ -170,7 +235,7 @@ function openFamily(id: string | number, number?: number) {
           v-if="'category' in page"
           :page="page"
           :locale="locale"
-          :search="search"
+          :search="filters.search"
           :focus-number="focusNumber"
           @focused="focusNumber = undefined"
           @open-family="openFamily"
@@ -179,8 +244,9 @@ function openFamily(id: string | number, number?: number) {
           v-else
           :items="page.items"
           :locale="locale"
-          :search="search"
-          :status="status"
+          :scope="scope"
+          :filters="filters"
+          :rarest="summaries[scope].rarest"
         />
       </section>
     </template>
@@ -203,9 +269,14 @@ function openFamily(id: string | number, number?: number) {
     align-items: end;
     gap: var(--space-3);
 
+    @media (min-width: 44.01rem) {
+      &--hero {
+        grid-template-columns: 1.2fr 0.8fr 0.9fr 1.1fr;
+      }
+    }
     @media (max-width: 44rem) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      > :last-child {
+      &:not(.journal__controls--hero) > :last-child {
         grid-column: 1 / -1;
       }
     }
@@ -253,6 +324,9 @@ function openFamily(id: string | number, number?: number) {
   }
   @media (max-width: 32rem) {
     gap: var(--space-2);
+    &__publication time {
+      font-size: var(--font-size-xs);
+    }
     &__publication time span {
       display: none;
     }

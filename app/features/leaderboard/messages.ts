@@ -68,7 +68,7 @@ function labels(locale: RankingLocale) {
     next: text("Next", "Suivante"),
     full: text("Full leaderboard", "Classement complet"),
     views: text("Leaderboard views", "Vues du classement"),
-    journal: text("Hero journal", "Journal du héros"),
+    journal: text("My journal", "Mon journal"),
     ranking: text("Ranking", "Classement"),
     statistics: text("Statistics", "Statistiques"),
     achievements: text("Achievements", "Succès"),
@@ -80,8 +80,8 @@ function labels(locale: RankingLocale) {
     allFamilies: text("Search all families", "Recherche globale"),
     noResults: text("No matches.", "Aucun résultat."),
     noHeroes: text(
-      "Create a hero to start your journal.",
-      "Créez un héros pour commencer votre journal.",
+      "Create a hero to view hero statistics.",
+      "Créez un héros pour consulter ses statistiques.",
     ),
     noStats: text(
       "No statistics published yet.",
@@ -91,6 +91,21 @@ function labels(locale: RankingLocale) {
       "This hero has no published achievements yet.",
       "Les succès de ce héros ne sont pas encore publiés.",
     ),
+    noAccountAchievements: text(
+      "This account has no published achievements yet.",
+      "Les succès de ce compte ne sont pas encore publiés.",
+    ),
+    noHero: text("No hero", "Aucun héros"),
+    scope: text("Achievement progress", "Progression des succès"),
+    defaultOrder: text("Default", "Par défaut"),
+    rarityOrder: text("Rarest first", "Plus rares"),
+    rarestGrant: text("Rarest unlock", "Succès débloqué le plus rare"),
+    accountUnlockRate: text(
+      "of accounts have unlocked this",
+      "des comptes ont obtenu ce succès",
+    ),
+    classEarned: text("Achieved", "Validée"),
+    classRemaining: text("Remaining", "À valider"),
     loadingHero: text("Loading your heroes…", "Chargement de vos héros…"),
     failedHero: text("Could not load your heroes.", "Impossible de charger vos héros."),
     loadingPage: text("Loading your journal…", "Chargement du journal…"),
@@ -107,7 +122,7 @@ function labels(locale: RankingLocale) {
     status: text("Status", "État"),
     progress: text("Progress", "Progression"),
     unlockRate: text("of heroes have unlocked this", "des héros ont obtenu ce succès"),
-    searchAchievements: text("Find an achievement", "Rechercher un succès"),
+    searchAchievements: text("Search", "Recherche"),
     newTab: text("Opens in a new tab", "Ouvre un nouvel onglet"),
   };
 }

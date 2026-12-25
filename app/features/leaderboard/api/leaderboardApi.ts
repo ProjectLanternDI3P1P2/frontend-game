@@ -1,4 +1,5 @@
 import { useGateway } from "~/shared/composables/useGateway";
+import type { HeroClassCode } from "~/features/player/types";
 import type { RankingLocale } from "../messages";
 
 export interface HeroStatistic {
@@ -20,6 +21,8 @@ export interface StatisticsPage {
   items: HeroStatistic[];
 }
 
+export type AchievementScope = "hero" | "player";
+
 export interface HeroAchievement {
   achievementId: string;
   version: number;
@@ -31,6 +34,13 @@ export interface HeroAchievement {
   grantedAt: string | null;
   retired: boolean;
   unlockRate: number | null;
+  // The initial hero-only publication predates the localized fields.
+  scope?: AchievementScope;
+  heroClass?: HeroClassCode | null;
+  labelEn?: string;
+  conditionFr?: string;
+  conditionEn?: string;
+  classProgress?: string[] | null;
 }
 
 export interface AchievementsPage {
@@ -92,6 +102,20 @@ export interface RankingPage {
 
 export function useLeaderboardApi() {
   const gateway = useGateway();
+  async function achievements(
+    path: string,
+    scope: AchievementScope,
+    signal: AbortSignal,
+  ) {
+    const page = await gateway.get<AchievementsPage>(path, {
+      cache: "no-store",
+      signal,
+    });
+    if (page.items.some((item) => (item.scope ?? "hero") !== scope)) {
+      throw new Error("Unexpected achievement scope");
+    }
+    return page;
+  }
   return {
     async getStatistics(
       heroId: string,
@@ -116,10 +140,10 @@ export function useLeaderboardApi() {
       return page;
     },
     getAchievements(heroId: string, signal: AbortSignal) {
-      return gateway.get<AchievementsPage>(`${ownHero(heroId)}/achievements`, {
-        cache: "no-store",
-        signal,
-      });
+      return achievements(`${ownHero(heroId)}/achievements`, "hero", signal);
+    },
+    getAccountAchievements(signal: AbortSignal) {
+      return achievements("leaderboard/players/me/achievements", "player", signal);
     },
     getPage(
       { period, sort, heroClass, page, search }: RankingQuery,

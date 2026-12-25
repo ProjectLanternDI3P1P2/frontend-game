@@ -2,42 +2,46 @@
 import { computed } from "vue";
 import UiPixelIcon from "~/shared/ui/UiPixelIcon.vue";
 import UiProgressBar, { ProgressTone } from "~/shared/ui/UiProgressBar.vue";
-import type { HeroAchievement } from "../api/leaderboardApi";
-import { achievementList } from "../achievements";
+import type { AchievementScope, HeroAchievement } from "../api/leaderboardApi";
+import {
+  achievementLabels,
+  achievementList,
+  formatRate,
+  type AchievementFilters,
+} from "../achievements";
 import { messages, type RankingLocale } from "../messages";
 import { displayNumber, displayTime } from "../ranking";
 
 const props = defineProps<{
   items: HeroAchievement[];
   locale: RankingLocale;
-  search: string;
-  status: string;
+  scope: AchievementScope;
+  filters: AchievementFilters;
+  rarest?: HeroAchievement;
 }>();
 const t = computed(() => messages[props.locale]);
-const active = computed(() => props.items.filter((item) => !item.retired));
-const granted = computed(() => active.value.filter((item) => item.grantedAt).length);
+const classes = ["warrior", "mage", "shaman"] as const;
 const results = computed(() =>
-  achievementList(props.items, props.locale, props.status, props.search),
-);
-const percent = computed(
-  () =>
-    new Intl.NumberFormat(props.locale, { style: "percent", maximumFractionDigits: 1 }),
+  achievementList(props.items, props.locale, props.filters).map((item) => ({
+    ...item,
+    rate: formatRate(item, props.locale),
+  })),
 );
 </script>
 
 <template>
   <output v-if="!items.length" :aria-label="t.achievements">{{
-    t.noAchievements
+    scope === "player" ? t.noAccountAchievements : t.noAchievements
   }}</output>
   <template v-else>
-    <div v-if="active.length" aria-live="polite">
-      <UiProgressBar
-        :value="granted"
-        :max="active.length"
-        :label="t.unlocked + ' · ' + granted + ' / ' + active.length"
-        show-value
-      />
-    </div>
+    <p v-if="rarest" class="rarest">
+      <UiPixelIcon name="trophy" />
+      <span
+        >{{ t.rarestGrant }} ·
+        <strong>{{ achievementLabels(rarest, locale).title }}</strong> ·
+        {{ formatRate(rarest, locale) }}</span
+      >
+    </p>
     <output v-if="!results.length" :aria-label="t.search">{{ t.noResults }}</output>
     <ul v-else class="achievements">
       <li
@@ -48,6 +52,9 @@ const percent = computed(
         <div class="achievements__heading">
           <UiPixelIcon :name="item.grantedAt ? 'trophy' : 'hourglass'" />
           <h3>{{ item.title }}</h3>
+          <strong v-if="item.heroClass" class="achievements__specialty">{{
+            t[item.heroClass]
+          }}</strong>
         </div>
         <p class="achievements__grant">
           <template v-if="item.grantedAt"
@@ -56,10 +63,17 @@ const percent = computed(
           <template v-else-if="!item.retired">{{ t.locked }}</template>
           <template v-if="item.retired"> · {{ t.retired }}</template>
         </p>
-        <p>
-          {{ item.condition }} ≥
-          <strong>{{ displayNumber(item.target, locale) }}</strong>
-        </p>
+        <p>{{ item.condition }}</p>
+        <div v-if="item.classProgress != null" class="achievements__classes">
+          <span
+            v-for="code in classes"
+            :key="code"
+            :class="{ completed: item.classProgress.includes(code) }"
+          >
+            {{ t[code] }} ·
+            {{ item.classProgress.includes(code) ? t.classEarned : t.classRemaining }}
+          </span>
+        </div>
         <UiProgressBar
           v-if="item.complete && item.value != null && item.target > 0"
           :value="Math.min(item.value, item.target)"
@@ -76,16 +90,8 @@ const percent = computed(
         <p v-else class="achievements__missing">
           {{ t.progress }} · {{ t.unavailable }}
         </p>
-        <p
-          v-if="
-            !item.retired &&
-            item.unlockRate != null &&
-            item.unlockRate >= 0 &&
-            item.unlockRate <= 1
-          "
-          class="achievements__rate"
-        >
-          {{ percent.format(item.unlockRate) }} {{ t.unlockRate }}
+        <p v-if="item.rate" class="achievements__rate">
+          {{ item.rate }} {{ scope === "player" ? t.accountUnlockRate : t.unlockRate }}
         </p>
       </li>
     </ul>
@@ -93,6 +99,17 @@ const percent = computed(
 </template>
 
 <style scoped lang="scss">
+.rarest {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  svg,
+  strong {
+    color: var(--color-text-highlight);
+  }
+}
 .achievements {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
@@ -113,6 +130,29 @@ const percent = computed(
     gap: var(--space-2);
     align-items: center;
     color: var(--color-text-muted);
+    h3 {
+      min-inline-size: 0;
+    }
+  }
+  &__classes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    color: var(--color-text-muted);
+    .completed {
+      color: var(--color-success);
+    }
+  }
+  &__specialty,
+  &__classes span {
+    background: var(--color-surface-sunken);
+    padding: var(--space-1) var(--space-2);
+    font-size: var(--font-size-xs);
+  }
+  &__specialty {
+    flex-shrink: 0;
+    margin-inline-start: auto;
+    color: var(--color-arcane);
   }
   &__grant,
   &__rate,

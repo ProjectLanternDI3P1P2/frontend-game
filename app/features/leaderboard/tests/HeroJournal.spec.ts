@@ -10,8 +10,14 @@ import LeaderboardHud from "../components/LeaderboardHud.vue";
 import { displayTime } from "../ranking";
 import { statisticFormatter } from "../journal";
 
-const get = vi.hoisted(() => vi.fn());
-vi.mock("~/shared/composables/useGateway", () => ({ useGateway: () => ({ get }) }));
+const { get, getAccount } = vi.hoisted(() => ({ get: vi.fn(), getAccount: vi.fn() }));
+const accountPath = "leaderboard/players/me/achievements";
+vi.mock("~/shared/composables/useGateway", () => ({
+  useGateway: () => ({
+    get: (path: string, options: unknown) =>
+      path === accountPath ? getAccount(path, options) : get(path, options),
+  }),
+}));
 
 const heroes = [
   { id: "private-one", name: "Oak", classCode: "mage", isSelected: false },
@@ -28,6 +34,8 @@ const ranking = {
 const asOf = "2026-03-26T14:00:00Z";
 const statsButton = ".ranking__views button:nth-of-type(2)";
 const achievementsButton = ".ranking__views button:last-child";
+const accountButton = ".scopes button:last-child";
+const heroButton = ".scopes button:first-of-type";
 
 function statistics(heroId = "private-two", category = 1): StatisticsPage {
   const items = Array.from({ length: 312 }, (_, i): HeroStatistic => {
@@ -69,6 +77,7 @@ function achievement(
 beforeEach(() => {
   sessionStorage.clear();
   get.mockReset().mockResolvedValueOnce(ranking);
+  getAccount.mockReset().mockResolvedValue({ items: [], asOf: null });
 });
 afterEach(() => {
   sessionStorage.clear();
@@ -250,7 +259,9 @@ describe("personal journal in the ranking HUD", () => {
     expect(view.text()).not.toContain("sensitive");
     await view.get('[role="alert"] button').trigger("click");
     await flushPromises();
-    expect(view.text()).toContain("Create a hero");
+    expect(view.get(heroButton).attributes("disabled")).toBeDefined();
+    expect(view.get(accountButton).attributes("aria-pressed")).toBe("true");
+    expect(view.text()).toContain("This account has no published achievements yet");
     expect(get).toHaveBeenCalledTimes(3);
     view.unmount();
   });
@@ -393,6 +404,266 @@ describe("achievement rules", () => {
     await view.get("#journal-status").setValue("retired");
     expect(view.text()).toContain("Archiviste");
     expect(view.text()).toContain("Retiré");
+    view.unmount();
+  });
+});
+
+describe("hero and account achievement journals", () => {
+  const allClasses = achievement("all_classes_victory", {
+    scope: "player",
+    statKey: "classes_with_win",
+    label: "Maître des trois classes",
+    labelEn: "Master of three classes",
+    conditionEn: "Win with all three classes.",
+    conditionFr: "Gagner avec les trois classes.",
+    target: 3,
+    value: 2,
+    classProgress: ["warrior", "mage"],
+    unlockRate: 0.000002,
+  });
+  const specialty = achievement("warrior_vanguard", {
+    scope: "hero",
+    heroClass: "warrior",
+    label: "Avant-garde",
+    labelEn: "Vanguard",
+    conditionEn: "Block 10 attacks.",
+    conditionFr: "Bloquer 10 attaques.",
+    unlockRate: 0.2,
+    grantedAt: asOf,
+  });
+
+  it("counts 36 common and 8 class rules separately from 40 account rules and keeps the filters independent", async () => {
+    const heroItems = [
+      ...Array.from({ length: 36 }, (_, index) =>
+        achievement("common_" + index, { labelEn: "Common " + index, scope: "hero" }),
+      ),
+      ...Array.from({ length: 8 }, (_, index) => ({
+        ...specialty,
+        achievementId: "warrior_" + index,
+      })),
+    ];
+    const accounts = [
+      allClasses,
+      ...Array.from({ length: 39 }, (_, index) =>
+        achievement("player_" + index, {
+          labelEn: "Account " + index,
+          scope: "player",
+          grantedAt: index === 0 ? asOf : null,
+        }),
+      ),
+    ];
+    get.mockResolvedValueOnce(heroes).mockResolvedValueOnce({ items: heroItems, asOf });
+    getAccount.mockResolvedValueOnce({ items: accounts, asOf });
+    const view = mount(LeaderboardHud);
+    await view.get(achievementsButton).trigger("click");
+    await flushPromises();
+    expect(getAccount).toHaveBeenCalledExactlyOnceWith(accountPath, {
+      cache: "no-store",
+      signal: expect.any(AbortSignal),
+    });
+    expect(view.get(heroButton).text()).toContain("8 / 44");
+    expect(view.get(accountButton).text()).toContain("1 / 40");
+    expect(view.findAll(".achievements li")).toHaveLength(44);
+    expect(view.findAll(".achievements__specialty")).toHaveLength(8);
+    expect(view.get(".achievements__specialty").text()).toBe("Warrior");
+    expect(view.get(".rarest").text()).toContain("Vanguard");
+    expect(view.text()).toContain("20% of heroes have unlocked this");
+    await view.get("#journal-status").setValue("unlocked");
+    await view.get("#journal-search").setValue("warrior");
+    await view.get("#journal-order").setValue("rarity");
+    expect(view.findAll(".achievements li")).toHaveLength(8);
+    expect(view.text()).toContain("Block 10 attacks.");
+    expect(view.text()).not.toContain("≥");
+
+    await view.get(accountButton).trigger("click");
+    expect(view.find("#journal-hero").exists()).toBe(false);
+    expect(view.get<HTMLInputElement>("#journal-search").element.value).toBe("");
+    expect(view.get<HTMLSelectElement>("#journal-order").element.value).toBe("default");
+    expect(view.findAll(".achievements li")).toHaveLength(40);
+    expect(view.find(".rarest").exists()).toBe(false);
+    expect(view.text()).toContain("< 0.01% of accounts have unlocked this");
+    await view.get("#journal-search").setValue("win with all");
+    await view.get("#journal-status").setValue("locked");
+    expect(view.findAll(".achievements li")).toHaveLength(1);
+    expect(view.get(".achievements h3").text()).toBe("Master of three classes");
+    expect(view.get(".achievements__classes").text()).toContain("Shaman · Remaining");
+    expect(
+      view.findAll(".achievements__classes .completed").map((row) => row.text()),
+    ).toEqual(["Warrior · Achieved", "Mage · Achieved"]);
+    expect(view.get(heroButton).text()).toContain("8 / 44");
+    expect(view.get(accountButton).text()).toContain("1 / 40");
+    await view.get(heroButton).trigger("click");
+    expect(view.get<HTMLInputElement>("#journal-search").element.value).toBe("warrior");
+    expect(view.get<HTMLSelectElement>("#journal-status").element.value).toBe(
+      "unlocked",
+    );
+    expect(view.get<HTMLSelectElement>("#journal-order").element.value).toBe("rarity");
+    expect(view.findAll(".achievements li")).toHaveLength(8);
+    get.mockResolvedValueOnce({ items: [achievement("level")], asOf });
+    await view.get("#journal-hero").setValue("0");
+    await flushPromises();
+    expect(view.text()).toContain("On the rise");
+    expect(view.get(heroButton).text()).toContain("0 / 1");
+    await view.get(accountButton).trigger("click");
+    expect(view.get<HTMLInputElement>("#journal-search").element.value).toBe(
+      "win with all",
+    );
+    expect(view.findAll(".achievements li")).toHaveLength(1);
+    expect(getAccount).toHaveBeenCalledTimes(1);
+    view.unmount();
+  });
+
+  it("shows all class steps on an account with no heroes, including an empty progress list and no measurement", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("fr-FR");
+    get.mockResolvedValueOnce([]);
+    getAccount.mockResolvedValueOnce({
+      items: [{ ...allClasses, classProgress: [], value: null, complete: false }],
+      asOf,
+    });
+    const view = mount(LeaderboardHud);
+    await view.get(achievementsButton).trigger("click");
+    await flushPromises();
+    expect(view.get(accountButton).attributes("aria-pressed")).toBe("true");
+    expect(view.get(heroButton).attributes("disabled")).toBeDefined();
+    expect(view.get(".achievements h3").text()).toBe("Maître des trois classes");
+    expect(view.text()).toContain("Gagner avec les trois classes.");
+    expect(view.text()).not.toContain("≥");
+    expect(view.text()).toContain("Progression · Indisponible");
+    expect(
+      view.findAll(".achievements__classes span").map((item) => item.text()),
+    ).toEqual(["Guerrier · À valider", "Mage · À valider", "Chaman · À valider"]);
+    expect(view.get(".achievements__rate").text().replace(/\s/g, "")).toContain(
+      "<0,01%descomptes",
+    );
+    expect(get).toHaveBeenCalledTimes(2);
+    await view.get(statsButton).trigger("click");
+    expect(view.text()).toContain("Créez un héros");
+    expect(view.find(".achievements").exists()).toBe(false);
+    view.unmount();
+  });
+
+  it("keeps the account usable while the roster is pending and after the roster fails", async () => {
+    const roster = Promise.withResolvers<never>();
+    get.mockReturnValueOnce(roster.promise);
+    getAccount.mockResolvedValueOnce({ items: [allClasses], asOf });
+    const view = mount(LeaderboardHud);
+    await view.get(achievementsButton).trigger("click");
+    await flushPromises();
+    expect(view.text()).toContain("Loading your heroes");
+    await view.get(accountButton).trigger("click");
+    expect(view.text()).toContain("Master of three classes");
+    roster.reject(new Error("confidential"));
+    await flushPromises();
+    expect(view.find('[role="alert"]').exists()).toBe(false);
+    expect(view.text()).toContain("Master of three classes");
+    await view.get(heroButton).trigger("click");
+    expect(view.get('[role="alert"]').text()).toContain("Could not load your heroes");
+    expect(view.text()).not.toContain("confidential");
+    expect(view.find(".achievements").exists()).toBe(false);
+    view.unmount();
+  });
+
+  it("rejects cross-scope responses, refreshes the selected publication only and aborts both requests on exit", async () => {
+    get
+      .mockResolvedValueOnce(heroes)
+      .mockResolvedValueOnce({ items: [allClasses], asOf });
+    getAccount.mockResolvedValueOnce({ items: [specialty], asOf });
+    const view = mount(LeaderboardHud);
+    await view.get(achievementsButton).trigger("click");
+    await flushPromises();
+    expect(view.get('[role="alert"]').text()).toContain("Could not load this page");
+    expect(view.text()).not.toContain(allClasses.labelEn!);
+    const pendingHero = Promise.withResolvers<AchievementsPage>();
+    get.mockReturnValueOnce(pendingHero.promise);
+    await view.get('[role="alert"] button').trigger("click");
+    const heroSignal = get.mock.lastCall?.[1].signal;
+    await view.get(accountButton).trigger("click");
+    expect(view.text()).not.toContain("Vanguard");
+    getAccount.mockResolvedValueOnce({ items: [allClasses], asOf });
+    await view.get('[role="alert"] button').trigger("click");
+    await flushPromises();
+    expect(view.text()).toContain("Master of three classes");
+    const pendingPlayer = Promise.withResolvers<AchievementsPage>();
+    getAccount.mockReturnValueOnce(pendingPlayer.promise);
+    await view.get(".journal__publication button").trigger("click");
+    const playerSignal = getAccount.mock.lastCall?.[1].signal;
+    expect(heroSignal.aborted).toBe(false);
+    expect(view.text()).not.toContain("Master of three classes");
+    get.mockResolvedValueOnce(statistics());
+    await view.get(statsButton).trigger("click");
+    expect(heroSignal.aborted).toBe(true);
+    expect(playerSignal.aborted).toBe(true);
+    pendingPlayer.resolve({ items: [allClasses], asOf });
+    pendingHero.resolve({ items: [specialty], asOf });
+    await flushPromises();
+    expect(view.text()).toContain("19 / 312");
+    expect(view.find(".scopes").exists()).toBe(false);
+    expect(view.text()).not.toContain("Master of three classes");
+    expect(view.text()).not.toContain("Vanguard");
+    view.unmount();
+  });
+
+  it("sorts by published rates, does not round to false extremes and ignores retired grants in both summaries", async () => {
+    const items = [
+      achievement("max", { labelEn: "Everyone", grantedAt: asOf, unlockRate: 1 }),
+      achievement("absent", { labelEn: "Unknown", grantedAt: asOf, unlockRate: null }),
+      achievement("retired", {
+        labelEn: "Retired rule",
+        retired: true,
+        grantedAt: asOf,
+        unlockRate: 0,
+      }),
+      achievement("common", {
+        labelEn: "Almost everyone",
+        grantedAt: asOf,
+        unlockRate: 0.999999,
+      }),
+      achievement("invalid", { labelEn: "Bad rate", unlockRate: 1.5 }),
+      achievement("level", {
+        labelEn: "Published title",
+        grantedAt: asOf,
+        unlockRate: 0.01,
+        conditionEn: "Reach level 10.",
+      }),
+      achievement("new", { labelEn: "Nobody", unlockRate: 0 }),
+    ];
+    get.mockResolvedValueOnce(heroes).mockResolvedValueOnce({ items, asOf });
+    getAccount.mockResolvedValueOnce({
+      items: [
+        { ...allClasses, grantedAt: asOf, unlockRate: 0.1 },
+        {
+          ...allClasses,
+          achievementId: "old",
+          grantedAt: asOf,
+          retired: true,
+          unlockRate: 0.001,
+        },
+      ],
+      asOf,
+    });
+    const view = mount(LeaderboardHud);
+    await view.get(achievementsButton).trigger("click");
+    await flushPromises();
+    expect(view.get(heroButton).text()).toContain("4 / 6");
+    expect(view.get(accountButton).text()).toContain("1 / 1");
+    expect(view.get(".rarest").text()).toContain("Published title · 1%");
+    expect(view.text()).toContain("Reach level 10.");
+    expect(view.text()).not.toContain("On the rise");
+    await view.get("#journal-order").setValue("rarity");
+    expect(view.findAll(".achievements h3").map((title) => title.text())).toEqual([
+      "Nobody",
+      "Published title",
+      "Almost everyone",
+      "Everyone",
+      "Unknown",
+      "Retired rule",
+      "Bad rate",
+    ]);
+    expect(
+      view.findAll(".achievements__rate").map((rate) => rate.text().split(" of ")[0]),
+    ).toEqual(["0%", "1%", "> 99.99%", "100%"]);
+    await view.get(accountButton).trigger("click");
+    expect(view.get(".rarest").text()).toContain("Master of three classes · 10%");
     view.unmount();
   });
 });
