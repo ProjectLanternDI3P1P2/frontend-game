@@ -159,10 +159,8 @@ services:
         read_only: true
         bind:
           create_host_path: false
-    # Run after the normal entrypoint creates the broker user and virtual host.
-    post_start:
-      - user: rabbitmq
-        command: ["/bin/sh", "/etc/lantern-rabbitmq/init-topology.sh"]
+    entrypoint: ["/bin/sh", "/etc/lantern-rabbitmq/start.sh"]
+    command: ["rabbitmq-server"]
     networks: [backend]
     healthcheck:
       test:

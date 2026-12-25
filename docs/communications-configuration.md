@@ -72,20 +72,24 @@ Traefik applique aussi la liste d'origines locale.
 Les backends utilisent `RabbitMq__Enabled=true`, `HostName=rabbitmq`,
 `Port=5672` et `VirtualHost=/`. Le compte local `lantern` utilise
 `RABBITMQ_PASSWORD`. Leaderboard a son propre compte `lantern-leaderboard`
-avec `LEADERBOARD_RABBITMQ_PASSWORD`. Ce compte lit `leaderboard.raw-events` et
-`leaderboard.combat-xp`, écrit sur `progression.events` et ne déclare aucune
-ressource.
+avec `LEADERBOARD_RABBITMQ_PASSWORD`. Ce compte lit `leaderboard.raw-events`,
+`leaderboard.combat-xp` et `leaderboard.dungeon-acceptance`. Son seul droit
+d'écriture porte sur `progression.events`. Sa permission de configuration est vide.
 
-| Exchange              | Clé de routage                 | File                       | Consommateur |
-| --------------------- | ------------------------------ | -------------------------- | ------------ |
-| `dungeon.progression` | `dungeon.combat-resolved.v1`   | `reward.combat-resolved`   | Reward       |
-| `rewards.progression` | `rewards.combat-xp.v1`         | `leaderboard.combat-xp`    | Leaderboard  |
-| `progression.events`  | `progression.level-up.v1`      | `player.level-up`          | Player       |
-| `dungeon.events`      | `dungeon.dungeon-run-ended.v1` | `player.dungeon-run-ended` | Player       |
+| Exchange              | Clé de routage                                                   | File                             | Consommateur |
+| --------------------- | ---------------------------------------------------------------- | -------------------------------- | ------------ |
+| `dungeon.progression` | `dungeon.combat-resolved.v1`                                     | `reward.combat-resolved`         | Reward       |
+| `dungeon.progression` | `dungeon.combat-resolved.v1`                                     | `combat.dungeon-acceptance`      | Combat       |
+| `dungeon.progression` | `dungeon.combat-resolved.v1`                                     | `leaderboard.dungeon-acceptance` | Leaderboard  |
+| `rewards.progression` | `rewards.combat-xp.v1`                                           | `leaderboard.combat-xp`          | Leaderboard  |
+| `rewards.progression` | `rewards.combat-confirmed.v1`                                    | `combat.reward-confirmation`     | Combat       |
+| `progression.events`  | `progression.level-up.v1`                                        | `player.level-up`                | Player       |
+| `dungeon.events`      | `dungeon.dungeon-run-started.v1`, `dungeon.dungeon-run-ended.v1` | `reward.dungeon-run-ended`       | Reward       |
+| `dungeon.events`      | `dungeon.dungeon-run-ended.v1`                                   | `player.events.v1`               | Player       |
 
 La [définition partagée avec k3s](../../platform-gitops/platform/rabbitmq/leaderboard-definitions.json)
-provisionne les trois premières files et leurs files de rejet. Player déclare
-lui-même la file de clôture des donjons. La collecte de
+provisionne les files de progression et de confirmation des combats, ainsi que
+leurs files de rejet. La définition locale provisionne `player.events.v1`. La collecte de
 `leaderboard.raw-events` utilise la clé `#` sur `player.events`,
 `dungeon.events`, `combat.events`, `rewards.events` et `progression.events`.
 Elle archive les événements dans MongoDB, dont `progression.xp-awarded.v1`
@@ -98,9 +102,9 @@ Leaderboard utilise `PlayerApi__BaseAddress=http://player:8080` pour vérifier
 les départs à l'heure de fin du combat et charger les profils du classement.
 L'attribution d'XP est indépendante des objets et de la clôture du donjon.
 
-Le hook `post_start` importe d'abord la définition partagée puis
-`deploy/rabbitmq/definitions.json`, configure les droits et attend les files et
-les liaisons de progression avant de signaler la disponibilité du broker.
+À chaque démarrage du conteneur, le script importe la définition partagée puis
+`deploy/rabbitmq/definitions.json` et réapplique les permissions. Le broker est
+prêt une fois les files et liaisons vérifiées.
 Les files quorum de progression et de collecte sont durables, sans expiration,
 avec rejet vers `<file>.dead`. Les politiques locales de `player.events.v1`
 et `rewards.events.v1` gardent leur limite de cinq livraisons, leur expiration
