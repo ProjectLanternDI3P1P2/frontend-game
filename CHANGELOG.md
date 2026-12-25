@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.21.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.20.0...v0.21.0) (2026-12-25)
+
+
+### Added
+
+* **leaderboard:** add account and class objectives to the hero journal ([8a990dd](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/8a990dd610b8beb1ed7b554050e75ba070a9b81e))
+* **leaderboard:** add statistics and achievements to the in-game HUD ([bb2e42e](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/bb2e42e8d7747f2032992f349f6b871294edbe46))
+* **leaderboard:** browse, search and refresh ranked heroes in game ([b12821b](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/b12821b761dfc94adf8c60287928f8878533e9c9))
+* **leaderboard:** explore 312 statistics and hero and account achievements in game ([6953754](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/69537545d9d5409fad9df84a2810b1a8f3def3c6))
+* **leaderboard:** livrer le journal des héros et du compte en jeu ([2671dff](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/2671dff562bb4e77753b8d930f500345ef67d330))
+* **player:** show the NG+ rank and rename a hero ([519704a](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/519704a27dfa0b0a04d22d2c717ba5f97cfad994))
+
+
+### Fixed
+
+* **leaderboard:** align game rankings and local event collection ([657f3ca](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/657f3ca9ae646a094f70e27a9f70475c41d65df6))
+* **leaderboard:** default public links to the current site ([f6fa672](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/f6fa672eba1be7b71be48dfe2596e7e2754a8ea7))
+* **leaderboard:** improve keyboard navigation and preserve achievement links ([817a42a](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/817a42aa0e7f42a0cf9a2ab4917d003e16e7bf8c))
+* **leaderboard:** keep journal labels and publication dates readable ([a8e8c26](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/a8e8c26f5ba7c3e117dc8ed13f423d284b3cf957))
+* **player:** use a neutral placeholder for the hero name ([d63982e](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/d63982e3de3df25fbdd727a6c0ada0aa834efd32))
+* **stack:** enable statistics consumers and build official contracts locally ([ee4bfdb](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/ee4bfdb2e11527378befdcde97482294d9f2fa6b))
+
+
+### Changed
+
+* **leaderboard:** share translations and simplify accessible ranking updates ([01142a4](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/01142a48df02e81d686681fd533fe21c0d8b3250))
+
 ## [0.20.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.19.0...v0.20.0) (2026-12-24)
 
 
