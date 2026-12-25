@@ -215,6 +215,10 @@ const links = computed(() => {
       }
     }
 
+    &__actions :deep(.ui-button) {
+      padding-inline: var(--space-2);
+    }
+
     &__identity {
       display: none;
     }
@@ -222,8 +226,19 @@ const links = computed(() => {
 }
 
 @media (max-width: 22rem) {
-  .top-navigation__actions {
-    margin-inline-start: 0;
+  .top-navigation {
+    &__bar {
+      column-gap: var(--space-2);
+    }
+
+    &__brand {
+      font-size: 1.375rem;
+    }
+
+    &__actions :deep(.ui-button) {
+      padding-inline: var(--space-1);
+      font-size: 1rem;
+    }
   }
 }
 </style>
