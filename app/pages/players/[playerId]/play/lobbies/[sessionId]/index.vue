@@ -10,6 +10,7 @@ import DungeonHall from "~/components/DungeonHall.vue";
 import EquippedHero from "~/features/reward/components/EquippedHero.vue";
 import { shallowRef } from "vue";
 import HeroSelectionModal from "~/features/player/components/HeroSelectionModal.vue";
+import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import {
@@ -26,17 +27,13 @@ import {
   endedSessionSummary,
   formatEndedAt,
   isEndedSession,
-  PLAY_PATH,
-  playReturnPath,
 } from "~/features/player/lobbyClosure";
 import { createIdempotencyKey } from "~/shared/utils/idempotency";
 
 definePageMeta({ layout: "default" });
 const route = useRoute();
 const router = useRouter();
-const backToPlay = computed(() =>
-  playReturnPath(route.query?.returnTo, route.query?.from),
-);
+const { backToCamp } = useCampNavigation();
 const config = useRuntimeConfig();
 const playerId = computed(() => String(route.params.playerId));
 const sessionId = computed(() => String(route.params.sessionId));
@@ -118,7 +115,9 @@ const appearanceOf = (member: SessionHero) =>
   member.appearance ?? heroes.value.find(({ id }) => id === member.id)?.appearance;
 const soloRetry = computed(
   () =>
-    route.query?.solo === "1" && session.value?.members.length === 1 && isCreator.value,
+    router.options.history.state.lanternSoloRetry === true &&
+    session.value?.members.length === 1 &&
+    isCreator.value,
 );
 const lobbyCode = computed(() => session.value?.inviteCode);
 const codeCopied = ref(false);
@@ -164,7 +163,7 @@ watch(isClosed, (closed) => {
     if (redirectIn.value > 0) return;
     clearInterval(redirectTimer);
     redirectTimer = undefined;
-    void router.replace(PLAY_PATH);
+    void backToCamp();
   }, 1000);
 });
 
@@ -252,7 +251,7 @@ async function start(): Promise<void> {
     if (!started.dungeonRunId) {
       throw new Error("Player started the session without a dungeon run.");
     }
-    await router.push(
+    await router.replace(
       `/dungeon/${encodeURIComponent(started.dungeonRunId)}?playerId=${encodeURIComponent(playerId.value)}`,
     );
     reportStart("started");
@@ -267,7 +266,7 @@ async function start(): Promise<void> {
 }
 // The owner starts the run from their own screen; every other member follows the pushed snapshot.
 watch(dungeonPath, (path) => {
-  if (path && !starting.value) void router.push(path);
+  if (path && !starting.value) void router.replace(path);
 });
 onMounted(load);
 onBeforeUnmount(() => {
@@ -280,7 +279,13 @@ onBeforeUnmount(() => {
 <template>
   <div>
     <div class="lobby-page">
-      <NuxtLink :to="backToPlay" class="lobby-page__back">← Back to Camp</NuxtLink>
+      <UiButton
+        class="lobby-page__back"
+        :size="ButtonSize.SM"
+        :variant="ButtonVariant.GHOST"
+        @click="backToCamp"
+        >← Back to Camp</UiButton
+      >
       <ActiveSessionNotice
         v-if="activeSessionId"
         class="lobby-page__resume"
@@ -310,7 +315,7 @@ onBeforeUnmount(() => {
         <p class="lobby-page__hint" aria-live="polite">
           Back to Camp in {{ redirectIn }} s.
         </p>
-        <UiButton :to="PLAY_PATH">Back to Camp</UiButton>
+        <UiButton @click="backToCamp">Back to Camp</UiButton>
       </section>
       <template v-else-if="session">
         <header class="lobby-page__header">

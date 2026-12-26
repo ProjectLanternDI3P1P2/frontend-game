@@ -3,6 +3,7 @@
  * existing session is a separate action and never starts a lobby.
  */
 import { ref, type Ref } from "vue";
+import type { RouteLocationRaw } from "vue-router";
 import { createIdempotencyKey } from "~/shared/utils/idempotency";
 import type { PlayerHubClient } from "../api/playerHub";
 import type { HeroSummary } from "../types";
@@ -10,7 +11,7 @@ import { resumePath } from "./useActiveSessionResume";
 
 export interface QuickRunDependencies {
   hub(): Pick<PlayerHubClient, "createSoloLobby" | "startSession">;
-  navigate(path: string): unknown;
+  navigate(location: RouteLocationRaw): unknown;
   captureConflict?(cause: unknown): boolean;
 }
 
@@ -45,8 +46,9 @@ export function useQuickRun(
               .catch(() => session)
           : session;
       const path = resumePath(playerId.value, started);
-      const query = dungeonSeed ? "?from=replay&solo=1" : "?solo=1";
-      await navigate(started.state === "Lobby" ? path + query : path);
+      await navigate(
+        started.state === "Lobby" ? { path, state: { lanternSoloRetry: true } } : path,
+      );
     } catch (cause) {
       if (captureConflict?.(cause)) return;
       error.value =

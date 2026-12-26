@@ -3,13 +3,15 @@ import { GatewayError } from "~/shared/utils/gateway";
 import { useToast } from "~/shared/composables/useToast";
 import HeroCreatedConfirmation from "~/features/player/components/HeroCreatedConfirmation.vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
-import { playReturnPath } from "~/features/player/lobbyClosure";
+import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
+import { PLAY_PATH } from "~/features/player/lobbyClosure";
 import type { HeroSheet } from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
 
 const route = useRoute();
 const router = useRouter();
+const { previousCamp, backToCamp } = useCampNavigation();
 const playerId = computed(() => String(route.params.playerId));
 const heroId = computed(() => String(route.params.heroId));
 const hero = ref<HeroSheet | null>(null);
@@ -19,18 +21,8 @@ const selecting = ref(false);
 const error = ref("");
 const selectionError = ref("");
 const { success } = useToast();
-const heroesPath = computed(
-  () => `/players/${encodeURIComponent(playerId.value)}/heroes`,
-);
-const fromPlay = computed(() => route.query.from === "play");
 const createHeroPath = computed(
-  () =>
-    router.resolve({
-      path: `${heroesPath.value}/new`,
-      query: fromPlay.value
-        ? { from: "play", mode: route.query.mode, returnTo: route.query.returnTo }
-        : undefined,
-    }).fullPath,
+  () => `/players/${encodeURIComponent(playerId.value)}/heroes/new`,
 );
 
 async function load() {
@@ -64,11 +56,10 @@ async function selectHero() {
   selectionError.value = "";
   try {
     await usePlayerApi().selectHero(playerId.value, heroId.value);
-    await router.replace(
-      fromPlay.value
-        ? playReturnPath(route.query.returnTo, route.query.mode)
-        : heroesPath.value,
-    );
+    await router.replace({
+      path: PLAY_PATH,
+      query: { ...previousCamp()?.query, hero: heroId.value },
+    });
   } catch (cause) {
     selectionError.value =
       cause instanceof GatewayError ? cause.message : "Unable to select this hero.";
@@ -94,9 +85,9 @@ onMounted(load);
     :hero-count="heroCount"
     :selecting="selecting"
     :selection-error="selectionError"
-    :heroes-path="heroesPath"
     :create-hero-path="createHeroPath"
     @select="selectHero"
+    @back="backToCamp"
   />
 </template>
 

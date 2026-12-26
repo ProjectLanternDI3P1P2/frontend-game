@@ -28,18 +28,6 @@ const tab = computed(() => (route.query.tab === "inventory" ? "inventory" : "she
 const requestedHeroId = computed(() =>
   typeof route.query.hero === "string" ? route.query.hero : undefined,
 );
-const campReturn = computed(
-  () =>
-    router.resolve({
-      path: PLAY_PATH,
-      query: {
-        hero: requestedHeroId.value,
-        tab: tab.value === "inventory" ? "inventory" : undefined,
-        mode: codeAction.value,
-      },
-    }).fullPath,
-);
-
 const {
   heroes,
   selectedId,
@@ -60,24 +48,12 @@ const {
   resumeError,
   resume,
   clear,
-} = usePlayPreparation(() => campReturn.value);
+} = usePlayPreparation();
 const equipped = useHeroEquipment(() => heroes.value.map(({ id }) => id));
 const viewedHero = computed(() => {
   const id = requestedHeroId.value ?? selectedId.value;
   return id ? heroes.value.find((hero) => hero.id === id) : heroes.value[0];
 });
-const createHeroPath = computed(
-  () =>
-    router.resolve({
-      path: "/players/me/heroes/new",
-      query: {
-        from: "play",
-        returnTo: requestedHeroId.value
-          ? campLocation(undefined, tab.value, codeAction.value).fullPath
-          : campReturn.value,
-      },
-    }).fullPath,
-);
 const codePanel = useTemplateRef<HTMLElement>("codePanel");
 
 function campLocation(
@@ -153,7 +129,7 @@ async function afterDeletion() {
           </ul>
           <UiButton
             v-if="heroes.length < HERO_ROSTER_CAPACITY"
-            :to="createHeroPath"
+            to="/players/me/heroes/new"
             :size="ButtonSize.SM"
             :variant="ButtonVariant.SECONDARY"
             >Create a hero</UiButton
@@ -189,7 +165,6 @@ async function afterDeletion() {
             :key="viewedHero.id"
             player-id="me"
             :hero-id="viewedHero.id"
-            :return-to="campReturn"
             @deleted="afterDeletion"
           />
         </section>

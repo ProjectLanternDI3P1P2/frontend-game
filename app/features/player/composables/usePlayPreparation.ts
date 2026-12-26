@@ -18,7 +18,7 @@ export function sessionAction(state: GameSessionState) {
 }
 
 /** Keeps the departure commands consistent across the screens that prepare a game. */
-export function usePlayPreparation(returnTo: () => string) {
+export function usePlayPreparation() {
   const route = useRoute();
   const router = useRouter();
   const config = useRuntimeConfig();
@@ -36,13 +36,19 @@ export function usePlayPreparation(returnTo: () => string) {
     () => "solo",
   );
 
-  watch(
-    () => route.query.seed,
-    (seed) => {
-      if (typeof seed === "string") replaySeed.value = formatSeed(seed);
-    },
-    { immediate: true },
-  );
+  onMounted(() => {
+    watch(
+      () => route.query.seed,
+      (seed) => {
+        if (typeof seed !== "string") return;
+        replaySeed.value = formatSeed(seed);
+        // A shared code initializes the draft once. Returning in history restores the edit.
+        const query = { ...route.query, seed: undefined, mode: "replay" };
+        void router.replace({ path: route.path, query });
+      },
+      { immediate: true },
+    );
+  });
 
   let hub: PlayerHubClient | undefined;
   function playerHub() {
@@ -52,23 +58,14 @@ export function usePlayPreparation(returnTo: () => string) {
     ));
   }
 
-  function navigate(path: string) {
-    const destination = router.resolve(path);
-    if (destination.path.startsWith("/dungeon/")) return router.push(path);
-    return router.push({
-      path: destination.path,
-      query: { ...destination.query, returnTo: returnTo() },
-    });
-  }
-
   const { activeSessionId, resuming, resumeError, capture, clear, resume } =
     useActiveSessionResume(playerId, {
       getSessionSnapshot: (id) => playerHub().getSessionSnapshot(id),
-      navigate,
+      navigate: (path) => router.push(path),
     });
   const quickRun = useQuickRun(playerId, {
     hub: playerHub,
-    navigate,
+    navigate: (path) => router.push(path),
     captureConflict: capture,
   });
   const busy = computed(() => pendingMode.value !== null || resuming.value);
@@ -130,7 +127,7 @@ export function usePlayPreparation(returnTo: () => string) {
       const session = await (mode === "join"
         ? playerHub().joinLobby({ commandId, heroId: hero.id, inviteCode: code })
         : playerHub().createSoloLobby({ commandId, heroId: hero.id, dungeonSeed }));
-      await navigate(lobbyPath(playerId.value, session.sessionId));
+      await router.push(lobbyPath(playerId.value, session.sessionId));
     } catch (cause) {
       if (!capture(cause))
         error.value =

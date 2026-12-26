@@ -100,16 +100,3 @@ export function formatEndedAt(endedAt: string | null): string | null {
 }
 
 export const PLAY_PATH = "/players/play";
-
-/** Return to the preparation form that opened a lobby or hero creation. */
-export function playPath(mode: unknown): string {
-  return mode === "join" || mode === "replay" ? `${PLAY_PATH}?mode=${mode}` : PLAY_PATH;
-}
-
-/** Limit contextual returns to the current frontend's preparation page. */
-export function playReturnPath(target: unknown, mode?: unknown): string {
-  return typeof target === "string" &&
-    (target === PLAY_PATH || target.startsWith(`${PLAY_PATH}?`))
-    ? target
-    : playPath(mode);
-}

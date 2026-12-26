@@ -32,7 +32,7 @@ const sheet: HeroSheet = {
 async function showSheet(hero: HeroSheet) {
   getHeroSheet.mockResolvedValue(hero);
   const page = mount(HeroSheetView, {
-    props: { playerId: "me", heroId: "lyra", returnTo: "/players/play" },
+    props: { playerId: "me", heroId: "lyra" },
     global: {
       stubs: {
         NuxtLink: true,

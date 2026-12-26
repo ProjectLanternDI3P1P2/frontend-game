@@ -9,11 +9,10 @@ const props = defineProps<{
   heroCount: number;
   selecting: boolean;
   selectionError?: string;
-  heroesPath: string;
   createHeroPath: string;
 }>();
 
-defineEmits<{ select: [] }>();
+defineEmits<{ select: []; back: [] }>();
 
 const formattedCreatedAt = computed(() =>
   new Intl.DateTimeFormat("en-GB", {
@@ -58,14 +57,18 @@ const canCreateAnotherHero = computed(() => props.heroCount < HERO_ROSTER_CAPACI
           @click="$emit('select')"
           >Select this hero</UiButton
         >
-        <UiButton :to="heroesPath" :variant="ButtonVariant.SECONDARY"
-          >View my heroes</UiButton
+        <UiButton
+          :variant="ButtonVariant.SECONDARY"
+          :disabled="selecting"
+          @click="$emit('back')"
+          >Back to Camp</UiButton
         >
       </div>
       <NuxtLink
         v-if="canCreateAnotherHero"
         class="hero-created-confirmation__create-another"
         :to="createHeroPath"
+        replace
         >Create another hero</NuxtLink
       >
       <UiButton

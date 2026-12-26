@@ -47,7 +47,7 @@ describe("lobby", () => {
     cy.visitSignedIn("/players/play");
     cy.getByCy("create-lobby").should("be.enabled").click();
     cy.getByCy("start-game").should("be.visible");
-    cy.contains("a", "Back to Camp").click();
+    cy.contains("button", "Back to Camp").click();
     cy.contains("h1", "Camp").should("be.visible");
     cy.contains("button", "Return to lobby").click();
     cy.getByCy("start-game").should("be.visible");
@@ -56,12 +56,14 @@ describe("lobby", () => {
 
   it("returns from a multiplayer replay lobby to the same code form", () => {
     cy.createHero({ select: true });
-    cy.visitSignedIn("/players/play?mode=replay");
+    cy.visitSignedIn("/players/play?mode=replay&tab=inventory");
     cy.get("#dungeon-seed").type("0KX4-M2T9-QZ7PA");
     cy.get('input[name="replay-mode"][value="party"]').check();
     cy.getByCy("replay-dungeon").click();
     cy.getByCy("start-game").should("be.visible");
-    cy.contains("a", "Back to Camp").click();
+    cy.location("search").should("eq", "");
+    cy.contains("button", "Back to Camp").click();
+    cy.location("search").should("include", "tab=inventory");
     cy.get("#dungeon-seed").should("have.value", "0KX4-M2T9-QZ7PA");
     cy.get('input[name="replay-mode"][value="party"]').should("be.checked");
   });

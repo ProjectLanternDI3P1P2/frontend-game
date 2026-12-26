@@ -17,7 +17,7 @@ afterEach(() => {
 
 describe("Lobby page", () => {
   it("keeps a start refusal visible after refreshing the lobby and allows a retry", async () => {
-    const push = vi.fn();
+    const replace = vi.fn();
     const report = vi.fn();
     const globals = {
       computed,
@@ -27,7 +27,7 @@ describe("Lobby page", () => {
       watch,
       definePageMeta: vi.fn(),
       useRoute: () => ({ params: { playerId: "player", sessionId: "session" } }),
-      useRouter: () => ({ push }),
+      useRouter: () => ({ replace, options: { history: { state: {} } } }),
       useNuxtApp: () => ({ $telemetry: { report } }),
       useRuntimeConfig: () => ({ public: { apiGatewayUrl: "/" } }),
     };
@@ -62,13 +62,13 @@ describe("Lobby page", () => {
 
     expect(snapshot).toHaveBeenCalledTimes(2);
     expect(page.get('[role="alert"]').text()).toContain("Please retry.");
-    expect(push).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
     expect(page.get(start).attributes("disabled")).toBeUndefined();
 
     await page.get(start).trigger("click");
     await flushPromises();
     expect(page.find('[role="alert"]').exists()).toBe(false);
-    expect(push).toHaveBeenCalledWith("/dungeon/run?playerId=player");
+    expect(replace).toHaveBeenCalledWith("/dungeon/run?playerId=player");
     // ADR-FE-019: each attempt of the critical journey is counted once, by outcome.
     expect(report.mock.calls.map(([event]) => event.rating)).toEqual([
       "failed",

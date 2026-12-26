@@ -44,10 +44,13 @@ describe("useQuickRun", () => {
     hub.startSession.mockRejectedValue(new Error("Dungeon is down."));
     await run.enter({ id: "h1", activeSession: null });
 
-    expect(navigate).toHaveBeenCalledWith("/players/me/play/lobbies/s1?solo=1");
+    expect(navigate).toHaveBeenCalledWith({
+      path: "/players/me/play/lobbies/s1",
+      state: { lanternSoloRetry: true },
+    });
   });
 
-  it("passes the replay code and preserves the replay destination on a failed start", async () => {
+  it("passes the replay code and opens a solo retry on a failed start", async () => {
     const { hub, navigate, run } = setUp();
     hub.startSession.mockRejectedValue(new Error("Dungeon is down."));
     await run.enter({ id: "h1", activeSession: null }, "0KX4-M2T9-QZ7PA");
@@ -55,9 +58,10 @@ describe("useQuickRun", () => {
     expect(hub.createSoloLobby).toHaveBeenCalledWith(
       expect.objectContaining({ dungeonSeed: "0KX4-M2T9-QZ7PA" }),
     );
-    expect(navigate).toHaveBeenCalledWith(
-      "/players/me/play/lobbies/s1?from=replay&solo=1",
-    );
+    expect(navigate).toHaveBeenCalledWith({
+      path: "/players/me/play/lobbies/s1",
+      state: { lanternSoloRetry: true },
+    });
   });
 
   it("stays on the page and says why when no lobby can be opened", async () => {

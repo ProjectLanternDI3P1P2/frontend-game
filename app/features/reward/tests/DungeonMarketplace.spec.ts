@@ -55,7 +55,7 @@ beforeEach(() => {
     definePageMeta: vi.fn(),
     useNuxtApp: () => ({}),
     useRuntimeConfig: () => ({}),
-    useRouter: () => ({}),
+    useRouter: () => ({ options: { history: { state: {} } } }),
     useHead: vi.fn(),
     useRoute: () => ({ params: { runId: "run-1" }, query: {} }),
   }))

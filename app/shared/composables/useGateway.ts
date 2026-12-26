@@ -3,7 +3,8 @@
  * owns a minimal hand-written client rather than a generated or shared one.
  * No access token is involved: every route consumed here is public.
  */
-import { isSignInPath, signInRoute } from "~/features/auth/authRedirect";
+import { isSignInPath } from "~/features/auth/authRedirect";
+import { signInRoute } from "~/features/auth/gameAuthRoutes";
 import { createGatewayClient, type GatewayClient } from "~/shared/utils/gateway";
 
 let redirectingToAuthentication = false;

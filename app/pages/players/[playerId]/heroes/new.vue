@@ -13,7 +13,7 @@ import {
 import PlayerValidatedInput from "~/features/player/components/PlayerValidatedInput.vue";
 import { HERO_NAME_RULES } from "~/features/player/utils/heroName";
 import { HERO_ROSTER_CAPACITY } from "~/features/player/types";
-import { playReturnPath } from "~/features/player/lobbyClosure";
+import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
 import type {
   HeroClassCode,
   HeroClassOption,
@@ -26,6 +26,7 @@ const MAX_HEROES = HERO_ROSTER_CAPACITY;
 
 const route = useRoute();
 const router = useRouter();
+const { backToCamp } = useCampNavigation();
 const playerId = computed(() => String(route.params.playerId));
 const heroes = ref<HeroSummary[]>([]);
 const heroClasses = ref<HeroClassOption[]>([]);
@@ -50,12 +51,6 @@ const projectedHeroCount = computed(() =>
 );
 const heroesPath = computed(
   () => `/players/${encodeURIComponent(playerId.value)}/heroes`,
-);
-const fromPlay = computed(() => route.query.from === "play");
-const returnPath = computed(() =>
-  fromPlay.value
-    ? playReturnPath(route.query.returnTo, route.query.mode)
-    : heroesPath.value,
 );
 const canSubmit = computed(
   () =>
@@ -97,11 +92,6 @@ function updateAppearance(value: HeroAppearance) {
   idempotencyKey = null;
 }
 
-function cancel() {
-  if (router.options.history.state.back === returnPath.value) router.back();
-  else void router.replace(returnPath.value);
-}
-
 function validationMessage(cause: GatewayError): string | null {
   const errors = cause.details as { errors?: Record<string, string[]> } | undefined;
   return errors?.errors?.name?.[0] ?? null;
@@ -120,12 +110,7 @@ async function submit() {
       idempotencyKey,
       appearance: appearance.value,
     });
-    await router.replace({
-      path: `${heroesPath.value}/${encodeURIComponent(hero.id)}/created`,
-      query: fromPlay.value
-        ? { from: "play", mode: route.query.mode, returnTo: route.query.returnTo }
-        : undefined,
-    });
+    await router.replace(`${heroesPath.value}/${encodeURIComponent(hero.id)}/created`);
   } catch (cause) {
     if (cause instanceof GatewayError) {
       nameServerError.value = validationMessage(cause) ?? "";
@@ -158,9 +143,7 @@ onMounted(load);
     </p>
     <section v-else-if="isAtHeroLimit" class="hero-creation__limit" aria-live="polite">
       <p>Your roster already contains {{ MAX_HEROES }} heroes.</p>
-      <UiButton :to="returnPath">{{
-        fromPlay ? "Back to Camp" : "My heroes"
-      }}</UiButton>
+      <UiButton @click="backToCamp">Back to Camp</UiButton>
     </section>
 
     <div v-else class="hero-creation__grid">
@@ -215,7 +198,7 @@ onMounted(load);
         :appearance="appearance"
         :can-confirm="canSubmit"
         :busy="submitting"
-        @cancel="cancel"
+        @cancel="backToCamp"
         @confirm="submit"
       />
     </div>

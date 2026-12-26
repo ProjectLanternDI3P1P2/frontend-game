@@ -6,17 +6,14 @@
 import CombatCommandPanel from "~/features/combat/components/CombatCommandPanel.vue";
 import CombatScene from "~/features/combat/components/CombatScene.vue";
 import CombatTurnOrder from "~/features/combat/components/CombatTurnOrder.vue";
-import {
-  continuePath,
-  outcomeTitle,
-  safeReturnPath,
-} from "~/features/combat/combatRules";
+import { outcomeTitle } from "~/features/combat/combatRules";
 import { useCombatSounds } from "~/features/combat/combatSounds";
 import { useCombat } from "~/features/combat/composables/useCombat";
 import { useMotionPreference } from "~/features/combat/composables/useMotionPreference";
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
+import { PLAY_PATH } from "~/features/player/lobbyClosure";
 import { onBeforeUnmount } from "vue";
 import AudioMuteToggle from "~/shared/audio/AudioMuteToggle.vue";
 import { useAudio } from "~/shared/audio/useAudio";
@@ -26,6 +23,7 @@ definePageMeta({ layout: "game" });
 useHead({ title: "Fight" });
 
 const route = useRoute();
+const router = useRouter();
 /** Null until Player answers: the only hero of a fight is then taken for the player's own. */
 const ownHeroIds = ref<string[] | null>(null);
 const combat = useCombat(
@@ -50,21 +48,18 @@ const {
 } = combat;
 
 /**
- * Where to go once the fight is over: back to the run of the fight. Combat has already
- * reported the outcome to Dungeon, so the dungeon snapshot carries it (mobs gone, HP kept,
- * or the run lost): the client never applies an outcome itself (ADR-FE-008). The `returnTo`
- * of the URL is only followed when it is a path of this site; the way back names this fight
- * so that the run does not send the player straight back into it.
+ * Combat identifies the dungeon in its snapshot. The history entry records the fight
+ * just left, so a delayed Dungeon update cannot send the player back into it.
  */
-const returnTo = computed(() =>
-  safeReturnPath(
-    route.query.returnTo,
-    fight.value ? `/dungeon/${encodeURIComponent(fight.value.dungeonRunId)}` : "/",
-  ),
-);
-const continueTo = computed(() =>
-  continuePath(returnTo.value, String(route.params.fightId)),
-);
+const continueTo = computed(() => {
+  if (!fight.value?.dungeonRunId) return PLAY_PATH;
+  const playerId = router.options.history.state.lanternDungeonPlayer;
+  return {
+    path: `/dungeon/${encodeURIComponent(fight.value.dungeonRunId)}`,
+    query: { playerId: typeof playerId === "string" ? playerId : undefined },
+    state: { lanternFinishedCombat: fight.value.fightId },
+  };
+});
 
 /** The hero of this player was knocked out earlier in the run: they only watch. */
 const isSpectator = computed(
@@ -157,7 +152,7 @@ onMounted(() => combat.start());
 
     <p v-else-if="status === 'error'" class="combat-page__status" role="alert">
       The fight could not be loaded: {{ errorMessage }}
-      <NuxtLink :to="returnTo">Back</NuxtLink>
+      <NuxtLink :to="PLAY_PATH" replace>Back to Camp</NuxtLink>
     </p>
 
     <template v-else-if="fight">
@@ -265,7 +260,12 @@ onMounted(() => combat.start());
               </template>
             </div>
           </div>
-          <NuxtLink ref="continueLink" :to="continueTo" class="combat-page__continue">
+          <NuxtLink
+            ref="continueLink"
+            :to="continueTo"
+            class="combat-page__continue"
+            replace
+          >
             Continue
           </NuxtLink>
         </div>

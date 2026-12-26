@@ -78,6 +78,16 @@ describe("heroes", () => {
     });
   });
 
+  it("returns from a cancelled creation to the current Camp view", () => {
+    cy.createHero({ select: true }).then(({ id }) => {
+      cy.visitSignedIn(`/players/play?hero=${id}&tab=inventory`);
+      cy.contains("a", "Create a hero").click();
+      cy.location("search").should("eq", "");
+      preview().contains("button", "Cancel").click();
+      cy.location("search").should("eq", `?hero=${id}&tab=inventory`);
+    });
+  });
+
   it("US-PLAYER-10 / CA1 — deletes a hero once its name is typed", () => {
     cy.createHero().then(({ id, name }) => {
       cy.visitSignedIn(`/players/me/heroes/${id}`);

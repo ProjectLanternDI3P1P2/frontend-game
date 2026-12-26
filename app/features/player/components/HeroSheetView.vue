@@ -23,7 +23,7 @@ import type {
   HeroSummary,
 } from "~/features/player/types";
 
-const props = defineProps<{ playerId: string; heroId: string; returnTo: string }>();
+const props = defineProps<{ playerId: string; heroId: string }>();
 const emit = defineEmits<{ deleted: [] }>();
 const playerId = computed(() => props.playerId);
 const heroId = computed(() => props.heroId);
@@ -108,7 +108,7 @@ const deletion = useHeroDeletion(playerId, hero, activeSession, {
       emit("deleted");
       return;
     }
-    return navigateTo({ path, query: { returnTo: props.returnTo } });
+    return navigateTo(path);
   },
   notifySuccess: (message, title) => success(message, { title }),
 });

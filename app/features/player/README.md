@@ -21,7 +21,8 @@ and lets the player choose solo or multiplayer. Resuming a session only opens
 its lobby or dungeon, according to its current state.
 
 Camp contains the roster, hero sheet, inventory and departure controls. The hero
-and tab in the URL survive a return from a lobby. Viewing a hero previews their
+and tab in the URL survive a return from a lobby via Vue Router history. A lobby
+or hero creation opened directly returns to Camp. Viewing a hero previews their
 loadout. Departing explicitly saves that hero for the next game. Legacy hero URLs
 open the relevant tab in Camp.
 

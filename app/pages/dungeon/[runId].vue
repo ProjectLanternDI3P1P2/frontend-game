@@ -15,6 +15,7 @@ import { useDungeonExplorer } from "~/features/dungeon/composables/useDungeonExp
 import { useHeldMove } from "~/features/dungeon/composables/useHeldMove";
 import { directionForKey } from "~/features/dungeon/dungeonRules";
 import { SANDBOX_SEED } from "~/features/dungeon/seed";
+import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
 import { PLAY_PATH } from "~/features/player/lobbyClosure";
 import type { Direction, EnemyKindName, Position } from "~/features/dungeon/types";
 import type { HeroSheet } from "~/features/player/types";
@@ -34,6 +35,7 @@ useHead({ title: "Exploration" });
 
 const route = useRoute();
 const router = useRouter();
+const { backToCamp } = useCampNavigation();
 const config = useRuntimeConfig();
 const leaveOpen = ref(false);
 const leaving = ref(false);
@@ -168,7 +170,7 @@ async function abandonRun(): Promise<void> {
   try {
     if (leavesAlone.value) await hub.leaveRun(run.value.gameSessionId);
     else await hub.abandonSession(run.value.gameSessionId);
-    await router.push(PLAY_PATH);
+    await backToCamp();
   } catch (cause) {
     leaveError.value =
       cause instanceof Error ? cause.message : "Unable to leave the run.";
@@ -179,14 +181,14 @@ async function abandonRun(): Promise<void> {
 }
 
 /**
- * The fight the player has just left, named by the way back from the fight screen
- * (`?fromCombat=`). Combat reports the outcome to Dungeon before the fight screen can be
+ * The fight the player just left, stored on the router's history entry.
+ * Combat reports the outcome to Dungeon before the fight screen can be
  * left, but if that report is late (Dungeon was down, it is retried every few seconds),
  * the run still shows this fight as active: without this, the page would send the player
  * straight back into a finished fight, again and again.
  */
 const leftCombatId = computed(() => {
-  const value = route.query.fromCombat;
+  const value = router.options.history.state.lanternFinishedCombat;
   return typeof value === "string" ? value : null;
 });
 
@@ -200,10 +202,9 @@ watch(
   () => (encounter.value?.status === "active" ? encounter.value.combatId : null),
   (combatId) => {
     if (!combatId || combatId === leftCombatId.value) return;
-    const back = `/dungeon/${encodeURIComponent(String(route.params.runId))}`;
-    void navigateTo({
+    void router.replace({
       path: `/combat/${encodeURIComponent(combatId)}`,
-      query: { returnTo: back },
+      state: { lanternDungeonPlayer: selfPlayerId.value, lanternFinishedCombat: null },
     });
   },
   { immediate: true },
@@ -612,7 +613,7 @@ async function copyShareLink() {
             }}
             This exploration is over.
           </p>
-          <UiButton ref="defeatContinue" :to="PLAY_PATH">Back to Camp</UiButton>
+          <UiButton ref="defeatContinue" @click="backToCamp">Back to Camp</UiButton>
         </div>
       </div>
 

@@ -52,9 +52,11 @@ beforeEach(() => {
     definePageMeta: vi.fn(),
     useNuxtApp: () => ({}),
     useRuntimeConfig: () => ({}),
-    useRouter: () => ({}),
+    useRouter: () => ({
+      options: { history: { state: { lanternFinishedCombat: "fight" } } },
+    }),
     useHead: vi.fn(),
-    useRoute: () => ({ params: { runId: "run-1" }, query: { fromCombat: "fight" } }),
+    useRoute: () => ({ params: { runId: "run-1" }, query: {} }),
   }))
     vi.stubGlobal(name, value);
 });
