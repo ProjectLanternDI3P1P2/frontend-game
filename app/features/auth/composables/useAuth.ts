@@ -8,7 +8,7 @@ export const useAuth = () => {
       return null;
     }
 
-    return useNuxtApp().$keycloak;
+    return useNuxtApp().$keycloak.value;
   };
 
   const isAuthenticated = useState("lantern.keycloak.authenticated", () => false);

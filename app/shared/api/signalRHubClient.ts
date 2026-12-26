@@ -45,7 +45,7 @@ export class SignalRHubClient {
       Record<string, (arguments_: readonly unknown[]) => void>
     > = {},
     private readonly getToken: () => string | null = () =>
-      import.meta.client ? (useNuxtApp().$keycloak.token ?? null) : null,
+      import.meta.client ? (useNuxtApp().$keycloak.value.token ?? null) : null,
   ) {}
 
   async invoke<TResult>(target: string, ...arguments_: unknown[]): Promise<TResult> {

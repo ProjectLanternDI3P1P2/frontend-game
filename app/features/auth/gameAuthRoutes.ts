@@ -11,3 +11,11 @@ export function requiresGameAuthentication(path: string): boolean {
 export function gameSignInRoute(redirect: string) {
   return { path: "/auth", query: { redirect } };
 }
+
+export function resolveGameSignInRedirect(redirect: unknown): string {
+  return typeof redirect === "string" &&
+    redirect.startsWith("/") &&
+    !redirect.startsWith("//")
+    ? redirect
+    : "/home";
+}

@@ -34,7 +34,7 @@ export function useGateway(): GatewayClient {
       },
     },
     getToken: () =>
-      import.meta.client ? (useNuxtApp().$keycloak.token ?? null) : null,
+      import.meta.client ? (useNuxtApp().$keycloak.value.token ?? null) : null,
     onUnauthorized: async (afterRefreshRetry) => {
       if (
         !import.meta.client ||
@@ -43,7 +43,7 @@ export function useGateway(): GatewayClient {
       )
         return false;
 
-      const keycloak = useNuxtApp().$keycloak;
+      const keycloak = useNuxtApp().$keycloak.value;
       if (!afterRefreshRetry) {
         try {
           await keycloak.updateToken(-1);
