@@ -12,6 +12,7 @@ import { ATTRIBUTE_ICONS } from "~/features/reward/itemLooks";
 import type { InventoryItem } from "~/features/reward/types";
 import HeroDeletionModal from "~/features/player/components/HeroDeletionModal.vue";
 import HeroRenameModal from "~/features/player/components/HeroRenameModal.vue";
+import HeroWorkspaceHeader from "~/features/player/components/HeroWorkspaceHeader.vue";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import { useHeroDeletion } from "~/features/player/composables/useHeroDeletion";
@@ -28,9 +29,6 @@ definePageMeta({ layout: "default" });
 const route = useRoute();
 const playerId = computed(() => String(route.params.playerId));
 const heroId = computed(() => String(route.params.heroId));
-const heroesPath = computed(
-  () => "/players/" + encodeURIComponent(playerId.value) + "/heroes",
-);
 const hero = ref<HeroSheet | null>(null);
 const heroSummary = ref<HeroSummary | null>(null);
 const heroCount = ref(0);
@@ -41,9 +39,8 @@ const updatingSelection = ref(false);
 const renameOpen = ref(false);
 const error = ref("");
 const { success } = useToast();
-/** Tells the site header to read the roster again. */
-const heroesVersion = useState("lantern.heroes.version", () => 0);
 const { progress, refresh: refreshProgress } = useHeroProgress();
+const heroProgress = computed(() => hero.value && progress.value[hero.value.id]);
 
 const isSelected = computed(() => heroSummary.value?.isSelected ?? false);
 const activeSession = computed(() => heroSummary.value?.activeSession ?? null);
@@ -120,7 +117,6 @@ async function toggleSelection() {
         title: "Hero selected",
       });
     }
-    heroesVersion.value++;
     await refreshHero();
   } catch (cause) {
     error.value =
@@ -134,7 +130,6 @@ async function toggleSelection() {
 
 async function onRenamed(name: string) {
   error.value = "";
-  heroesVersion.value++;
   success("Your hero is now called " + name + ".", { title: "Hero renamed" });
   try {
     await refreshHero();
@@ -165,19 +160,20 @@ onMounted(load);
 
 <template>
   <div class="hero-detail">
-    <header class="hero-detail__header">
-      <div class="hero-detail__name">
-        <h1>{{ hero?.name ?? "Hero" }}</h1>
-        <UiButton
-          v-if="hero"
-          :size="ButtonSize.SM"
-          :variant="ButtonVariant.GHOST"
-          @click="renameOpen = true"
-          >Rename</UiButton
-        >
-      </div>
-      <NuxtLink :to="heroesPath">Back to my heroes</NuxtLink>
-    </header>
+    <HeroWorkspaceHeader
+      :player-id="playerId"
+      :hero-id="heroId"
+      :name="hero?.name"
+      active="sheet"
+    >
+      <UiButton
+        v-if="hero"
+        :size="ButtonSize.SM"
+        :variant="ButtonVariant.GHOST"
+        @click="renameOpen = true"
+        >Rename</UiButton
+      >
+    </HeroWorkspaceHeader>
 
     <HeroRenameModal
       v-if="hero"
@@ -228,7 +224,15 @@ onMounted(load);
               :label="hero.name + ' portrait'"
             />
           </DungeonHall>
-          <HeroXpBar v-if="progress[hero.id]" :progress="progress[hero.id]!" />
+          <HeroXpBar
+            v-if="heroProgress"
+            :progress="heroProgress"
+            :level-label="
+              heroProgress.level === hero.level
+                ? false
+                : `XP level ${heroProgress.level}`
+            "
+          />
           <dl>
             <div>
               <dt>Class</dt>
@@ -317,11 +321,6 @@ onMounted(load);
               :hero-id="heroId"
               @equipped="equipped = $event"
             />
-            <UiButton
-              :to="heroesPath + '/' + encodeURIComponent(heroId) + '/inventory'"
-              :variant="ButtonVariant.SECONDARY"
-              >Open the inventory</UiButton
-            >
           </section>
         </div>
       </div>
@@ -347,32 +346,6 @@ onMounted(load);
 .hero-detail {
   display: grid;
   gap: var(--space-5);
-
-  &__header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-5);
-
-    h1 {
-      min-width: 0;
-      font-size: var(--font-size-2xl);
-      overflow-wrap: anywhere;
-    }
-
-    a {
-      color: var(--color-text-muted);
-    }
-  }
-
-  &__name {
-    display: flex;
-    min-width: 0;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-  }
 
   &__session-notice {
     padding: var(--space-4);

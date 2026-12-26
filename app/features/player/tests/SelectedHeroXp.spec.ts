@@ -25,12 +25,8 @@ const xp = (lastCombatId: string | null = null) => [
   },
 ];
 const route = reactive({ path: "/home" });
-const heroesVersion = ref(0);
-
-const NuxtLink = { props: ["to"], template: '<a :href="to"><slot /></a>' };
-
 async function show(props = {}) {
-  const wrapper = mount(SelectedHeroXp, { props, global: { stubs: { NuxtLink } } });
+  const wrapper = mount(SelectedHeroXp, { props });
   await flushPromises();
   return wrapper;
 }
@@ -42,7 +38,6 @@ describe("SelectedHeroXp", () => {
       ref,
       watch,
       useRoute: () => route,
-      useState: () => heroesVersion,
     }))
       vi.stubGlobal(name, value);
     route.path = "/home";
@@ -62,17 +57,9 @@ describe("SelectedHeroXp", () => {
     expect(wrapper.text()).toContain("340 / 2200 XP");
   });
 
-  it("links to the inventory of the selected hero", async () => {
-    const link = (await show()).get(".selected-hero-xp__inventory");
-
-    expect(link.text()).toBe("Inventory");
-    expect(link.attributes("href")).toBe("/players/me/heroes/lyra/inventory");
-  });
-
-  it("hides the inventory link in a run, which it would leave", async () => {
-    const wrapper = await show({ inventoryLink: false });
-
-    expect(wrapper.find(".selected-hero-xp__inventory").exists()).toBe(false);
+  it("leaves in-run inventory access to the dungeon HUD", async () => {
+    const wrapper = await show();
+    expect(wrapper.find("a").exists()).toBe(false);
     expect(wrapper.text()).toContain("340 / 2200 XP");
   });
 
@@ -110,15 +97,6 @@ describe("SelectedHeroXp", () => {
     expect(getProgress).toHaveBeenCalledTimes(2);
   });
 
-  it("reads the roster again when a hero changes on the same page", async () => {
-    const wrapper = await show();
-    listHeroes.mockResolvedValue([{ ...hero("lyra", true), name: "Maëlle" }]);
-    heroesVersion.value++;
-    await flushPromises();
-
-    expect(wrapper.get(".selected-hero-xp__name").text()).toBe("Maëlle");
-  });
-
   it("ignores the roster of a page already left", async () => {
     let stale!: (heroes: unknown[]) => void;
     listHeroes.mockReturnValueOnce(new Promise((resolve) => (stale = resolve)));
@@ -138,7 +116,6 @@ describe("SelectedHeroXp", () => {
       getProgress.mockResolvedValueOnce(xp("older")).mockResolvedValue(xp("fight"));
       mount(SelectedHeroXp, {
         props: { afterCombat: "fight" },
-        global: { stubs: { NuxtLink } },
       });
       await vi.advanceTimersByTimeAsync(5000);
 

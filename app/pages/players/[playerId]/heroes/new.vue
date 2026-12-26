@@ -13,6 +13,7 @@ import {
 import PlayerValidatedInput from "~/features/player/components/PlayerValidatedInput.vue";
 import { HERO_NAME_RULES } from "~/features/player/utils/heroName";
 import { HERO_ROSTER_CAPACITY } from "~/features/player/types";
+import { playPath } from "~/features/player/lobbyClosure";
 import type {
   HeroClassCode,
   HeroClassOption,
@@ -49,6 +50,10 @@ const projectedHeroCount = computed(() =>
 );
 const heroesPath = computed(
   () => `/players/${encodeURIComponent(playerId.value)}/heroes`,
+);
+const fromPlay = computed(() => route.query.from === "play");
+const returnPath = computed(() =>
+  fromPlay.value ? playPath(route.query.mode) : heroesPath.value,
 );
 const canSubmit = computed(
   () =>
@@ -91,7 +96,8 @@ function updateAppearance(value: HeroAppearance) {
 }
 
 function cancel() {
-  router.back();
+  if (router.options.history.state.back === returnPath.value) router.back();
+  else void router.replace(returnPath.value);
 }
 
 function validationMessage(cause: GatewayError): string | null {
@@ -112,9 +118,10 @@ async function submit() {
       idempotencyKey,
       appearance: appearance.value,
     });
-    await router.push(
-      `/players/${encodeURIComponent(playerId.value)}/heroes/${hero.id}/created`,
-    );
+    await router.replace({
+      path: `${heroesPath.value}/${encodeURIComponent(hero.id)}/created`,
+      query: fromPlay.value ? { from: "play", mode: route.query.mode } : undefined,
+    });
   } catch (cause) {
     if (cause instanceof GatewayError) {
       nameServerError.value = validationMessage(cause) ?? "";
@@ -147,7 +154,9 @@ onMounted(load);
     </p>
     <section v-else-if="isAtHeroLimit" class="hero-creation__limit" aria-live="polite">
       <p>Your roster already contains {{ MAX_HEROES }} heroes.</p>
-      <UiButton :to="heroesPath">Back to my heroes</UiButton>
+      <UiButton :to="returnPath">{{
+        fromPlay ? "Back to Play" : "My heroes"
+      }}</UiButton>
     </section>
 
     <div v-else class="hero-creation__grid">

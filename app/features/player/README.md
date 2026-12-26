@@ -11,11 +11,17 @@ Shared contracts and typed Gateway calls for US-PLAYER-07 to US-PLAYER-11.
 | `renameHero`   | `PUT /api/player/v1/me/heroes/:heroId/name`             | Hero sheet |
 | `startSoloRun` | `POST /api/player/v1/:playerId/heroes/:heroId/sessions` | US-11      |
 
-## From the home to the dungeon
+## Play and heroes
 
-`useQuickRun` opens a solo lobby and starts it at once, or goes back to the run the hero
-is already in. When the run refuses to start, the player lands on the lobby screen, which
-explains and retries. The lobby screen also takes a dungeon code to replay.
+`/players/play` is the Play screen, also available at `/` and `/home`. Solo play
+opens a lobby and starts it at once via `useQuickRun`. A start refusal opens the
+solo retry screen. Creating or joining a multiplayer lobby opens the room without
+starting it. Joining uses a lobby code. Replaying a dungeon uses a dungeon code
+and lets the player choose solo or multiplayer. Resuming a session only opens
+its lobby or dungeon, according to its current state.
+
+The hero roster opens the hero workspace. The Hero sheet and Inventory links
+stay scoped to the hero in the URL. XP details live on the sheet.
 
 ## Hero XP
 
@@ -28,11 +34,11 @@ hero id:
 - `followCombat(combatId, heroIds)` asks every second until the XP of that fight is credited,
   for 15 seconds at most, then sets `isLate`.
 
-`HeroXpBar` draws one hero, in full or `compact`. `SelectedHeroXp` finds the hero selected in
-the roster, with a link to its inventory (hidden in the dungeon HUD: `inventoryLink`
-false, the link would leave the run): site header and dungeon HUD. It tells its parent which
-hero that is (`selected`), so that the dungeon HUD does not look for it again. An XP bar is never
-essential: when a request fails there is no bar and no error message.
+`HeroXpBar` draws one hero, in full or `compact`. On the sheet, the level is shown
+with the Player stats. When Leaderboard reports a different level, the bar labels
+the XP level separately. In the dungeon, `SelectedHeroXp` finds the hero selected
+in the roster and tells the HUD which hero that is (`selected`). The dungeon HUD
+opens its own inventory dialog. An XP request failure hides the bar.
 
 ## Hero stats
 
@@ -94,7 +100,7 @@ open states. For an active or paused run, choose **View session**, then
 
 For a terminal state (`Completed`, `Defeated`, `Abandoned` or `Failed`, see
 `sessionState.ts`), the lobby page explains the ending using `failureReason`
-and `endedAt`, then returns to "Join a game" (`lobbyClosure.ts`). For example,
+and `endedAt`, then returns to Play (`lobbyClosure.ts`). For example,
 `HeroDeleted` means that deleting a hero closed the lobby.
 
 A hero can only be in one open session. When `CreateSoloLobby` or `ChangeSessionHero` is refused with

@@ -3,16 +3,23 @@
 import UiProgressBar from "~/shared/ui/UiProgressBar.vue";
 import type { HeroProgress } from "../types";
 
-defineProps<{
-  progress: HeroProgress;
-  /** One small line, wrapping when it lacks room, for tight places. */
-  compact?: boolean;
-}>();
+withDefaults(
+  defineProps<{
+    progress: HeroProgress;
+    /** One small line, wrapping when it lacks room, for tight places. */
+    compact?: boolean;
+    /** Override or omit the level when it is already part of the hero sheet. */
+    levelLabel?: string | false;
+  }>(),
+  { levelLabel: undefined },
+);
 </script>
 
 <template>
   <div class="hero-xp" :class="{ 'hero-xp--compact': compact }">
-    <span class="hero-xp__level">Lv {{ progress.level }}</span>
+    <span v-if="levelLabel !== false" class="hero-xp__level">{{
+      levelLabel ?? `Lv ${progress.level}`
+    }}</span>
     <UiProgressBar
       class="hero-xp__bar"
       aria-hidden="true"

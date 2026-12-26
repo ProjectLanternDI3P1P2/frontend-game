@@ -38,7 +38,6 @@ useDialogFocus(content);
     </template>
     <div ref="content" class="hero-inventory-modal">
       <HeroInventoryView
-        player-id="me"
         :hero-id="heroId"
         :hero="hero"
         :drink="drink"

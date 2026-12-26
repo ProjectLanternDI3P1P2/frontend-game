@@ -40,10 +40,7 @@ const links = computed(() => {
 
   const items = [publicLink("Leaderboard", "/leaderboard")];
   if (props.signedIn) {
-    items.push(
-      gameLink("Heroes", "/players/me/heroes"),
-      gameLink("Lobby", "/players/play"),
-    );
+    items.push(gameLink("Heroes", "/players/me/heroes"));
   }
   return items;
 });
@@ -98,7 +95,7 @@ const links = computed(() => {
           Sign in
         </UiButton>
         <UiButton
-          :to="inGame ? '/home' : gameBase"
+          :to="inGame ? '/players/play' : gameBase"
           :external="!inGame"
           :size="ButtonSize.SM"
         >

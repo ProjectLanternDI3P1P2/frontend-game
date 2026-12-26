@@ -15,7 +15,7 @@ import { useDungeonExplorer } from "~/features/dungeon/composables/useDungeonExp
 import { useHeldMove } from "~/features/dungeon/composables/useHeldMove";
 import { directionForKey } from "~/features/dungeon/dungeonRules";
 import { SANDBOX_SEED } from "~/features/dungeon/seed";
-import { JOIN_GAME_PATH } from "~/features/player/lobbyClosure";
+import { PLAY_PATH } from "~/features/player/lobbyClosure";
 import type { Direction, EnemyKindName, Position } from "~/features/dungeon/types";
 import type { HeroSheet } from "~/features/player/types";
 import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
@@ -168,7 +168,7 @@ async function abandonRun(): Promise<void> {
   try {
     if (leavesAlone.value) await hub.leaveRun(run.value.gameSessionId);
     else await hub.abandonSession(run.value.gameSessionId);
-    await router.push("/players/play");
+    await router.push(PLAY_PATH);
   } catch (cause) {
     leaveError.value =
       cause instanceof Error ? cause.message : "Unable to leave the run.";
@@ -404,7 +404,7 @@ async function copyShareLink() {
   if (!run.value) return;
   // Resolved by the router, so that the link carries the base path of the game.
   const { href } = router.resolve({
-    path: JOIN_GAME_PATH,
+    path: PLAY_PATH,
     query: { seed: run.value.seed },
   });
   const url = `${window.location.origin}${href}`;
@@ -501,7 +501,6 @@ async function copyShareLink() {
                a won fight gives XP: a lost run has none to wait for. -->
           <SelectedHeroXp
             :after-combat="isLost || isGhost ? null : leftCombatId"
-            :inventory-link="false"
             @selected="selectedHeroId = $event"
           />
           <HeroGauges
@@ -559,8 +558,8 @@ async function copyShareLink() {
           role="note"
         >
           No fight in this run: it was started without a hero, so touching a mob only
-          removes it. To fight, start your run from the
-          <NuxtLink to="/players/play">lobby</NuxtLink> with a hero.
+          removes it. Choose a hero and start a new run from
+          <NuxtLink :to="PLAY_PATH">Play</NuxtLink> to fight.
         </p>
         <div
           v-if="encounterMessage"
@@ -613,7 +612,7 @@ async function copyShareLink() {
             }}
             This exploration is over.
           </p>
-          <UiButton ref="defeatContinue" to="/players/play">Back to the lobby</UiButton>
+          <UiButton ref="defeatContinue" :to="PLAY_PATH">Back to Play</UiButton>
         </div>
       </div>
 

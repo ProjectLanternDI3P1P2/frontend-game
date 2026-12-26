@@ -34,7 +34,6 @@ import InventoryItemDetail from "./InventoryItemDetail.vue";
 import ItemSlot from "./ItemSlot.vue";
 
 const props = defineProps<{
-  playerId: string;
   heroId: string;
   /** Who wears the equipment; drawn with the default look while it is unknown. */
   hero?: Pick<HeroSheet, "name" | "classCode" | "appearance"> | null;
@@ -61,11 +60,6 @@ const {
   remove,
   drink: drinkWith,
 } = useHeroInventory(() => props.heroId);
-
-const heroPath = computed(
-  () =>
-    `/players/${encodeURIComponent(props.playerId)}/heroes/${encodeURIComponent(props.heroId)}`,
-);
 
 /** The slots Reward knows, with the drawing an empty one shows. */
 const EQUIPMENT_SLOTS: { name: string; ghost: IconCell }[] = [
@@ -197,11 +191,6 @@ function act(item: InventoryItem) {
 
 <template>
   <div class="hero-inventory">
-    <header v-if="!drink" class="hero-inventory__header">
-      <h1 class="hero-inventory__title">Inventory</h1>
-      <NuxtLink class="hero-inventory__back" :to="heroPath">Back to hero</NuxtLink>
-    </header>
-
     <p
       v-if="status === InventoryLoadStatus.LOADING"
       class="hero-inventory__status"
@@ -370,19 +359,6 @@ function act(item: InventoryItem) {
   display: grid;
   gap: var(--space-5);
 
-  &__header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-5);
-  }
-
-  &__title {
-    font-size: var(--font-size-2xl);
-  }
-
-  &__back,
   &__status {
     color: var(--color-text-muted);
   }

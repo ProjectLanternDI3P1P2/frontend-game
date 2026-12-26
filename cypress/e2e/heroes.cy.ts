@@ -70,6 +70,27 @@ describe("heroes", () => {
     );
   });
 
+  it("keeps the viewed inventory tied to its hero and leaves the play selection alone", () => {
+    cy.createHero({ select: true }).then((selectedHero) => {
+      cy.createHero().then((viewedHero) => {
+        cy.visitSignedIn("/players/me/heroes");
+        cy.get(`a[aria-label^="View ${viewedHero.name}'s hero sheet"]`).click();
+        cy.contains("h1", viewedHero.name).should("be.visible");
+        cy.get('nav[aria-label="Hero views"]').contains("a", "Inventory").click();
+        cy.location("pathname").should(
+          "eq",
+          `/game/players/me/heroes/${viewedHero.id}/inventory`,
+        );
+        cy.contains("h1", viewedHero.name).should("be.visible");
+        cy.get('nav[aria-label="Hero views"]').contains("a", "Hero sheet").click();
+        cy.contains("a", "My heroes").click();
+        cy.contains("h1", "My heroes").should("be.visible");
+        cy.contains("a", /^Play$/).click();
+        cy.contains("h2", selectedHero.name).should("be.visible");
+      });
+    });
+  });
+
   it("US-PLAYER-10 / CA1 — deletes a hero once its name is typed", () => {
     cy.createHero().then(({ id, name }) => {
       cy.visitSignedIn(`/players/me/heroes/${id}`);

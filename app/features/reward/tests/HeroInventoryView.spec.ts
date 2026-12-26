@@ -72,7 +72,7 @@ async function mountView(
   } = {},
 ) {
   const view = mount(HeroInventoryView, {
-    props: { playerId: "me", heroId: "hero", ...run },
+    props: { heroId: "hero", ...run },
     global: { stubs: { NuxtLink: true, HeroSprite: true } },
   });
   await flushPromises();
@@ -129,8 +129,6 @@ describe("HeroInventoryView", () => {
       "Drink",
     );
     expect(view.text()).not.toContain("Your next fight uses this equipment.");
-    expect(view.get("h1").text()).toBe("Inventory");
-    expect(view.find(".hero-inventory__back").exists()).toBe(true);
   });
 
   describe("during a run", () => {
@@ -196,7 +194,6 @@ describe("HeroInventoryView", () => {
       const view = await mountView({ drink });
 
       expect(view.find("h1").exists()).toBe(false);
-      expect(view.find(".hero-inventory__back").exists()).toBe(false);
       expect(view.text()).toContain("Your next fight uses this equipment.");
     });
 

@@ -1,4 +1,4 @@
-/** "Join a game" and the lobby, against the real Player service and PlayerHub. */
+/** Play and the lobby, against the real Player service and PlayerHub. */
 describe("lobby", () => {
   beforeEach(() => cy.login());
 
@@ -21,15 +21,15 @@ describe("lobby", () => {
 
   it("NO-US / seed — blocks the lobby on a replay seed that cannot exist", () => {
     cy.createHero({ select: true });
-    cy.visitSignedIn("/players/play");
+    cy.visitSignedIn("/players/play?mode=replay");
     cy.get("#dungeon-seed").type("z");
     cy.get("#dungeon-seed-hint").should("contain", "A seed starts with");
-    cy.getByCy("create-lobby").should("be.disabled");
+    cy.getByCy("replay-dungeon").should("be.disabled");
   });
 
   it("NO-US / seed — counts the characters a replay seed still lacks", () => {
     cy.createHero({ select: true });
-    cy.visitSignedIn("/players/play");
+    cy.visitSignedIn("/players/play?mode=replay");
     cy.get("#dungeon-seed").type("0KX4");
     cy.get("#dungeon-seed-hint").should("contain", "9 more characters.");
   });
@@ -44,12 +44,27 @@ describe("lobby", () => {
     cy.contains("Owner").should("be.visible");
   });
 
-  it("US-PLAYER-11 / CA2 — goes back to Join a game from the lobby", () => {
+  it("US-PLAYER-11 / CA2 — returns to Play without starting the waiting lobby", () => {
     cy.createHero({ select: true });
     cy.visitSignedIn("/players/play");
     cy.getByCy("create-lobby").should("be.enabled").click();
     cy.getByCy("start-game").should("be.visible");
-    cy.contains("a", "Join a game").click();
-    cy.contains("h1", "Join a game").should("be.visible");
+    cy.contains("a", "Back to Play").click();
+    cy.contains("h1", "Play").should("be.visible");
+    cy.contains("button", "Return to lobby").click();
+    cy.getByCy("start-game").should("be.visible");
+    cy.getByCy("dungeon-view").should("not.exist");
+  });
+
+  it("returns from a multiplayer replay lobby to the same code form", () => {
+    cy.createHero({ select: true });
+    cy.visitSignedIn("/players/play?mode=replay");
+    cy.get("#dungeon-seed").type("0KX4-M2T9-QZ7PA");
+    cy.get('input[name="replay-mode"][value="party"]').check();
+    cy.getByCy("replay-dungeon").click();
+    cy.getByCy("start-game").should("be.visible");
+    cy.contains("a", "Back to Play").click();
+    cy.get("#dungeon-seed").should("have.value", "0KX4-M2T9-QZ7PA");
+    cy.get('input[name="replay-mode"][value="party"]').should("be.checked");
   });
 });

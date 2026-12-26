@@ -26,13 +26,15 @@ import {
   endedSessionSummary,
   formatEndedAt,
   isEndedSession,
-  JOIN_GAME_PATH,
+  PLAY_PATH,
+  playPath,
 } from "~/features/player/lobbyClosure";
 import { createIdempotencyKey } from "~/shared/utils/idempotency";
 
 definePageMeta({ layout: "default" });
 const route = useRoute();
 const router = useRouter();
+const backToPlay = computed(() => playPath(route.query?.from));
 const config = useRuntimeConfig();
 const playerId = computed(() => String(route.params.playerId));
 const sessionId = computed(() => String(route.params.sessionId));
@@ -112,9 +114,23 @@ watch(memberIds, async (ids, _, onCleanup) => {
 
 const appearanceOf = (member: SessionHero) =>
   member.appearance ?? heroes.value.find(({ id }) => id === member.id)?.appearance;
-const lobbyCode = computed(
-  () => session.value?.inviteCode ?? sessionId.value.slice(0, 8).toUpperCase(),
+const soloRetry = computed(
+  () =>
+    route.query?.solo === "1" && session.value?.members.length === 1 && isCreator.value,
 );
+const lobbyCode = computed(() => session.value?.inviteCode);
+const codeCopied = ref(false);
+const copyError = ref("");
+async function copyLobbyCode() {
+  if (!lobbyCode.value) return;
+  copyError.value = "";
+  try {
+    await navigator.clipboard.writeText(lobbyCode.value);
+    codeCopied.value = true;
+  } catch {
+    copyError.value = "Could not copy the code. You can select and copy it manually.";
+  }
+}
 let hub: PlayerHubClient | null = null;
 let stopReconnect: (() => void) | undefined;
 const { activeSessionId, resuming, resumeError, capture, clear, resume } =
@@ -123,7 +139,7 @@ const { activeSessionId, resuming, resumeError, capture, clear, resume } =
     navigate: (path) => router.push(path),
   });
 
-/** Ended session (closed lobby, victory, defeat…): explain, then go back to "Join a game". */
+/** Ended session (closed lobby, victory, defeat…): explain, then go back to Play. */
 const isClosed = computed(() => isEndedSession(session.value));
 const endedSummary = computed(() =>
   session.value && isClosed.value ? endedSessionSummary(session.value) : null,
@@ -146,7 +162,7 @@ watch(isClosed, (closed) => {
     if (redirectIn.value > 0) return;
     clearInterval(redirectTimer);
     redirectTimer = undefined;
-    void router.replace(JOIN_GAME_PATH);
+    void router.replace(PLAY_PATH);
   }, 1000);
 });
 
@@ -262,7 +278,7 @@ onBeforeUnmount(() => {
 <template>
   <div>
     <div class="lobby-page">
-      <NuxtLink :to="JOIN_GAME_PATH" class="lobby-page__back">← Join a game</NuxtLink>
+      <NuxtLink :to="backToPlay" class="lobby-page__back">← Back to Play</NuxtLink>
       <ActiveSessionNotice
         v-if="activeSessionId"
         class="lobby-page__resume"
@@ -290,20 +306,32 @@ onBeforeUnmount(() => {
         </p>
         <p v-if="endedAt" class="lobby-page__hint">Ended on {{ endedAt }}</p>
         <p class="lobby-page__hint" aria-live="polite">
-          Back to “Join a game” in {{ redirectIn }} s.
+          Back to Play in {{ redirectIn }} s.
         </p>
-        <UiButton :to="JOIN_GAME_PATH">Join a game now</UiButton>
+        <UiButton :to="PLAY_PATH">Back to Play</UiButton>
       </section>
       <template v-else-if="session">
         <header class="lobby-page__header">
-          <h1>
+          <h1 v-if="soloRetry">Solo lobby</h1>
+          <h1 v-else>
             {{ (session.members.find((m) => m.isOwner) ?? session.members[0])?.name }}’s
             game
           </h1>
-          <p class="lobby-page__connection">
-            Lobby code <strong>{{ lobbyCode }}</strong>
-            <span class="lobby-page__connected">Connected</span>
-          </p>
+          <div
+            v-if="!soloRetry && lobbyCode && session.state === 'Lobby'"
+            class="lobby-page__connection"
+          >
+            <p>
+              Lobby code <strong>{{ lobbyCode }}</strong>
+            </p>
+            <UiButton
+              :size="ButtonSize.SM"
+              :variant="ButtonVariant.GHOST"
+              @click="copyLobbyCode"
+              >{{ codeCopied ? "Code copied" : "Copy invite code" }}</UiButton
+            >
+            <span v-if="copyError" role="alert">{{ copyError }}</span>
+          </div>
         </header>
         <section class="lobby-page__layout">
           <div class="lobby-page__roster">
@@ -323,8 +351,11 @@ onBeforeUnmount(() => {
             </DungeonHall>
             <div class="lobby-page__members">
               <h2>
-                {{ session.members.length }} / {{ maxMembers }}
-                {{ maxMembers === 1 ? "player" : "players" }}
+                {{
+                  soloRetry
+                    ? "Your hero"
+                    : `${session.members.length} / ${maxMembers} ${maxMembers === 1 ? "player" : "players"}`
+                }}
               </h2>
               <ul aria-label="Team">
                 <li v-for="member in session.members" :key="member.id">
@@ -345,6 +376,7 @@ onBeforeUnmount(() => {
                 </li>
               </ul>
               <UiButton
+                v-if="!soloRetry"
                 :size="ButtonSize.SM"
                 :variant="ButtonVariant.GHOST"
                 :disabled="!me || session.state !== 'Lobby'"
@@ -357,9 +389,9 @@ onBeforeUnmount(() => {
             <h2>
               {{
                 session.state === "Lobby"
-                  ? session.members.length > 1
-                    ? "Ready for a group run"
-                    : "Ready for a solo run"
+                  ? soloRetry
+                    ? "Retry solo departure"
+                    : "Prepare your party"
                   : isPaused
                     ? "Game paused"
                     : "Run launched"
@@ -367,9 +399,13 @@ onBeforeUnmount(() => {
             </h2>
             <p v-if="session.state === 'Lobby'">
               {{
-                everyoneReady
-                  ? "Everyone is ready. Four floors, forty rooms and a boss in front of every gate are waiting."
-                  : "Waiting for every member to be ready."
+                soloRetry
+                  ? "Your solo run did not start. You can retry here."
+                  : session.members.length === 1
+                    ? "Share the lobby code to invite friends."
+                    : everyoneReady
+                      ? "Everyone is ready."
+                      : "Waiting for every member to be ready."
               }}
             </p>
             <p v-else-if="dungeonPath">
@@ -388,7 +424,13 @@ onBeforeUnmount(() => {
               data-cy="start-game"
               :disabled="!isCreator || session.state !== 'Lobby' || !everyoneReady"
               @click="start"
-              >{{ starting ? "Starting…" : "Start game" }}</UiButton
+              >{{
+                starting
+                  ? "Starting…"
+                  : session.members.length === 1
+                    ? "Start solo"
+                    : "Start game"
+              }}</UiButton
             >
             <UiButton
               v-if="me && !isCreator && session.state === 'Lobby'"
@@ -448,10 +490,6 @@ onBeforeUnmount(() => {
       font-size: var(--font-size-lg);
       font-weight: var(--font-weight-regular);
     }
-  }
-
-  &__connected {
-    color: var(--color-success);
   }
 
   &__layout {

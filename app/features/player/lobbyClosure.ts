@@ -2,12 +2,12 @@
  * A session can end (terminal state): PlayerHub then pushes a `SessionStateChanged` snapshot to
  * every member. A lobby closed before its run starts (`Abandoned`, for instance because a hero
  * was deleted) and a finished run (`Completed`, `Defeated`, `Failed`) are explained by the lobby
- * page, which then sends the player back to "Join a game".
+ * page, which then sends the player back to Play.
  */
 import { isTerminalSessionState } from "./sessionState";
 import type { GameSessionSnapshot } from "./types";
 
-/** Seconds before an ended session redirects to "Join a game". */
+/** Seconds before an ended session redirects to Play. */
 export const CLOSED_LOBBY_REDIRECT_SECONDS = 5;
 
 export function isEndedSession(
@@ -99,5 +99,9 @@ export function formatEndedAt(endedAt: string | null): string | null {
   }).format(date)} UTC`;
 }
 
-/** The Join a game screen: one route for every player, not scoped by player id. */
-export const JOIN_GAME_PATH = "/players/play";
+export const PLAY_PATH = "/players/play";
+
+/** Return to the preparation form that opened a lobby or hero creation. */
+export function playPath(mode: unknown): string {
+  return mode === "join" || mode === "replay" ? `${PLAY_PATH}?mode=${mode}` : PLAY_PATH;
+}

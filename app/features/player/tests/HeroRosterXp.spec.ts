@@ -56,33 +56,7 @@ describe("XP in the hero roster", () => {
     vi.resetAllMocks();
   });
 
-  it("shows the XP of every hero from one request", async () => {
-    getProgress.mockResolvedValue(
-      ["aldric", "lyra"].map((heroId, index) => ({
-        heroId,
-        level: 1,
-        xpIntoLevel: index,
-        xpForNextLevel: 1000,
-      })),
-    );
-    const page = await showRoster();
-
-    expect(getProgress).toHaveBeenCalledOnce();
-    expect(page.findAll(".hero-xp__points").map((points) => points.text())).toEqual([
-      "0 / 1000 XP",
-      "1 / 1000 XP",
-    ]);
-    // One level on the card, the bar's, read out by its link.
-    const card = page.get(".hero-collection-card");
-    expect(card.text()).not.toContain("Level");
-    expect(card.get(".hero-collection-card__details").text()).toBe("100 HP");
-    expect(card.attributes("aria-label")).toBe(
-      "View aldric's hero sheet, level 1, 0 / 1000 XP",
-    );
-  });
-
-  it("shows the heroes without a bar nor an error when the request fails", async () => {
-    getProgress.mockRejectedValue(new Error("down"));
+  it("shows the level in the roster and leaves the XP request to the hero sheet", async () => {
     const page = await showRoster();
 
     expect(page.findAll(".hero-collection-card")).toHaveLength(2);
@@ -91,6 +65,6 @@ describe("XP in the hero roster", () => {
       "View aldric's hero sheet, level 1",
     );
     expect(page.find(".hero-xp").exists()).toBe(false);
-    expect(page.find('[role="alert"]').exists()).toBe(false);
+    expect(getProgress).not.toHaveBeenCalled();
   });
 });

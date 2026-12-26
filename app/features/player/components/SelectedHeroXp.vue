@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
- * Name, XP and inventory link of the hero selected in the roster, read again on each page
- * change and when the hero sheet renames or (de)selects a hero. Shows nothing without a
- * selected hero, or when one of the two requests fails.
+ * Name and XP of the selected hero in the dungeon HUD. Shows nothing without a
+ * selected hero or when one of the requests fails.
  */
 import { usePlayerApi } from "../api/playerApi";
 import { useHeroProgress } from "../composables/useHeroProgress";
@@ -14,10 +13,8 @@ const props = withDefaults(
   defineProps<{
     /** The fight just left: its XP may still be on its way. */
     afterCombat?: string | null;
-    /** False in a run: the link would take the player out of it. */
-    inventoryLink?: boolean;
   }>(),
-  { afterCombat: null, inventoryLink: true },
+  { afterCombat: null },
 );
 
 const emit = defineEmits<{
@@ -26,14 +23,13 @@ const emit = defineEmits<{
 }>();
 
 const route = useRoute();
-const heroesVersion = useState("lantern.heroes.version", () => 0);
 const playerApi = usePlayerApi();
 const { progress, refresh, followCombat } = useHeroProgress();
 const hero = ref<HeroSummary>();
 const xp = computed(() => hero.value && progress.value[hero.value.id]);
 
 watch(
-  [() => route.path, heroesVersion],
+  () => route.path,
   async (_current, _previous, onCleanup) => {
     const request = new AbortController();
     onCleanup(() => request.abort());
@@ -54,12 +50,6 @@ watch(
 <template>
   <div v-if="hero && xp" class="selected-hero-xp">
     <span class="selected-hero-xp__name">{{ hero.name }}</span>
-    <NuxtLink
-      v-if="inventoryLink"
-      class="selected-hero-xp__inventory"
-      :to="`/players/me/heroes/${encodeURIComponent(hero.id)}/inventory`"
-      >Inventory</NuxtLink
-    >
     <HeroXpBar class="selected-hero-xp__xp" :progress="xp" compact />
   </div>
 </template>
@@ -79,11 +69,6 @@ watch(
     font-weight: var(--font-weight-bold);
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  &__inventory {
-    color: var(--color-text-highlight);
-    font-size: var(--font-size-xs);
   }
 
   &__xp {

@@ -3,6 +3,7 @@ import { GatewayError } from "~/shared/utils/gateway";
 import { useToast } from "~/shared/composables/useToast";
 import HeroCreatedConfirmation from "~/features/player/components/HeroCreatedConfirmation.vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
+import { playPath } from "~/features/player/lobbyClosure";
 import type { HeroSheet } from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
@@ -21,7 +22,14 @@ const { success } = useToast();
 const heroesPath = computed(
   () => `/players/${encodeURIComponent(playerId.value)}/heroes`,
 );
-const createHeroPath = computed(() => `${heroesPath.value}/new`);
+const fromPlay = computed(() => route.query.from === "play");
+const createHeroPath = computed(
+  () =>
+    router.resolve({
+      path: `${heroesPath.value}/new`,
+      query: fromPlay.value ? { from: "play", mode: route.query.mode } : undefined,
+    }).fullPath,
+);
 
 async function load() {
   loading.value = true;
@@ -54,7 +62,9 @@ async function selectHero() {
   selectionError.value = "";
   try {
     await usePlayerApi().selectHero(playerId.value, heroId.value);
-    await router.push(heroesPath.value);
+    await router.replace(
+      fromPlay.value ? playPath(route.query.mode) : heroesPath.value,
+    );
   } catch (cause) {
     selectionError.value =
       cause instanceof GatewayError ? cause.message : "Unable to select this hero.";

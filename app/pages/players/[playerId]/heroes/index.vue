@@ -6,7 +6,6 @@ import HeroCreateTile from "~/features/player/components/HeroCreateTile.vue";
 import HeroPortraitPlaceholder from "~/features/player/components/HeroPortraitPlaceholder.vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import { useHeroEquipment } from "~/features/reward/composables/useHeroEquipment";
-import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
 import { findSelectedHeroId } from "~/features/player/utils/selectedHero";
 import { HERO_ROSTER_CAPACITY, type HeroSummary } from "~/features/player/types";
 
@@ -25,7 +24,6 @@ const playerId = computed(() => String(route.params.playerId));
 const heroes = ref<HeroSummary[]>([]);
 const equipped = useHeroEquipment(() => heroes.value.map(({ id }) => id));
 const selectedId = ref<string | null>(null);
-const { progress, refresh: refreshProgress } = useHeroProgress();
 const loading = ref(true);
 const error = ref("");
 
@@ -41,7 +39,6 @@ async function load() {
   try {
     heroes.value = await usePlayerApi().listHeroes(playerId.value);
     selectedId.value = findSelectedHeroId(heroes.value);
-    void refreshProgress(heroes.value.map((hero) => hero.id));
   } catch (cause) {
     error.value =
       cause instanceof GatewayError ? cause.message : "Unable to load heroes.";
@@ -113,7 +110,6 @@ onMounted(load);
           :key="hero.id"
           :hero="hero"
           :equipped="equipped[hero.id]"
-          :progress="progress[hero.id]"
           :selected="hero.id === selectedId"
           :to="`/players/${encodeURIComponent(playerId)}/heroes/${hero.id}`"
         />

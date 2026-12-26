@@ -3,7 +3,8 @@ import {
   endedSessionSummary,
   formatEndedAt,
   isEndedSession,
-  JOIN_GAME_PATH,
+  PLAY_PATH,
+  playPath,
 } from "../lobbyClosure";
 
 describe("ended session", () => {
@@ -78,6 +79,9 @@ describe("ended session", () => {
   });
 
   it("sends the player back to Join a game", () => {
-    expect(JOIN_GAME_PATH).toBe("/players/play");
+    expect(PLAY_PATH).toBe("/players/play");
+    expect(playPath("replay")).toBe("/players/play?mode=replay");
+    expect(playPath("join")).toBe("/players/play?mode=join");
+    expect(playPath("https://example.com")).toBe(PLAY_PATH);
   });
 });

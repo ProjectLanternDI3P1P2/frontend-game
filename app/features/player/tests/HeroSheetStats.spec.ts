@@ -122,6 +122,5 @@ describe("Hero sheet stats", () => {
     expect(page.get("h1").text()).toBe("Maëlle");
     expect(getHeroSheet).toHaveBeenCalledTimes(2);
     expect(state.get("toasts")!.value).toMatchObject([{ title: "Hero renamed" }]);
-    expect(state.get("lantern.heroes.version")!.value).toBe(1);
   });
 });
