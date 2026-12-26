@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiAccountMenu from "./UiAccountMenu.vue";
 import { ButtonSize, ButtonVariant } from "./UiButton.vue";
 
 const props = withDefaults(
@@ -40,7 +41,6 @@ const links = computed(() => {
   const items = [publicLink("Leaderboard", "/leaderboard")];
   if (props.signedIn) {
     items.push(
-      publicLink("Account", "/account"),
       gameLink("Heroes", "/players/me/heroes"),
       gameLink("Lobby", "/players/play"),
     );
@@ -79,21 +79,23 @@ const links = computed(() => {
       </nav>
 
       <div class="top-navigation__actions">
-        <span
-          v-if="signedIn && username"
-          class="top-navigation__identity"
-          :title="username"
-        >
-          {{ username }}
-        </span>
+        <UiAccountMenu
+          v-if="signedIn"
+          :username="username"
+          :profile-to="inGame ? destination(publicBase, '/account') : '/account'"
+          :external="inGame"
+          :busy="authPending"
+          @sign-out="$emit('session')"
+        />
         <UiButton
+          v-else
           :variant="ButtonVariant.GHOST"
           :size="ButtonSize.SM"
           :disabled="!canSignIn"
           :busy="authPending"
           @click="$emit('session')"
         >
-          {{ signedIn ? "Sign out" : "Sign in" }}
+          Sign in
         </UiButton>
         <UiButton
           :to="inGame ? '/home' : gameBase"
@@ -172,15 +174,6 @@ const links = computed(() => {
     margin-inline-start: auto;
   }
 
-  &__identity {
-    max-inline-size: 10rem;
-    overflow: hidden;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   &__status {
     order: 2;
     flex-basis: 100%;
@@ -218,14 +211,10 @@ const links = computed(() => {
     &__actions :deep(.ui-button) {
       padding-inline: var(--space-2);
     }
-
-    &__identity {
-      display: none;
-    }
   }
 }
 
-@media (max-width: 22rem) {
+@media (max-width: 26rem) {
   .top-navigation {
     &__bar {
       column-gap: var(--space-2);

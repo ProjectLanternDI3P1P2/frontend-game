@@ -19,7 +19,7 @@ withDefaults(
     alt?: string;
     name: string;
     size?: AvatarSize;
-    status?: AvatarStatus;
+    status?: AvatarStatus | null;
   }>(),
   {
     src: "",
