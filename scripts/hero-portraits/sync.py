@@ -9,7 +9,61 @@ import json
 from pathlib import Path
 from shutil import copyfile
 
-from PIL import Image
+from PIL import Image, ImageOps
+
+
+CELL_SIZE = 64
+FRONT_CELL = (0, 0, CELL_SIZE, CELL_SIZE)
+WEAPON_OFFSETS = {
+    "sw01": (-3, 1),
+    "sw02": (-2, 0),
+    "ax01": (-3, -1),
+    "mc01": (-3, 1),
+    "wand": (-2, 4),
+}
+
+
+def standing_armor(front):
+    """Keep the breastplate and fit the sleeve and boot to both sides of the standing body."""
+    pose = Image.new("RGBA", (CELL_SIZE, CELL_SIZE))
+    pose.paste(front.crop((29, 27, 36, 36)), (29, 27))
+    for bounds, (x, y) in (
+        ((24, 26, 30, 35), (25, 26)),  # Shoulder and sleeve.
+        ((24, 35, 32, 44), (24, 35)),  # Belt, greave and planted boot.
+    ):
+        part = front.crop(bounds)
+        pose.alpha_composite(part, (x, y))
+        pose.alpha_composite(ImageOps.mirror(part), (CELL_SIZE - x - part.width, y))
+    return pose
+
+
+def podium_pose(path, guard):
+    """Render the same piece and palette in the front-facing podium pose."""
+    slot = path.parent.name
+    standing_path = path.with_name(path.name.replace("_pONE2_", "_p1_"))
+    if standing_path.is_file():
+        with Image.open(standing_path) as sheet:
+            pose = sheet.convert("RGBA").crop(FRONT_CELL)
+        if slot == "body":
+            # Lower the leading foot one pixel so both soles rest on the same row.
+            pose.paste(pose.crop((32, 40, 40, 43)), (32, 41))
+        return pose
+
+    if slot == "outfit":
+        return standing_armor(guard)
+
+    if slot == "weapon":
+        style = path.stem.split("_")[-2]
+        offset = WEAPON_OFFSETS[style]
+    elif slot == "shield":
+        offset = (-1, 2)
+    else:
+        raise ValueError(f"No standing pose for {path.name}")
+
+    # Move the grip to the lowered hand without changing the piece's artwork.
+    pose = Image.new("RGBA", (CELL_SIZE, CELL_SIZE))
+    pose.paste(guard, offset)
+    return pose
 
 
 def main():
@@ -25,25 +79,21 @@ def main():
 
     source = game / "app/assets/heroes/mana-seed"
     sheets = sorted(source.glob("*/char_a_pONE2_*.webp"))
-    # Guard pose. The podium uses the side views, whose feet share a baseline.
     left, top, width, height = 8, 8, 48, 40
-    facing_rows = {"south": 0, "east": 2, "west": 3}
+    crop = (left, top, left + width, top + height)
     columns = 8
-    rows_per_facing = (len(sheets) + columns - 1) // columns
-    facing_offsets = {
-        facing: index * rows_per_facing for index, facing in enumerate(facing_rows)
-    }
-    rows = rows_per_facing * len(facing_rows)
+    rows_per_pose = (len(sheets) + columns - 1) // columns
+    pose_offsets = {"guard": 0, "podium": rows_per_pose}
+    rows = rows_per_pose * len(pose_offsets)
     atlas = Image.new("RGBA", (columns * width, rows * height))
     pieces = {}
     for index, path in enumerate(sheets):
         column, row = index % columns, index // columns
         with Image.open(path) as sheet:
-            pixels = sheet.convert("RGBA")
-            for facing, facing_row in facing_rows.items():
-                frame_top = facing_row * 64 + top
-                frame = pixels.crop((left, frame_top, left + width, frame_top + height))
-                atlas.paste(frame, (column * width, (row + facing_offsets[facing]) * height))
+            guard = sheet.convert("RGBA").crop(FRONT_CELL)
+        poses = {"guard": guard, "podium": podium_pose(path, guard)}
+        for pose, pixels in poses.items():
+            atlas.paste(pixels.crop(crop), (column * width, (row + pose_offsets[pose]) * height))
         pieces[str(path.relative_to(source))] = [column, row]
 
     assets = target / "app/assets/heroes"
@@ -54,7 +104,7 @@ def main():
             {
                 "columns": columns,
                 "rows": rows,
-                "facingOffsets": facing_offsets,
+                "poseOffsets": pose_offsets,
                 "pieces": pieces,
             },
             indent=2,
