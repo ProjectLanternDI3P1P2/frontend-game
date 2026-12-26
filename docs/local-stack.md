@@ -229,19 +229,21 @@ HTTP via `PlayerApi__BaseAddress=http://player:8080`.
 
 ### XP de combat et progression du donjon
 
-Le hook RabbitMQ importe la [définition partagée avec k3s](../../platform-gitops/platform/rabbitmq/leaderboard-definitions.json)
-puis les files et politiques locales de Player et Rewards depuis
-`deploy/rabbitmq/definitions.json`. Le fichier partagé est monté en lecture seule.
+À chaque démarrage, RabbitMQ importe la [définition partagée avec k3s](../../platform-gitops/platform/rabbitmq/leaderboard-definitions.json)
+puis la topologie locale de `deploy/rabbitmq/definitions.json`. Docker signale
+le broker prêt après vérification des files, des liaisons et de la configuration
+du compte Leaderboard. Le fichier partagé est monté en lecture seule.
 Si `platform-gitops` est ailleurs, renseigner `LEADERBOARD_RABBITMQ_DEFINITIONS`
-dans `.env.compose` avec le chemin du fichier. Utiliser une version qui contient
-les trois [routes de progression](communications-configuration.md#rabbitmq-et-progression).
+dans `.env.compose` avec le chemin d'une version qui contient les routes de
+progression, d'acceptation et de confirmation des combats.
 
 Pour actualiser une stack existante avec cette topologie ou pour changer
 `LEADERBOARD_RABBITMQ_PASSWORD`, recréer le conteneur RabbitMQ avec
 `up -d --force-recreate rabbitmq` en conservant les mêmes options Compose.
-Le hook réimporte les définitions sur le volume existant et accorde au compte
-`lantern-leaderboard` la lecture des deux files de Leaderboard et l'écriture
-sur `progression.events`. Relancer ensuite la stack avec `up -d --build --wait`.
+Le démarrage réimporte les définitions sur le volume existant. Le compte
+`lantern-leaderboard` peut lire `leaderboard.raw-events`,
+`leaderboard.combat-xp` et `leaderboard.dungeon-acceptance`, et publier sur
+`progression.events`. Relancer ensuite la stack avec `up -d --build --wait`.
 
 Pour vérifier le parcours, gagner un combat dans une session lancée par Player
 puis consulter le classement public `All time` après actualisation de la
