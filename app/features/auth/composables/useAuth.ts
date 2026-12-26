@@ -11,11 +11,10 @@ export const useAuth = () => {
     return useNuxtApp().$keycloak;
   };
 
-  const isAuthenticated = computed(() => {
-    return getKeycloak()?.authenticated === true;
-  });
+  const isAuthenticated = useState("lantern.keycloak.authenticated", () => false);
 
   const user = computed<AuthUser | null>(() => {
+    if (!isAuthenticated.value) return null;
     const token = getKeycloak()?.tokenParsed;
 
     if (!token?.sub) {

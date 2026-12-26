@@ -3,6 +3,7 @@
  * owns a minimal hand-written client rather than a generated or shared one.
  * No access token is involved: every route consumed here is public.
  */
+import { gameSignInRoute } from "~/features/auth/gameAuthRoutes";
 import { createGatewayClient, type GatewayClient } from "~/shared/utils/gateway";
 
 let redirectingToAuthentication = false;
@@ -35,7 +36,12 @@ export function useGateway(): GatewayClient {
     getToken: () =>
       import.meta.client ? (useNuxtApp().$keycloak.token ?? null) : null,
     onUnauthorized: async (afterRefreshRetry) => {
-      if (!import.meta.client || redirectingToAuthentication) return false;
+      if (
+        !import.meta.client ||
+        redirectingToAuthentication ||
+        router.currentRoute.value.path === "/auth"
+      )
+        return false;
 
       const keycloak = useNuxtApp().$keycloak;
       if (!afterRefreshRetry) {
@@ -51,7 +57,7 @@ export function useGateway(): GatewayClient {
       const redirect = router.currentRoute.value.fullPath;
       keycloak.clearToken();
       sessionStorage.removeItem("lantern.keycloak.tokens");
-      await router.replace({ path: "/auth", query: { redirect } });
+      await router.replace(gameSignInRoute(redirect));
       return false;
     },
   });

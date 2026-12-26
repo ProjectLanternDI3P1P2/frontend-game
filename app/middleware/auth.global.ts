@@ -1,11 +1,10 @@
+import {
+  gameSignInRoute,
+  requiresGameAuthentication,
+} from "~/features/auth/gameAuthRoutes";
+
 const isSafeRedirect = (value: unknown): value is string =>
   typeof value === "string" && value.startsWith("/") && !value.startsWith("//");
-
-const requiresAuthentication = (path: string) =>
-  path === "/" ||
-  path === "/home" ||
-  path.startsWith("/dungeon/") ||
-  path.startsWith("/players/");
 
 /**
  * Gameplay routes are client-only protected because Keycloak's browser session
@@ -29,10 +28,7 @@ export default defineNuxtRouteMiddleware((to) => {
     return;
   }
 
-  if (requiresAuthentication(to.path) && !authenticated) {
-    return navigateTo({
-      path: "/auth",
-      query: { redirect: to.fullPath },
-    });
+  if (requiresGameAuthentication(to.path) && !authenticated) {
+    return navigateTo(gameSignInRoute(to.fullPath));
   }
 });

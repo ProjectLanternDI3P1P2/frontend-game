@@ -1,11 +1,17 @@
 import Keycloak from "keycloak-js";
+import {
+  gameSignInRoute,
+  requiresGameAuthentication,
+} from "~/features/auth/gameAuthRoutes";
 import { withoutKeycloakCallbackFragment } from "~/features/auth/keycloakCallbackUrl";
 import { keycloakRedirectUrl } from "~/features/auth/keycloakRedirectUrl";
 import { restoreKeycloakSession } from "~/features/auth/keycloakSession";
 
 export default defineNuxtPlugin(async (nuxtApp) => {
   const config = useRuntimeConfig();
+  const router = useRouter();
   const keycloakReady = useState("lantern.keycloak.ready", () => false);
+  const authenticated = useState("lantern.keycloak.authenticated", () => false);
   const storageKey = "lantern.keycloak.tokens";
   const tokens = readPersistedTokens(storageKey);
 
@@ -14,6 +20,17 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     realm: config.public.keycloakRealm,
     clientId: config.public.keycloakClientId,
   });
+
+  keycloak.onAuthLogout = () => {
+    sessionStorage.removeItem(storageKey);
+    if (!authenticated.value) return;
+
+    authenticated.value = false;
+    const route = router.currentRoute.value;
+    if (requiresGameAuthentication(route.path)) {
+      void router.replace(gameSignInRoute(route.fullPath));
+    }
+  };
 
   await restoreKeycloakSession(
     () =>
@@ -25,13 +42,15 @@ export default defineNuxtPlugin(async (nuxtApp) => {
           "silent-check-sso.html",
         ),
         pkceMethod: "S256",
-        checkLoginIframe: false,
+        checkLoginIframe: true,
+        checkLoginIframeInterval: 1,
         token: tokens?.token,
         refreshToken: tokens?.refreshToken,
         idToken: tokens?.idToken,
       }),
     () => sessionStorage.removeItem(storageKey),
   );
+  authenticated.value = keycloak.authenticated === true;
   keycloakReady.value = true;
   // Nuxt restores the initial route while hydrating. Cleaning before this hook
   // would be overwritten with the OAuth fragment captured by the router.
@@ -55,7 +74,6 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   };
   keycloak.onAuthSuccess = persistTokens;
   keycloak.onAuthRefreshSuccess = persistTokens;
-  keycloak.onAuthLogout = () => sessionStorage.removeItem(storageKey);
   keycloak.onTokenExpired = () => {
     void keycloak
       .updateToken(30)
