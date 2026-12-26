@@ -99,13 +99,28 @@ const currentSession = () =>
   cy.get<KeycloakSession>(`@${SESSION_ALIAS}`, { log: false });
 
 Cypress.Commands.add("visitSignedIn", (path: string) =>
-  currentSession().then((session) =>
-    cy.visit(path, {
+  currentSession().then((session) => {
+    // The test grant does not establish a Keycloak browser cookie.
+    cy.intercept(
+      {
+        method: "GET",
+        pathname: "**/protocol/openid-connect/login-status-iframe.html",
+      },
+      {
+        headers: { "content-type": "text/html" },
+        body: `<script>
+          addEventListener("message", (event) => {
+            if (event.source === parent) parent.postMessage("unchanged", event.origin);
+          });
+        </script>`,
+      },
+    );
+    return cy.visit(path, {
       onBeforeLoad(win) {
         win.sessionStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(session));
       },
-    }),
-  ),
+    });
+  }),
 );
 
 Cypress.Commands.add(

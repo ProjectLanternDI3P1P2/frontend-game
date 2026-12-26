@@ -1,30 +1,101 @@
 import Keycloak from "keycloak-js";
+import {
+  gameSignInRoute,
+  requiresGameAuthentication,
+  resolveGameSignInRedirect,
+} from "~/features/auth/gameAuthRoutes";
 import { withoutKeycloakCallbackFragment } from "~/features/auth/keycloakCallbackUrl";
+import { keycloakRedirectUrl } from "~/features/auth/keycloakRedirectUrl";
 import { restoreKeycloakSession } from "~/features/auth/keycloakSession";
+import {
+  hasLoginCallback,
+  publishLoginNotice,
+  readLoginNotice,
+  watchLoginNotice,
+} from "~/features/auth/loginNotice";
 
 export default defineNuxtPlugin(async (nuxtApp) => {
   const config = useRuntimeConfig();
+  const router = useRouter();
   const keycloakReady = useState("lantern.keycloak.ready", () => false);
+  const authenticated = useState("lantern.keycloak.authenticated", () => false);
   const storageKey = "lantern.keycloak.tokens";
-  const tokens = readPersistedTokens(storageKey);
-
-  const keycloak = new Keycloak({
+  const initialNotice = readLoginNotice();
+  const completingLogin = hasLoginCallback();
+  const settings = {
     url: config.public.keycloakUrl,
     realm: config.public.keycloakRealm,
     clientId: config.public.keycloakClientId,
-  });
+  };
+  const keycloak = shallowRef(new Keycloak(settings));
 
-  await restoreKeycloakSession(
-    () =>
-      keycloak.init({
-        pkceMethod: "S256",
-        checkLoginIframe: false,
-        token: tokens?.token,
-        refreshToken: tokens?.refreshToken,
-        idToken: tokens?.idToken,
-      }),
-    () => sessionStorage.removeItem(storageKey),
-  );
+  async function connect(client: Keycloak, silentOnly: boolean) {
+    client.onAuthLogout = () => {
+      if (keycloak.value !== client) return;
+      sessionStorage.removeItem(storageKey);
+      if (!authenticated.value) return;
+
+      authenticated.value = false;
+      const route = router.currentRoute.value;
+      if (requiresGameAuthentication(route.path)) {
+        void router.replace(gameSignInRoute(route.fullPath));
+      }
+    };
+
+    const tokens = silentOnly ? null : readPersistedTokens(storageKey);
+    const restored = await restoreKeycloakSession(
+      () =>
+        client.init({
+          onLoad: "check-sso",
+          silentCheckSsoRedirectUri: keycloakRedirectUrl(
+            window.location,
+            config.app.baseURL,
+            "silent-check-sso.html",
+          ),
+          silentCheckSsoFallback: !silentOnly,
+          pkceMethod: "S256",
+          checkLoginIframe: true,
+          checkLoginIframeInterval: 1,
+          token: tokens?.token,
+          refreshToken: tokens?.refreshToken,
+          idToken: tokens?.idToken,
+        }),
+      () => {
+        if (!silentOnly) sessionStorage.removeItem(storageKey);
+      },
+    );
+    if (silentOnly && !restored) return false;
+
+    keycloak.value = client;
+    authenticated.value = restored;
+
+    const persistTokens = () => {
+      if (keycloak.value !== client || !client.token || !client.refreshToken) return;
+      sessionStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          token: client.token,
+          refreshToken: client.refreshToken,
+          idToken: client.idToken,
+        }),
+      );
+    };
+    client.onAuthSuccess = persistTokens;
+    client.onAuthRefreshSuccess = persistTokens;
+    client.onTokenExpired = () => {
+      void client
+        .updateToken(30)
+        .then(persistTokens)
+        .catch(() => {
+          if (keycloak.value === client) sessionStorage.removeItem(storageKey);
+        });
+    };
+    if (restored) persistTokens();
+    return restored;
+  }
+
+  await connect(keycloak.value, false);
+  if (completingLogin && authenticated.value) publishLoginNotice();
   keycloakReady.value = true;
   // Nuxt restores the initial route while hydrating. Cleaning before this hook
   // would be overwritten with the OAuth fragment captured by the router.
@@ -33,29 +104,19 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     if (cleanUrl) {
       window.history.replaceState(window.history.state, "", cleanUrl);
     }
-  });
 
-  const persistTokens = () => {
-    if (!keycloak.token || !keycloak.refreshToken) return;
-    sessionStorage.setItem(
-      storageKey,
-      JSON.stringify({
-        token: keycloak.token,
-        refreshToken: keycloak.refreshToken,
-        idToken: keycloak.idToken,
+    nuxtApp.vueApp.onUnmount(
+      watchLoginNotice(initialNotice, async () => {
+        if (authenticated.value || !(await connect(new Keycloak(settings), true)))
+          return;
+
+        const route = router.currentRoute.value;
+        if (route.path === "/auth") {
+          await router.replace(resolveGameSignInRedirect(route.query.redirect));
+        }
       }),
     );
-  };
-  keycloak.onAuthSuccess = persistTokens;
-  keycloak.onAuthRefreshSuccess = persistTokens;
-  keycloak.onAuthLogout = () => sessionStorage.removeItem(storageKey);
-  keycloak.onTokenExpired = () => {
-    void keycloak
-      .updateToken(30)
-      .then(persistTokens)
-      .catch(() => sessionStorage.removeItem(storageKey));
-  };
-  if (keycloak.authenticated) persistTokens();
+  });
 
   return {
     provide: {

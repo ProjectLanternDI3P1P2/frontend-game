@@ -40,7 +40,7 @@ drawn per hero, so each line lists only who got that item).
 
 | HTTP status     | Screen                                                  |
 | --------------- | ------------------------------------------------------- |
-| 401 / 403 / 404 | "Récompenses indisponibles", no detail, no retry        |
+| 401 / 403 / 404 | "Rewards unavailable.", no detail, no retry             |
 | 503             | Player cannot confirm the participation yet, with retry |
 | Other errors    | Generic error with retry                                |
 

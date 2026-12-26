@@ -15,17 +15,17 @@ const { state, load } = useRunRewards(() => props.runId);
 <template>
   <section v-if="state.status !== 'idle'" :aria-labelledby="titleId">
     <h2 :id="titleId">Group rewards</h2>
-    <output v-if="state.status === 'loading'" aria-label="Rewards status">Loading rewards…</output>
-    <p v-else-if="state.status === 'unavailable'" role="alert">
-      Récompenses indisponibles
-    </p>
+    <output v-if="state.status === 'loading'" aria-label="Rewards status"
+      >Loading rewards…</output
+    >
+    <p v-else-if="state.status === 'unavailable'" role="alert">Rewards unavailable.</p>
     <template v-else-if="state.status === 'participationUnavailable'">
-      <p role="alert">Impossible de vérifier votre participation pour le moment.</p>
-      <button type="button" @click="load">Réessayer</button>
+      <p role="alert">Could not verify your participation right now.</p>
+      <button type="button" @click="load">Retry</button>
     </template>
     <template v-else-if="state.status === 'error'">
-      <p role="alert">Impossible de charger les récompenses.</p>
-      <button type="button" @click="load">Réessayer</button>
+      <p role="alert">Could not load the rewards.</p>
+      <button type="button" @click="load">Retry</button>
     </template>
     <template v-else-if="state.status === 'success'">
       <p v-if="state.summary.distributions.length === 0">

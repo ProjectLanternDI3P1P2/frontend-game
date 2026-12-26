@@ -20,7 +20,7 @@ describe("HeroClassSelectionCard", () => {
   it("shows the starting HP and mana of the class, not its base health", () => {
     const text = card({ startingHealth: 99, startingMana: 60 }).text();
 
-    expect(text).toContain("Starting HP 99 · MP 60");
+    expect(text).toContain("Starting HP 99, MP 60");
     expect(text).not.toContain("45");
   });
 

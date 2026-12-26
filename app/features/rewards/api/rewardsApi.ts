@@ -35,7 +35,8 @@ export function useRewardsApi() {
     createGatewayClient({
       baseUrl: config.public.apiGatewayUrl,
       apiVersion: rewardsApiVersion(config.public.apiVersion),
-      getToken: () => (import.meta.client ? (nuxtApp.$keycloak.token ?? null) : null),
+      getToken: () =>
+        import.meta.client ? (nuxtApp.$keycloak.value.token ?? null) : null,
     }),
   );
 }

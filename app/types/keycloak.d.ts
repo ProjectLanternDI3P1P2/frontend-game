@@ -1,15 +1,16 @@
 import type Keycloak from "keycloak-js";
+import type { ShallowRef } from "vue";
 
 declare module "#app" {
   interface NuxtApp {
-    $keycloak: Keycloak;
+    $keycloak: ShallowRef<Keycloak>;
   }
 }
 
 declare module "vue" {
   interface ComponentCustomProperties {
-    $keycloak: Keycloak;
+    $keycloak: ShallowRef<Keycloak>;
   }
 }
 
-export { };
+export {};

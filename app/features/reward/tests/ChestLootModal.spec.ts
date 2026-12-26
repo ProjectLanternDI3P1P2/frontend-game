@@ -57,7 +57,7 @@ describe("ChestLootModal", () => {
       "Opening chest",
     );
     expect(wrapper.get("output").text()).toContain("Generating loot");
-    expect(wrapper.text()).not.toContain("Réessayer");
+    expect(wrapper.text()).not.toContain("Retry");
 
     await wrapper.setProps({
       interaction: interaction({ status: "error", errorMessage: "Try later." }),

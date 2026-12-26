@@ -1,4 +1,6 @@
 <script lang="ts">
+import { computed } from "vue";
+
 export type SelectOption = {
   label: string;
   value: string | number;
@@ -7,7 +9,7 @@ export type SelectOption = {
 </script>
 
 <script setup lang="ts">
-withDefaults(
+const props = withDefaults(
   defineProps<{
     modelValue: string | number | undefined;
     options: SelectOption[];
@@ -32,7 +34,13 @@ withDefaults(
   },
 );
 
-defineEmits<{ "update:modelValue": [value: string] }>();
+const emit = defineEmits<{ "update:modelValue": [value: string] }>();
+
+// Native v-model also marks the selected option in server-rendered HTML.
+const selection = computed({
+  get: () => props.modelValue ?? "",
+  set: (value) => emit("update:modelValue", String(value)),
+});
 </script>
 
 <template>
@@ -46,7 +54,7 @@ defineEmits<{ "update:modelValue": [value: string] }>();
     >
     <select
       :id="id"
-      :value="modelValue"
+      v-model="selection"
       :name="name"
       :disabled="disabled"
       :required="required"
@@ -54,7 +62,6 @@ defineEmits<{ "update:modelValue": [value: string] }>();
       :aria-describedby="
         hint || error ? (id ? id + '-description' : undefined) : undefined
       "
-      @change="$emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
     >
       <option v-if="placeholder" value="" disabled>{{ placeholder }}</option>
       <option

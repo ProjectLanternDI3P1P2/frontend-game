@@ -56,7 +56,7 @@ function choose(hero: HeroSummary): void {
         <span>
           <strong>{{ hero.name }}</strong>
           <small
-            >{{ hero.classCode }} · level {{ hero.level }}
+            >{{ hero.classCode }}, level {{ hero.level }}
             <NewGamePlusBadge :dungeon-level="hero.dungeonLevel"
           /></small>
         </span>

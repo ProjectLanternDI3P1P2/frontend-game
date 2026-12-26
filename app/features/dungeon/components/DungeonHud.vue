@@ -33,7 +33,6 @@ defineProps<{
 defineEmits<{
   inventory: [];
   marketplace: [];
-  leaderboard: [];
   share: [];
   leave: [];
 }>();
@@ -123,20 +122,6 @@ defineExpose({ focusLeave: () => leaveButton.value?.$el.focus() });
         <template #icon><UiPixelIcon name="coins" /></template>
         <span class="dungeon-hud__label">Marketplace</span>
         <kbd class="dungeon-hud__key" aria-hidden="true">B</kbd>
-      </UiButton>
-      <UiButton
-        class="dungeon-hud__tool"
-        :variant="ButtonVariant.GHOST"
-        :size="ButtonSize.SM"
-        :disabled="!canBrowse"
-        aria-haspopup="dialog"
-        aria-keyshortcuts="L"
-        title="Leaderboard (L)"
-        @click="$emit('leaderboard')"
-      >
-        <template #icon><UiPixelIcon name="trophy" /></template>
-        <span class="dungeon-hud__label">Leaderboard</span>
-        <kbd class="dungeon-hud__key" aria-hidden="true">L</kbd>
       </UiButton>
       <AudioMuteToggle class="dungeon-hud__tool" title="Mute sound (M)" />
       <UiButton
