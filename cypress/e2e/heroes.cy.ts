@@ -9,7 +9,7 @@ describe("heroes", () => {
   it("US-PLAYER-08 / CA1 — shows an empty roster to a new player", () => {
     cy.visitSignedIn("/players/me/heroes");
     cy.contains("h2", "No heroes yet").should("be.visible");
-    cy.contains("strong", "0/10").should("be.visible");
+    cy.contains("small", "0/10").should("be.visible");
   });
 
   it("US-PLAYER-07 / CA1 — rejects a hero name that is too short", () => {
@@ -56,37 +56,24 @@ describe("heroes", () => {
   it("US-PLAYER-08 / CA2 — lists a hero in the roster", () => {
     cy.createHero().then(({ name }) => {
       cy.visitSignedIn("/players/me/heroes");
-      cy.get(`a[aria-label^="View ${name}'s hero sheet"]`).should("be.visible");
+      cy.get(".camp__heroes").contains("button", name).should("be.visible");
     });
-    cy.contains("strong", "1/10").should("be.visible");
+    cy.contains("small", "1/10").should("be.visible");
   });
 
-  it("US-PLAYER-08 / CA3 — selects a hero from its sheet", () => {
-    cy.createHero().then(({ id }) => cy.visitSignedIn(`/players/me/heroes/${id}`));
-    cy.get('button[aria-label="Select this hero"]').click();
-    cy.get('button[aria-label="Deselect this hero"]').should(
-      "contain",
-      "Hero selected",
-    );
-  });
-
-  it("keeps the viewed inventory tied to its hero and leaves the play selection alone", () => {
+  it("keeps the viewed hero and inventory in the Camp workspace", () => {
     cy.createHero({ select: true }).then((selectedHero) => {
       cy.createHero().then((viewedHero) => {
-        cy.visitSignedIn("/players/me/heroes");
-        cy.get(`a[aria-label^="View ${viewedHero.name}'s hero sheet"]`).click();
-        cy.contains("h1", viewedHero.name).should("be.visible");
+        cy.visitSignedIn("/players/play");
+        cy.get(".camp__heroes").contains("button", viewedHero.name).click();
+        cy.contains("h2", viewedHero.name).should("be.visible");
         cy.get('nav[aria-label="Hero views"]').contains("a", "Inventory").click();
-        cy.location("pathname").should(
-          "eq",
-          `/game/players/me/heroes/${viewedHero.id}/inventory`,
-        );
-        cy.contains("h1", viewedHero.name).should("be.visible");
-        cy.get('nav[aria-label="Hero views"]').contains("a", "Hero sheet").click();
-        cy.contains("a", "My heroes").click();
-        cy.contains("h1", "My heroes").should("be.visible");
-        cy.contains("a", /^Play$/).click();
+        cy.location("search").should("include", `hero=${viewedHero.id}`);
+        cy.location("search").should("include", "tab=inventory");
+        cy.contains("h2", viewedHero.name).should("be.visible");
+        cy.get(".camp__heroes").contains("button", selectedHero.name).click();
         cy.contains("h2", selectedHero.name).should("be.visible");
+        cy.getByCy("enter-dungeon").should("be.visible");
       });
     });
   });
@@ -101,7 +88,7 @@ describe("heroes", () => {
         cy.contains("button", "Delete permanently").should("be.enabled").click();
       });
     });
-    cy.location("pathname").should("eq", "/game/players/me/heroes");
+    cy.location("pathname").should("eq", "/game/players/play");
     cy.contains("h2", "No heroes yet").should("be.visible");
   });
 });

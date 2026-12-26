@@ -13,7 +13,7 @@ import {
 import PlayerValidatedInput from "~/features/player/components/PlayerValidatedInput.vue";
 import { HERO_NAME_RULES } from "~/features/player/utils/heroName";
 import { HERO_ROSTER_CAPACITY } from "~/features/player/types";
-import { playPath } from "~/features/player/lobbyClosure";
+import { playReturnPath } from "~/features/player/lobbyClosure";
 import type {
   HeroClassCode,
   HeroClassOption,
@@ -53,7 +53,9 @@ const heroesPath = computed(
 );
 const fromPlay = computed(() => route.query.from === "play");
 const returnPath = computed(() =>
-  fromPlay.value ? playPath(route.query.mode) : heroesPath.value,
+  fromPlay.value
+    ? playReturnPath(route.query.returnTo, route.query.mode)
+    : heroesPath.value,
 );
 const canSubmit = computed(
   () =>
@@ -120,7 +122,9 @@ async function submit() {
     });
     await router.replace({
       path: `${heroesPath.value}/${encodeURIComponent(hero.id)}/created`,
-      query: fromPlay.value ? { from: "play", mode: route.query.mode } : undefined,
+      query: fromPlay.value
+        ? { from: "play", mode: route.query.mode, returnTo: route.query.returnTo }
+        : undefined,
     });
   } catch (cause) {
     if (cause instanceof GatewayError) {
@@ -155,7 +159,7 @@ onMounted(load);
     <section v-else-if="isAtHeroLimit" class="hero-creation__limit" aria-live="polite">
       <p>Your roster already contains {{ MAX_HEROES }} heroes.</p>
       <UiButton :to="returnPath">{{
-        fromPlay ? "Back to Play" : "My heroes"
+        fromPlay ? "Back to Camp" : "My heroes"
       }}</UiButton>
     </section>
 

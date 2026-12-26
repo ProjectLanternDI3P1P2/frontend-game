@@ -138,19 +138,19 @@ origines via CORS, notamment les requêtes de négociation SignalR. Adapter
 Lancer un serveur Nuxt par worktree, avec un port distinct. Le proxy de
 développement relaie `/api` et `/hubs` vers le même Traefik, connexions WebSocket
 comprises. Avec le Compose complet déjà en service sur les ports par défaut,
-lancer depuis le worktree « Jouer et Héros » après avoir installé ses dépendances.
+lancer depuis le worktree « Camp » après avoir installé ses dépendances.
 
 ```bash
 LANTERN_DEV_GATEWAY_URL=http://localhost:3000 \
 NUXT_PUBLIC_API_GATEWAY_URL=/ \
 NUXT_PUBLIC_KEYCLOAK_URL=http://localhost:8081 \
 NUXT_PUBLIC_PUBLIC_SITE_URL=http://localhost:3001 \
-npm run dev -- --host 127.0.0.1 --port 3011
+npm run dev -- --host 127.0.0.1 --port 3012
 ```
 
-Ouvrir `http://localhost:3011/game/`. Avec le Compose sans fronts, remplacer
+Ouvrir `http://localhost:3012/game/`. Avec le Compose sans fronts, remplacer
 la cible du proxy par `http://localhost:8088`. Pour d'autres worktrees utilisant
-ce même proxy, choisir par exemple `3012` et `3013`. Autoriser leurs origines et
+ce même proxy, utiliser un port distinct. Autoriser leurs origines et
 redirections dans le client Keycloak local `lantern-public` comme indiqué plus
 haut. Ce changement est pris en compte par le Keycloak en service. Les sessions
 et les héros d'un même compte sont partagés entre les variantes.

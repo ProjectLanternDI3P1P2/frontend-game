@@ -1,17 +1,15 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { computed, onMounted, ref, type Ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import HeroSheetPage from "~/pages/players/[playerId]/heroes/[heroId]/index.vue";
+import HeroSheetView from "../components/HeroSheetView.vue";
 import HeroRenameModal from "../components/HeroRenameModal.vue";
 import type { HeroSheet } from "../types";
 
 const getHeroSheet = vi.fn();
-const selectHero = vi.fn();
 const state = new Map<string, Ref<unknown>>();
 vi.mock("../api/playerApi", () => ({
   usePlayerApi: () => ({
     getHeroSheet,
-    selectHero,
     listHeroes: async () => [],
     listHeroClasses: async () => [],
   }),
@@ -33,7 +31,8 @@ const sheet: HeroSheet = {
 
 async function showSheet(hero: HeroSheet) {
   getHeroSheet.mockResolvedValue(hero);
-  const page = mount(HeroSheetPage, {
+  const page = mount(HeroSheetView, {
+    props: { playerId: "me", heroId: "lyra", returnTo: "/players/play" },
     global: {
       stubs: {
         NuxtLink: true,
@@ -107,19 +106,14 @@ describe("Hero sheet stats", () => {
     ]);
   });
 
-  it("shows the renamed hero again, even after a failed selection", async () => {
+  it("refreshes the identity after a rename within Camp", async () => {
     const page = await showSheet(sheet);
-    selectHero.mockRejectedValue(new Error("down"));
-    await page.get('[aria-label="Select this hero"]').trigger("click");
-    await flushPromises();
-    expect(page.find(".hero-detail__identity").exists()).toBe(false);
-
     getHeroSheet.mockResolvedValue({ ...sheet, name: "Maëlle" });
     page.getComponent(HeroRenameModal).vm.$emit("renamed", "Maëlle");
     await flushPromises();
 
     expect(page.find(".hero-detail__identity").exists()).toBe(true);
-    expect(page.get("h1").text()).toBe("Maëlle");
+    expect(page.get(".hero-detail__heading h2").text()).toBe("Maëlle");
     expect(getHeroSheet).toHaveBeenCalledTimes(2);
     expect(state.get("toasts")!.value).toMatchObject([{ title: "Hero renamed" }]);
   });

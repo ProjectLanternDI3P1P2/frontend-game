@@ -39,7 +39,7 @@ const links = computed(() => {
   });
 
   const items = [publicLink("Leaderboard", "/leaderboard")];
-  if (props.signedIn) {
+  if (props.signedIn && !props.inGame) {
     items.push(gameLink("Heroes", "/players/me/heroes"));
   }
   return items;
@@ -99,7 +99,7 @@ const links = computed(() => {
           :external="!inGame"
           :size="ButtonSize.SM"
         >
-          Play
+          {{ inGame ? "Camp" : "Play" }}
         </UiButton>
       </div>
       <div v-if="$slots.status" class="top-navigation__status">

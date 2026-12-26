@@ -3,7 +3,7 @@ import { GatewayError } from "~/shared/utils/gateway";
 import { useToast } from "~/shared/composables/useToast";
 import HeroCreatedConfirmation from "~/features/player/components/HeroCreatedConfirmation.vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
-import { playPath } from "~/features/player/lobbyClosure";
+import { playReturnPath } from "~/features/player/lobbyClosure";
 import type { HeroSheet } from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
@@ -27,7 +27,9 @@ const createHeroPath = computed(
   () =>
     router.resolve({
       path: `${heroesPath.value}/new`,
-      query: fromPlay.value ? { from: "play", mode: route.query.mode } : undefined,
+      query: fromPlay.value
+        ? { from: "play", mode: route.query.mode, returnTo: route.query.returnTo }
+        : undefined,
     }).fullPath,
 );
 
@@ -63,7 +65,9 @@ async function selectHero() {
   try {
     await usePlayerApi().selectHero(playerId.value, heroId.value);
     await router.replace(
-      fromPlay.value ? playPath(route.query.mode) : heroesPath.value,
+      fromPlay.value
+        ? playReturnPath(route.query.returnTo, route.query.mode)
+        : heroesPath.value,
     );
   } catch (cause) {
     selectionError.value =

@@ -27,14 +27,16 @@ import {
   formatEndedAt,
   isEndedSession,
   PLAY_PATH,
-  playPath,
+  playReturnPath,
 } from "~/features/player/lobbyClosure";
 import { createIdempotencyKey } from "~/shared/utils/idempotency";
 
 definePageMeta({ layout: "default" });
 const route = useRoute();
 const router = useRouter();
-const backToPlay = computed(() => playPath(route.query?.from));
+const backToPlay = computed(() =>
+  playReturnPath(route.query?.returnTo, route.query?.from),
+);
 const config = useRuntimeConfig();
 const playerId = computed(() => String(route.params.playerId));
 const sessionId = computed(() => String(route.params.sessionId));
@@ -278,7 +280,7 @@ onBeforeUnmount(() => {
 <template>
   <div>
     <div class="lobby-page">
-      <NuxtLink :to="backToPlay" class="lobby-page__back">← Back to Play</NuxtLink>
+      <NuxtLink :to="backToPlay" class="lobby-page__back">← Back to Camp</NuxtLink>
       <ActiveSessionNotice
         v-if="activeSessionId"
         class="lobby-page__resume"
@@ -306,9 +308,9 @@ onBeforeUnmount(() => {
         </p>
         <p v-if="endedAt" class="lobby-page__hint">Ended on {{ endedAt }}</p>
         <p class="lobby-page__hint" aria-live="polite">
-          Back to Play in {{ redirectIn }} s.
+          Back to Camp in {{ redirectIn }} s.
         </p>
-        <UiButton :to="PLAY_PATH">Back to Play</UiButton>
+        <UiButton :to="PLAY_PATH">Back to Camp</UiButton>
       </section>
       <template v-else-if="session">
         <header class="lobby-page__header">

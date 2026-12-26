@@ -11,17 +11,19 @@ Shared contracts and typed Gateway calls for US-PLAYER-07 to US-PLAYER-11.
 | `renameHero`   | `PUT /api/player/v1/me/heroes/:heroId/name`             | Hero sheet |
 | `startSoloRun` | `POST /api/player/v1/:playerId/heroes/:heroId/sessions` | US-11      |
 
-## Play and heroes
+## Camp
 
-`/players/play` is the Play screen, also available at `/` and `/home`. Solo play
+`/players/play` is also available at `/` and `/home`. Solo play
 opens a lobby and starts it at once via `useQuickRun`. A start refusal opens the
 solo retry screen. Creating or joining a multiplayer lobby opens the room without
 starting it. Joining uses a lobby code. Replaying a dungeon uses a dungeon code
 and lets the player choose solo or multiplayer. Resuming a session only opens
 its lobby or dungeon, according to its current state.
 
-The hero roster opens the hero workspace. The Hero sheet and Inventory links
-stay scoped to the hero in the URL. XP details live on the sheet.
+Camp contains the roster, hero sheet, inventory and departure controls. The hero
+and tab in the URL survive a return from a lobby. Viewing a hero previews their
+loadout. Departing explicitly saves that hero for the next game. Legacy hero URLs
+open the relevant tab in Camp.
 
 ## Hero XP
 

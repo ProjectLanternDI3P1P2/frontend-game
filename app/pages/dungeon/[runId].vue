@@ -559,7 +559,7 @@ async function copyShareLink() {
         >
           No fight in this run: it was started without a hero, so touching a mob only
           removes it. Choose a hero and start a new run from
-          <NuxtLink :to="PLAY_PATH">Play</NuxtLink> to fight.
+          <NuxtLink :to="PLAY_PATH">Camp</NuxtLink> to fight.
         </p>
         <div
           v-if="encounterMessage"
@@ -612,7 +612,7 @@ async function copyShareLink() {
             }}
             This exploration is over.
           </p>
-          <UiButton ref="defeatContinue" :to="PLAY_PATH">Back to Play</UiButton>
+          <UiButton ref="defeatContinue" :to="PLAY_PATH">Back to Camp</UiButton>
         </div>
       </div>
 
