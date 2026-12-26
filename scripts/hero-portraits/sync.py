@@ -25,24 +25,40 @@ def main():
 
     source = game / "app/assets/heroes/mana-seed"
     sheets = sorted(source.glob("*/char_a_pONE2_*.webp"))
-    # Guard pose, front-facing. Same crop as the in-game armed portrait.
+    # Guard pose. The podium uses the side views, whose feet share a baseline.
     left, top, width, height = 8, 8, 48, 40
+    facing_rows = {"south": 0, "east": 2, "west": 3}
     columns = 8
-    rows = (len(sheets) + columns - 1) // columns
+    rows_per_facing = (len(sheets) + columns - 1) // columns
+    facing_offsets = {
+        facing: index * rows_per_facing for index, facing in enumerate(facing_rows)
+    }
+    rows = rows_per_facing * len(facing_rows)
     atlas = Image.new("RGBA", (columns * width, rows * height))
     pieces = {}
     for index, path in enumerate(sheets):
         column, row = index % columns, index // columns
         with Image.open(path) as sheet:
-            frame = sheet.convert("RGBA").crop((left, top, left + width, top + height))
-            atlas.paste(frame, (column * width, row * height))
+            pixels = sheet.convert("RGBA")
+            for facing, facing_row in facing_rows.items():
+                frame_top = facing_row * 64 + top
+                frame = pixels.crop((left, frame_top, left + width, frame_top + height))
+                atlas.paste(frame, (column * width, (row + facing_offsets[facing]) * height))
         pieces[str(path.relative_to(source))] = [column, row]
 
     assets = target / "app/assets/heroes"
     assets.mkdir(parents=True, exist_ok=True)
     atlas.save(assets / "portrait-atlas.webp", lossless=True, method=6)
     (rules / "portrait-atlas.json").write_text(
-        json.dumps({"columns": columns, "rows": rows, "pieces": pieces}, indent=2) + "\n",
+        json.dumps(
+            {
+                "columns": columns,
+                "rows": rows,
+                "facingOffsets": facing_offsets,
+                "pieces": pieces,
+            },
+            indent=2,
+        ) + "\n",
         encoding="utf-8",
     )
 
