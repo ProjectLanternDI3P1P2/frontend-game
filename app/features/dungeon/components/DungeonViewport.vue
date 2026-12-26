@@ -21,6 +21,7 @@ import {
   cameraOrigin,
   type Viewport,
 } from "../dungeonRules";
+import HeroJewels from "~/features/player/components/HeroJewels.vue";
 import { MAX_LAYERS } from "../tiles/autotile";
 import {
   HERO_SHEET,
@@ -341,6 +342,7 @@ const teammateTokens = computed(() =>
       token: tokenStyle({ x: mate.x ?? 0, y: mate.y ?? 0 }),
       ghost: Boolean(mate.ghost),
       pose,
+      jewels: mate.appearance?.jewels,
       style: spriteStyle(heroSprite(pose, facing), { x: 0, y: 0 }),
       layers: heroLayers(mate.appearance ?? heroAppearanceFromPlayer(null), facing).map(
         ({ slot, sheet, depth }) => ({
@@ -459,6 +461,7 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
               class="dungeon-sprite dungeon-sprite--hero"
               :style="layer.style"
             />
+            <HeroJewels :tones="mate.jewels" />
           </span>
         </span>
       </div>
@@ -489,6 +492,7 @@ const tokenStyle = ({ x, y }: Position) => `--x:${x};--y:${y}`;
               class="dungeon-sprite dungeon-sprite--hero"
               :style="layer.style"
             />
+            <HeroJewels :tones="appearance.jewels" />
           </span>
         </span>
       </div>

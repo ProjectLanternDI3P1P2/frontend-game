@@ -299,7 +299,13 @@ const isSandbox = computed(() => import.meta.dev && run.value?.seed === SANDBOX_
 const MOB_KINDS: EnemyKindName[] = ["zombie", "bat", "goblin", "mage"];
 const spawnKind = ref<EnemyKindName>("zombie");
 
+let equipmentRefresh: ReturnType<typeof setInterval> | undefined;
+
 onMounted(async () => {
+  equipmentRefresh = setInterval(() => {
+    if (document.visibilityState === "visible" && run.value)
+      void explorer.loadHeroAppearance(false);
+  }, 15_000);
   try {
     const owner = String(route.query.playerId ?? "me");
     ownHeroIds.value = (await usePlayerApi().listHeroes(owner)).map((hero) => hero.id);
@@ -335,6 +341,7 @@ watch(
 );
 onBeforeUnmount(() => {
   explorer.dispose();
+  clearInterval(equipmentRefresh);
   dungeonAudio.stopAmbience();
 });
 
@@ -625,6 +632,7 @@ async function copyShareLink() {
         :unconfirmed-drinks="unconfirmedDrinks"
         :gauges="ownGauges"
         @close="closeInventory"
+        @equipment-changed="explorer.loadHeroAppearance"
       >
         <template #gauges><HeroGauges :hero="ownHero" /></template>
       </HeroInventoryModal>

@@ -1,3 +1,4 @@
+import type { EquipmentLook } from "~/features/player/equipmentLook";
 /**
  * ADR-FE-011 — Hand-written mirror of the Dungeon service contract
  * (`/api/v1/dungeons` and `/api/v1/dungeon-runs`). When the contract changes,
@@ -31,15 +32,29 @@ export type EnemyKindName = "zombie" | "mage" | "goblin" | "bat";
 
 /** What a decoration of an easter-egg room shows. */
 export type DecorationKindName =
-  "ship" | "campfire" | "strawberry" | "grassBlock" | "bluePortal" | "orangePortal";
+  | "ship"
+  | "campfire"
+  | "strawberry"
+  | "grassBlock"
+  | "bluePortal"
+  | "orangePortal";
 
 /** `secret`: a legendary easter-egg room, decorations only. */
 export type RoomTypeName =
-  "start" | "combat" | "treasure" | "empty" | "boss" | "secret";
+  | "start"
+  | "combat"
+  | "treasure"
+  | "empty"
+  | "boss"
+  | "secret";
 
 /** Which tribute a secret room pays: one game per room. */
 export type EasterEggName =
-  "outerWildsShip" | "outerWildsCampfire" | "celeste" | "minecraft" | "portal";
+  | "outerWildsShip"
+  | "outerWildsCampfire"
+  | "celeste"
+  | "minecraft"
+  | "portal";
 
 export type DungeonRunStatus = "active" | "won" | "lost" | "abandoned";
 
@@ -213,6 +228,7 @@ export interface RunHeroAppearanceResponse {
 
 export interface RunHeroResponse {
   heroId: string;
+  equipment?: EquipmentLook[] | null;
   appearance: RunHeroAppearanceResponse;
   /** Player could not describe the hero: `appearance` is Dungeon's default look. */
   isDefaultAppearance: boolean;

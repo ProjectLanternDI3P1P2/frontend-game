@@ -5,11 +5,12 @@
  * kept close to the Player capability rather than placed in a global API package.
  */
 
-import type { HeroAppearance } from "./appearance";
+import type { EquipmentLook } from "./equipmentLook";
+import type { HeroAppearance, HeroClassCode } from "./heroLook";
 
 export type { HeroAppearance } from "./appearance";
 
-export type HeroClassCode = "warrior" | "shaman" | "mage";
+export type { HeroClassCode } from "./heroLook";
 
 export const HERO_ROSTER_CAPACITY = 10;
 
@@ -153,6 +154,8 @@ export interface SessionHero {
   name: string;
   classCode: HeroClassCode;
   level: number;
+  appearance?: HeroAppearance | null;
+  equipment?: EquipmentLook[] | null;
   dungeonLevel?: number;
   playerId?: string;
   isOwner?: boolean;

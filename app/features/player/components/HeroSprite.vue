@@ -13,12 +13,12 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
-  heroLayerPieces,
+  heroCombatPieces,
   heroLayerUrls,
   heroSheetUrl,
   type HeroAppearance,
-  type HeroPiece,
 } from "../appearance";
+import type { HeroGear } from "../equipmentLook";
 import type { HeroClassCode } from "../types";
 
 const props = withDefaults(
@@ -26,7 +26,7 @@ const props = withDefaults(
     classCode?: HeroClassCode | null;
     appearance?: Partial<HeroAppearance> | null;
     /** What the hero wears and holds over its class headwear. */
-    gear?: { outfit?: HeroPiece; weapon?: HeroPiece; shield?: HeroPiece } | null;
+    gear?: HeroGear | null;
     /** Screen pixels per source pixel: a whole number, so the pixels stay square. */
     scale?: number;
     animated?: boolean;
@@ -63,15 +63,9 @@ const canvas = ref<HTMLCanvasElement | null>(null);
 const armed = computed(() => Object.values(props.gear ?? {}).some(Boolean));
 const layers = computed(() => {
   if (!armed.value) return heroLayerUrls(props.classCode, props.appearance);
-  const { outfit, weapon, shield } = props.gear!;
-  const body = heroLayerPieces(props.classCode, props.appearance).map((layer) =>
-    layer.slot === "outfit" && outfit ? { ...layer, piece: outfit } : layer,
+  return heroCombatPieces(props.classCode, props.appearance, props.gear).map(
+    ({ slot, piece }) => heroSheetUrl("pONE2", slot, piece),
   );
-  return [
-    ...body.map(({ slot, piece }) => heroSheetUrl("pONE2", slot, piece)),
-    ...(weapon ? [heroSheetUrl("pONE2", "weapon", weapon)] : []),
-    ...(shield ? [heroSheetUrl("pONE2", "shield", shield)] : []),
-  ];
 });
 const view = computed(() => (armed.value ? ARMED_VIEW : UNARMED_VIEW));
 const width = computed(() => view.value.width * props.scale);

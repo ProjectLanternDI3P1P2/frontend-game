@@ -40,8 +40,9 @@ Gameplay over the Combat Hub `/hubs/combats` (ADR-GLOB-010), through
 
 Every action carries a fresh `commandId`: a double click or a retry is applied once.
 The turn timer comes from the server deadline (`deadlineUtc`): at zero the screen joins
-again and the server passes the expired turn. The hero is drawn with the Player team's
-`HeroSprite` from the codes Combat relays (`visual.classCode`, `visual.appearance`).
+again and the server passes the expired turn. The hero sprite uses the Player appearance and the
+equipment Rewards captured alongside the combat stats at the start of the fight. Resuming the same
+fight restores those sprite layers from the combat snapshot.
 
 ### Files
 

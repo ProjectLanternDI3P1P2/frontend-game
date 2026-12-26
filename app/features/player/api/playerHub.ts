@@ -46,10 +46,14 @@ export class PlayerHubClient {
     );
   }
 
-  async getSessionSnapshot(sessionId: string): Promise<GameSessionSnapshot> {
+  async getSessionSnapshot(
+    sessionId: string,
+    includeEquipment = false,
+  ): Promise<GameSessionSnapshot> {
     return this.accept(
       await this.hub.invoke<SessionAcknowledgement>("GetSessionSnapshot", {
         sessionId,
+        ...(includeEquipment && { includeEquipment }),
       }),
     );
   }

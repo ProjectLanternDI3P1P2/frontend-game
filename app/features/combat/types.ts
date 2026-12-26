@@ -4,6 +4,7 @@
  * snapshot (`CombatSnapshotWire`) to the screen model (`FightResponse`). When the
  * contract changes, this file changes in the same pull request as `api/combatHub.ts`.
  */
+import type { EquipmentLook } from "~/features/player/equipmentLook";
 import type { HeroAppearance } from "~/features/player/appearance";
 
 export type FightStatus = "Active" | "Victory" | "Defeat";
@@ -126,6 +127,7 @@ export interface CombatVisual {
   classCode: string | null;
   /** Absent when Player did not send it: `HeroSprite` then applies its default. */
   appearance: HeroAppearance | null;
+  equipment?: EquipmentLook[] | null;
   spriteKey: string | null;
   isBoss: boolean;
 }
@@ -237,6 +239,7 @@ export interface CombatFighterWire {
   visual: {
     kind: "hero" | "monster";
     classCode: string | null;
+    equipment?: EquipmentLook[] | null;
     appearance: {
       /** Absent in a combat started before this choice. */
       gender?: string | null;

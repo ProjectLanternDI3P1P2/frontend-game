@@ -12,6 +12,12 @@ import {
   type HeroAppearance,
   type HeroSlot,
 } from "~/features/player/appearance";
+import HeroJewels from "~/features/player/components/HeroJewels.vue";
+import {
+  heroGear,
+  heroJewels,
+  type EquipmentLook,
+} from "~/features/player/equipmentLook";
 import type { HeroClassCode } from "~/features/player/types";
 import type { Stance } from "../composables/useBattleStage";
 import { useMotionPreference } from "../composables/useMotionPreference";
@@ -20,10 +26,11 @@ const props = withDefaults(
   defineProps<{
     classCode?: HeroClassCode | null;
     appearance?: Partial<HeroAppearance> | null;
+    equipment?: readonly EquipmentLook[] | null;
     stance?: Stance;
     label?: string;
   }>(),
-  { classCode: null, appearance: null, stance: "idle", label: "" },
+  { classCode: null, appearance: null, equipment: null, stance: "idle", label: "" },
 );
 
 /** The combat page of the art: on guard and moving, a weapon in one hand. */
@@ -52,10 +59,12 @@ const FRAMES = 4;
 const canvas = ref<HTMLCanvasElement | null>(null);
 
 const sheets = computed(() => {
-  return heroCombatPieces(props.classCode, props.appearance)
+  return heroCombatPieces(props.classCode, props.appearance, heroGear(props.equipment))
     .sort((a, b) => EAST_ORDER.indexOf(a.slot) - EAST_ORDER.indexOf(b.slot))
     .map(({ slot, piece }) => heroSheetUrl(PAGE, slot, piece));
 });
+
+const jewels = computed(() => heroJewels(props.equipment));
 
 const pose = computed(() => {
   if (props.stance === "strike") return POSES.strike;
@@ -139,21 +148,30 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <canvas
-    ref="canvas"
-    class="combat-hero-sprite"
-    :width="CELL"
-    :height="CELL"
-    :role="label ? 'img' : undefined"
-    :aria-label="label || undefined"
-    :aria-hidden="label ? undefined : 'true'"
-    data-testid="combat-hero-sprite"
-  />
+  <span class="combat-hero-sprite">
+    <canvas
+      ref="canvas"
+      :width="CELL"
+      :height="CELL"
+      :role="label ? 'img' : undefined"
+      :aria-label="label || undefined"
+      :aria-hidden="label ? undefined : 'true'"
+      data-testid="combat-hero-sprite"
+    />
+    <HeroJewels :tones="jewels" />
+  </span>
 </template>
 
 <style scoped>
-.combat-hero-sprite {
+:where(.combat-hero-sprite) {
   display: block;
+  position: relative;
   image-rendering: pixelated;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 </style>

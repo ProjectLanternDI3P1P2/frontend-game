@@ -189,6 +189,7 @@ function toCombatant(fighter: CombatFighterWire): Combatant {
       kind: fighter.visual.kind,
       classCode: fighter.visual.classCode,
       appearance,
+      equipment: fighter.visual.equipment,
       spriteKey: fighter.visual.spriteKey,
       isBoss: fighter.visual.isBoss,
     },

@@ -19,7 +19,7 @@ defineProps<{
   unconfirmedDrinks: InventoryItem[];
   gauges: HeroGaugeLevels | null;
 }>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; equipmentChanged: [] }>();
 
 const content = ref<HTMLElement | null>(null);
 useDialogFocus(content);
@@ -44,6 +44,7 @@ useDialogFocus(content);
         :drink="drink"
         :unconfirmed-drinks="unconfirmedDrinks"
         :gauges="gauges"
+        @equipment-changed="emit('equipmentChanged')"
       />
     </div>
     <template #footer>
