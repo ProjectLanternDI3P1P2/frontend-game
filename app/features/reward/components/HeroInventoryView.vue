@@ -94,7 +94,7 @@ watch(
     status.value === InventoryLoadStatus.READY
       ? equipped.value
           .map(({ id }) => id)
-          .sort()
+          .sort((first, second) => first.localeCompare(second))
           .join(",")
       : status.value === InventoryLoadStatus.EMPTY
         ? ""

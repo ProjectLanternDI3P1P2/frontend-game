@@ -106,5 +106,5 @@ export function heroJewels(
         ? "mythic"
         : JEWEL_TONES[rarityRank(rarity)]!,
     )
-    .sort();
+    .sort((first, second) => first.localeCompare(second));
 }

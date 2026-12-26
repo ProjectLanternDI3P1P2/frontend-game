@@ -90,7 +90,7 @@ const memberIds = computed(() =>
   session.value?.state === "Lobby"
     ? session.value.members
         .map(({ id }) => id)
-        .sort()
+        .sort((first, second) => first.localeCompare(second))
         .join(",")
     : "",
 );
