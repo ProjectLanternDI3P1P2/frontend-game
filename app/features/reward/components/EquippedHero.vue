@@ -53,7 +53,7 @@ const jewels = computed(() => heroJewels(props.equipped));
 </template>
 
 <style scoped lang="scss">
-.equipped-hero {
+:where(.equipped-hero) {
   position: relative;
 }
 </style>

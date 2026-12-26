@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { HeroAppearance } from "../appearance";
-import { heroGear, type EquipmentLook } from "../equipmentLook";
+import { heroGear, heroJewels, type EquipmentLook } from "../equipmentLook";
 import type { HeroClassCode } from "../types";
+import HeroJewels from "./HeroJewels.vue";
 import HeroSprite from "./HeroSprite.vue";
 
 /**
@@ -26,6 +27,7 @@ withDefaults(
       :appearance="appearance"
       :gear="heroGear(equipment)"
     />
+    <HeroJewels :tones="heroJewels(equipment)" cropped />
     <span class="visually-hidden">{{ label }}</span>
   </span>
 </template>
@@ -33,6 +35,7 @@ withDefaults(
 <style scoped lang="scss">
 .hero-portrait {
   display: grid;
+  position: relative;
   width: 3.25rem;
   height: 3.25rem;
   place-items: center;

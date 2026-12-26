@@ -163,7 +163,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.combat-hero-sprite {
+:where(.combat-hero-sprite) {
   display: block;
   position: relative;
   image-rendering: pixelated;
