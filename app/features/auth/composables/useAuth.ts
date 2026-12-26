@@ -64,7 +64,7 @@ export const useAuth = () => {
     }
 
     await keycloak.logout({
-      redirectUri: keycloakRedirectUrl(window.location, config.app.baseURL, "/"),
+      redirectUri: new URL(config.public.publicSiteUrl, window.location.origin).href,
     });
   };
 
