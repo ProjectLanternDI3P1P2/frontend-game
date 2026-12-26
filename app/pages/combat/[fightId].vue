@@ -277,8 +277,7 @@ onMounted(() => combat.start());
 </template>
 
 <style scoped lang="scss">
-// The HUD of the fight in the look of the dungeon's and the menus': night panels in notched
-// pixel frames over the scene, the commands at the bottom, the outcome as a dialog.
+/* In-game HUD panels, bottom commands and the outcome dialog. */
 %hud-panel {
   background-color: color-mix(in srgb, var(--color-surface-base) 90%, transparent);
   box-shadow: var(--frame-strong), var(--shadow-md);
@@ -361,7 +360,7 @@ onMounted(() => combat.start());
     margin-inline-start: auto;
   }
 
-  // Two square keys: the icon alone, the name for assistive technology and the tooltip.
+  /* The keys show icons and retain labels for tooltips and assistive technology. */
   &__motion,
   &__toggles &__sound {
     display: inline-grid;
@@ -386,12 +385,12 @@ onMounted(() => combat.start());
     }
   }
 
-  // Pressed means muted for the sound, but full animations for the motion key.
+  /* Pressed means muted for the sound and full animations for the motion key. */
   &__toggles &__sound[aria-pressed="false"] {
     color: var(--color-text-primary);
   }
 
-  // The label boxes leave the flow: only the icon is laid out, centred in its key.
+  /* Center the visible icon independently of its label. */
   &__toggle-label,
   &__toggles :deep(.ui-button__label) {
     position: absolute;
@@ -402,7 +401,7 @@ onMounted(() => combat.start());
     white-space: nowrap;
   }
 
-  // Top right on a desktop; under the HUD on a phone, scrolling if the party is large.
+  /* Top right on desktop, below the HUD on mobile. Large parties can scroll. */
   &__turns {
     position: absolute;
     z-index: var(--z-overlay);
@@ -462,7 +461,7 @@ onMounted(() => combat.start());
     background: rgb(16 13 20 / 68%);
   }
 
-  // The dialog of the menus (UiModal): a raised night panel in the strong pixel frame.
+  /* Match the raised panel and frame of UiModal. */
   &__outcome-card {
     display: grid;
     gap: var(--space-4);
@@ -531,7 +530,7 @@ onMounted(() => combat.start());
     }
   }
 
-  // The primary pixel key of the menus.
+  /* Match the primary button used in menus. */
   &__continue {
     display: inline-flex;
     align-items: center;
