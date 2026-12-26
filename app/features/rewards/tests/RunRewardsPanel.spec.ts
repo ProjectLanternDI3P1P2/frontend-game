@@ -48,7 +48,7 @@ describe("RunRewardsPanel", () => {
     );
     const wrapper = mountPanel();
     await flushPromises();
-    expect(wrapper.get('[role="alert"]').text()).toBe("Récompenses indisponibles");
+    expect(wrapper.get('[role="alert"]').text()).toBe("Rewards unavailable.");
     expect(wrapper.text()).not.toContain("Private server detail");
     expect(wrapper.find("button").exists()).toBe(false);
   });
@@ -69,7 +69,7 @@ describe("RunRewardsPanel", () => {
     const wrapper = mountPanel();
     await flushPromises();
     expect(wrapper.get('[role="alert"]').text()).toBe(
-      "Impossible de vérifier votre participation pour le moment.",
+      "Could not verify your participation right now.",
     );
     expect(wrapper.text()).not.toContain("Private server detail");
     await wrapper.get("button").trigger("click");
@@ -117,12 +117,10 @@ describe("RunRewardsPanel", () => {
       });
     const wrapper = mountPanel();
     await flushPromises();
-    expect(wrapper.get('[role="alert"]').text()).toBe(
-      "Impossible de charger les récompenses.",
-    );
+    expect(wrapper.get('[role="alert"]').text()).toBe("Could not load the rewards.");
     expect(wrapper.text()).not.toContain("Private server detail");
     const retry = wrapper.get("button");
-    expect(retry.text()).toBe("Réessayer");
+    expect(retry.text()).toBe("Retry");
     await retry.trigger("click");
     await flushPromises();
     expect(getRunRewards).toHaveBeenCalledTimes(2);

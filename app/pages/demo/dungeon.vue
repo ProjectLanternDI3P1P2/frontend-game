@@ -62,7 +62,7 @@ import {
 } from "~/features/dungeon/tiles/tileset";
 import { PanelHeadingLevel } from "~/shared/ui/ui.types";
 
-useHead({ title: "Dungeon assets · UI kit" });
+useHead({ title: "Dungeon assets (UI kit)" });
 
 const ATLASES: Record<Theme, string> = { violet: atlasVioletSrc, stone: atlasStoneSrc };
 const KITS: Record<Theme, string> = { violet: kitVioletSrc, stone: kitStoneSrc };
@@ -257,7 +257,7 @@ v-for="mob in MOBS" :key="mob.label" v-bind="ANIMATED_SHEETS[mob.sprite.sheet]"
 
     <UiPanel title="Walls" :heading-level="PanelHeadingLevel.TWO">
       <section v-for="group in FACE_GROUPS" :key="group.height" class="demo-page__group">
-        <h3>Faces · {{ group.height }}</h3>
+        <h3>Faces ({{ group.height }})</h3>
         <div class="demo-page__grid">
           <DungeonSpriteSwatch
 v-for="face in group.sprites" :key="face.label" v-bind="atlas" :sprite="face.sprite"
@@ -265,7 +265,7 @@ v-for="face in group.sprites" :key="face.label" v-bind="atlas" :sprite="face.spr
         </div>
       </section>
       <section class="demo-page__group">
-        <h3>Wall tops · {{ RIMS.length }} arrangements</h3>
+        <h3>Wall tops ({{ RIMS.length }} arrangements)</h3>
         <p class="demo-page__hint">Keyed by the sides N E S W, then the corners NE SE SW NW.</p>
         <div class="demo-page__grid demo-page__grid--dense">
           <DungeonSpriteSwatch
@@ -324,7 +324,7 @@ v-for="tomb in TOMB_SPRITES" :key="tomb.label" :src="PROPS_SRC" :sheet="SHEETS.p
         </div>
       </section>
       <section v-for="group in OBSTACLE_GROUPS" :key="group.room" class="demo-page__group">
-        <h3>Obstacles · {{ group.room }} room</h3>
+        <h3>Obstacles ({{ group.room }} room)</h3>
         <div class="demo-page__grid">
           <DungeonSpriteSwatch
 v-for="(prop, i) in group.props" :key="i" :src="sheetSrc(prop.sheet)"

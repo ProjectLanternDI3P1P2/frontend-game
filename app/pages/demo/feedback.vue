@@ -6,7 +6,7 @@ import {
   NoticeTone,
   PanelHeadingLevel,
 } from "~/shared/ui/ui.types";
-useHead({ title: "Feedback · UI kit" });
+useHead({ title: "Feedback (UI kit)" });
 const activeTab = ref("overview");
 const modalOpen = ref(false);
 const questAccepted = ref(false);

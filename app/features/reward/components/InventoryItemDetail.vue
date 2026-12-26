@@ -117,8 +117,8 @@ function onConfirmRemoval() {
       <strong class="inventory-item__name">{{ item.name }}</strong>
       <span class="inventory-item__meta">
         <span class="inventory-item__rarity">{{ item.rarity }}</span>
-        · {{ item.type.toLowerCase().replaceAll("_", " ") }}
-        <template v-if="isConsumable"> · ×{{ item.quantity }}</template>
+        ({{ item.type.toLowerCase().replaceAll("_", " ") }})
+        <template v-if="isConsumable"> ×{{ item.quantity }}</template>
       </span>
       <p v-if="item.description" class="inventory-item__description">
         {{ item.description }}

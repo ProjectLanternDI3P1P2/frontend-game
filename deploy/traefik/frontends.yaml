@@ -10,7 +10,7 @@ http:
       service: keycloak
     keycloak-public:
       entryPoints: [public]
-      rule: PathPrefix(`/auth`)
+      rule: PathPrefix(`/auth/`) && !Path(`/auth/`)
       priority: 100
       middlewares: [strip-keycloak-prefix]
       service: keycloak

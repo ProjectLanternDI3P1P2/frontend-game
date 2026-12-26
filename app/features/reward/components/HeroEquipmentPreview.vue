@@ -40,7 +40,7 @@ watch(equipped, (items) => emit("equipped", items));
           <span>
             {{ item.equippedSlots?.map((slot) => slotLabel(slot.name)).join(" + ") }}
             <em v-if="item.stats?.length">{{
-              item.stats.map(statLabel).join(" · ")
+              item.stats.map(statLabel).join(", ")
             }}</em>
           </span>
         </div>
