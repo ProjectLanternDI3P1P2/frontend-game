@@ -50,7 +50,7 @@ import type {
   EnemyKindName,
   MobState,
   Position,
-  RunHeroAppearanceResponse,
+  RunHeroResponse,
 } from "../types";
 import { successFeedback } from "~/features/reward/inventoryRules";
 import {
@@ -819,14 +819,14 @@ export function useDungeonExplorer(
    *
    * The hero is the one of the connected player; the party's first when none is known.
    */
-  async function loadHeroAppearance(): Promise<void> {
+  async function loadHeroAppearance(report = true): Promise<void> {
     heroAppearanceAbortController?.abort();
     const controller = new AbortController();
     heroAppearanceAbortController = controller;
     const timeout = setTimeout(() => controller.abort(), HERO_APPEARANCE_TIMEOUT_MS);
     const startedAt = performance.now();
 
-    let chosen: RunHeroAppearanceResponse | null = null;
+    let partyHero: RunHeroResponse | undefined;
     let source: HeroAppearanceReport["source"];
     try {
       const { heroes } = await fetchRunHeroes(runId, controller.signal);
@@ -835,18 +835,19 @@ export function useDungeonExplorer(
       looks.value = new Map(
         (heroes ?? []).map((member) => [
           member.heroId,
-          heroAppearanceFromPlayer(member.appearance),
+          heroAppearanceFromPlayer(member.appearance, member.equipment),
         ]),
       );
-      const partyHero =
+      partyHero =
         heroes?.find((candidate) => ids.includes(candidate.heroId)) ?? heroes?.[0];
       if (!partyHero) {
         source = "no-hero";
       } else if (partyHero.isDefaultAppearance) {
         source = "player-default";
       } else {
-        chosen = partyHero.appearance ?? null;
-        source = isKnownPlayerAppearance(chosen) ? "chosen" : "unrecognized";
+        source = isKnownPlayerAppearance(partyHero.appearance)
+          ? "chosen"
+          : "unrecognized";
       }
     } catch {
       source = "unavailable";
@@ -856,12 +857,19 @@ export function useDungeonExplorer(
 
     // Left the page, or a newer load started: this answer is stale.
     if (disposed || controller !== heroAppearanceAbortController) return;
-    appearance.value = heroAppearanceFromPlayer(chosen);
+    if (source !== "unavailable" || appearanceSource.value === "pending") {
+      appearance.value = heroAppearanceFromPlayer(
+        partyHero?.appearance,
+        partyHero?.equipment,
+      );
+    }
     appearanceSource.value = source;
-    options.onHeroAppearance?.({
-      source,
-      durationMs: Math.round(performance.now() - startedAt),
-    });
+    if (report) {
+      options.onHeroAppearance?.({
+        source,
+        durationMs: Math.round(performance.now() - startedAt),
+      });
+    }
   }
 
   /** Invalidates in-flight responses when this explorer leaves the page. */
@@ -991,6 +999,7 @@ export function useDungeonExplorer(
     teammates,
     appearance,
     appearanceSource,
+    loadHeroAppearance,
     status,
     errorMessage,
     announcement,

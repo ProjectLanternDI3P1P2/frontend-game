@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import type { HeroProgress, HeroSummary } from "../types";
 import DungeonHall from "~/components/DungeonHall.vue";
-import HeroSprite from "./HeroSprite.vue";
+import EquippedHero from "~/features/reward/components/EquippedHero.vue";
+import type { InventoryItem } from "~/features/reward/types";
 import HeroXpBar from "./HeroXpBar.vue";
 import NewGamePlusBadge from "./NewGamePlusBadge.vue";
 import { newGamePlusLabel } from "../utils/newGamePlus";
 
 const props = defineProps<{
   hero: HeroSummary;
+  equipped?: InventoryItem[];
   progress?: HeroProgress;
   selected?: boolean;
   to: string;
@@ -51,9 +53,11 @@ const createdAt = computed(() => {
     :aria-label="label"
   >
     <DungeonHall class="hero-collection-card__portrait">
-      <HeroSprite
+      <EquippedHero
         :class-code="hero.classCode"
         :appearance="hero.appearance"
+        :equipped="equipped"
+        :animated="false"
         :scale="3"
         :label="`${hero.name} portrait`"
       />

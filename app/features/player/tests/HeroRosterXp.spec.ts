@@ -20,6 +20,12 @@ vi.mock("../api/heroProgressApi", () => ({
   useHeroProgressApi: () => ({ getProgress }),
 }));
 
+vi.mock("~/features/reward/api/inventoryApi", () => ({
+  useInventoryApi: () => ({
+    getInventory: async (heroId: string) => ({ heroId, items: [], consumables: [] }),
+  }),
+}));
+
 async function showRoster() {
   const page = mount(HeroRoster, {
     global: {

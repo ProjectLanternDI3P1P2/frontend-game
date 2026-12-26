@@ -7,7 +7,8 @@ import {
 } from "~/features/player/api/playerHub";
 import ActiveSessionNotice from "~/features/player/components/ActiveSessionNotice.vue";
 import DungeonHall from "~/components/DungeonHall.vue";
-import HeroSprite from "~/features/player/components/HeroSprite.vue";
+import EquippedHero from "~/features/reward/components/EquippedHero.vue";
+import { shallowRef } from "vue";
 import HeroSelectionModal from "~/features/player/components/HeroSelectionModal.vue";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
@@ -15,7 +16,11 @@ import {
   runningDungeonPath,
   useActiveSessionResume,
 } from "~/features/player/composables/useActiveSessionResume";
-import type { GameSessionSnapshot, HeroSummary } from "~/features/player/types";
+import type {
+  GameSessionSnapshot,
+  HeroSummary,
+  SessionHero,
+} from "~/features/player/types";
 import {
   CLOSED_LOBBY_REDIRECT_SECONDS,
   endedSessionSummary,
@@ -75,9 +80,38 @@ async function toggleReady(): Promise<void> {
     togglingReady.value = false;
   }
 }
-/** The session carries no look: it comes from the player's own heroes. */
-const appearanceOf = (heroId: string) =>
-  heroes.value.find((hero) => hero.id === heroId)?.appearance;
+const equipment = shallowRef<Record<string, SessionHero["equipment"]>>({});
+function rememberEquipment(snapshot: GameSessionSnapshot): void {
+  equipment.value = Object.fromEntries(
+    snapshot.members.map((member) => [member.id, member.equipment]),
+  );
+}
+const memberIds = computed(() =>
+  session.value?.state === "Lobby"
+    ? session.value.members
+        .map(({ id }) => id)
+        .sort()
+        .join(",")
+    : "",
+);
+
+watch(memberIds, async (ids, _, onCleanup) => {
+  if (!ids || !hub || ids.split(",").every((id) => Object.hasOwn(equipment.value, id)))
+    return;
+  let active = true;
+  onCleanup(() => {
+    active = false;
+  });
+  try {
+    const snapshot = await hub.getSessionSnapshot(sessionId.value, true);
+    if (active) rememberEquipment(snapshot);
+  } catch {
+    // The party can keep using the lobby when cosmetic data is unavailable.
+  }
+});
+
+const appearanceOf = (member: SessionHero) =>
+  member.appearance ?? heroes.value.find(({ id }) => id === member.id)?.appearance;
 const lobbyCode = computed(
   () => session.value?.inviteCode ?? sessionId.value.slice(0, 8).toUpperCase(),
 );
@@ -127,9 +161,10 @@ async function load(): Promise<void> {
     );
     stopReconnect ??= hub.onReconnected(() => void load());
     const [snapshot, playerHeroes] = await Promise.all([
-      hub.getSessionSnapshot(sessionId.value),
+      hub.getSessionSnapshot(sessionId.value, true),
       usePlayerApi().listHeroes(playerId.value),
     ]);
+    rememberEquipment(snapshot);
     session.value = snapshot;
     heroes.value = playerHeroes;
   } catch (cause) {
@@ -274,11 +309,12 @@ onBeforeUnmount(() => {
           <div class="lobby-page__roster">
             <DungeonHall class="lobby-page__hall" torches>
               <div class="lobby-page__party">
-                <HeroSprite
+                <EquippedHero
                   v-for="member in session.members"
                   :key="member.id"
                   :class-code="member.classCode"
-                  :appearance="appearanceOf(member.id)"
+                  :appearance="appearanceOf(member)"
+                  :equipped="equipment[member.id] ?? undefined"
                   :scale="5"
                   animated
                   :label="`${member.name} portrait`"

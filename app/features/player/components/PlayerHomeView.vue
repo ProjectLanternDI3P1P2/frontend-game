@@ -6,12 +6,14 @@ import { PlayerHubClient, playerHubUrl } from "../api/playerHub";
 import { useQuickRun } from "../composables/useQuickRun";
 import { HERO_ROSTER_CAPACITY, type HeroSummary } from "../types";
 import { findSelectedHeroId } from "../utils/selectedHero";
-import HeroSprite from "./HeroSprite.vue";
+import EquippedHero from "~/features/reward/components/EquippedHero.vue";
+import { useHeroEquipment } from "~/features/reward/composables/useHeroEquipment";
 import NewGamePlusBadge from "./NewGamePlusBadge.vue";
 
 const playerId = ref("me");
 const heroesPath = `/players/${playerId.value}/heroes`;
 const heroes = ref<HeroSummary[]>([]);
+const equipped = useHeroEquipment(() => heroes.value.map(({ id }) => id));
 const shownId = ref<string | null>(null);
 const loading = ref(true);
 const error = ref("");
@@ -66,12 +68,13 @@ onBeforeUnmount(() => void hub?.disconnect());
 <template>
   <div class="player-home">
     <DungeonHall class="player-home__hall" torches>
-      <HeroSprite
+      <EquippedHero
         v-if="shown"
         :key="shown.id"
         class="player-home__hero"
         :class-code="shown.classCode"
         :appearance="shown.appearance"
+        :equipped="equipped[shown.id]"
         :scale="6"
         animated
         :label="`${shown.name}, ${shown.classCode}`"
@@ -127,9 +130,11 @@ onBeforeUnmount(() => void hub?.disconnect());
             :aria-pressed="hero.id === shown?.id"
             @click="choose(hero)"
           >
-            <HeroSprite
+            <EquippedHero
               :class-code="hero.classCode"
               :appearance="hero.appearance"
+              :equipped="equipped[hero.id]"
+              :animated="false"
               :scale="2"
             />
             <span class="player-home__pick-copy">

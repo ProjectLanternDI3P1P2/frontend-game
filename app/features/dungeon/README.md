@@ -201,14 +201,10 @@ and the off hand pass in front of or behind the body with the facing, as the
 art's layer order guides say. Headwear hides the hair, which would stick out
 of it.
 
-It is the hero the fights draw (`heroAppearanceFromPlayer`): the gender, skin and hair the
-player chose in Player's hero editor, and the headwear, outfit, weapon and shield
-of its class. Both screens take their pieces from `heroCombatPieces`
-(`features/player/appearance.ts`), so changing what a hero wears or holds there
-changes both. The class and the look are read through Dungeon (`fetchRunHeroes`,
-which asks Player for the snapshot Combat uses) when the run loads. All three
-classes fight one-handed for now: the bow and polearm pages are only shown in the
-asset demo.
+Dungeon reads the chosen appearance from Player and the current equipment from Rewards for every
+hero in the party. Combat and the dungeon both turn these fields into sprite layers with
+`heroCombatPieces`. The dungeon refreshes after an equipment change in its inventory and checks
+for party updates every 15 seconds while the page is visible.
 
 The look is cosmetic, so it never holds the run back:
 
@@ -222,11 +218,10 @@ The look is cosmetic, so it never holds the run back:
 
 The look is read alongside the run, so the hero shows with it from the first
 frame; it may delay that frame by 3 s at most (`HERO_APPEARANCE_TIMEOUT_MS`).
-Each load sends a `custom-timing` telemetry event `dungeon.hero-appearance`
+The initial load sends a `custom-timing` telemetry event `dungeon.hero-appearance`
 (ADR-FE-013) with the duration and the row above as its `rating`: the share of
 loads not drawn as `chosen` tells a Player or Dungeon degradation apart from a
-client one. Solo only: the hero is the party's only one; multiplayer will match
-each hero by its id.
+client one. Each party member is matched by hero ID.
 
 Other characters come from the objects sheet: items are chests, chosen by
 the element's id, and traps spikes. Every enemy, the boss included (twice the

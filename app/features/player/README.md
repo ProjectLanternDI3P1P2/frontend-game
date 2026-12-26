@@ -104,3 +104,13 @@ notice that resumes that session (lobby page, or the dungeon once the run has st
 
 This client contract ships with the backend pull request that adds the delete
 endpoint: merge both together.
+
+### Public leaderboard portraits
+
+The leaderboard vendors the pure rules from `heroLook.ts` and `equipmentLook.ts` alongside a
+cropped atlas of the existing sprites. After changing one of those files or the armed sprite sheets,
+regenerate the public assets from the game checkout with Pillow installed.
+
+```sh
+python3 scripts/hero-portraits/sync.py ../frontend-public
+```

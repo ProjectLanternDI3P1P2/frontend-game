@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { HeroAppearance } from "../appearance";
+import { heroGear, type EquipmentLook } from "../equipmentLook";
 import type { HeroClassCode } from "../types";
 import HeroSprite from "./HeroSprite.vue";
 
@@ -12,14 +13,19 @@ withDefaults(
     classCode: HeroClassCode;
     appearance?: Partial<HeroAppearance> | null;
     label?: string;
+    equipment?: readonly EquipmentLook[];
   }>(),
-  { appearance: null, label: "Hero portrait" },
+  { appearance: null, equipment: undefined, label: "Hero portrait" },
 );
 </script>
 
 <template>
   <span class="hero-portrait" :class="`hero-portrait--${classCode}`">
-    <HeroSprite :class-code="classCode" :appearance="appearance" />
+    <HeroSprite
+      :class-code="classCode"
+      :appearance="appearance"
+      :gear="heroGear(equipment)"
+    />
     <span class="visually-hidden">{{ label }}</span>
   </span>
 </template>

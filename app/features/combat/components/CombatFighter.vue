@@ -44,6 +44,7 @@ const playerLook = computed(() =>
     ? {
         classCode: (props.combatant.visual?.classCode || null) as HeroClassCode | null,
         appearance: props.combatant.visual?.appearance ?? null,
+        equipment: props.combatant.visual?.equipment,
       }
     : null,
 );
@@ -146,6 +147,7 @@ const style = computed(() => {
         class="combat-fighter__player-sprite"
         :class-code="playerLook.classCode"
         :appearance="playerLook.appearance"
+        :equipment="playerLook.equipment"
         :stance="stance"
         :label="combatant.name"
       />

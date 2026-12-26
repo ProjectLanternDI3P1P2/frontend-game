@@ -8,7 +8,8 @@ import {
 } from "~/features/player/api/playerHub";
 import ActiveSessionNotice from "~/features/player/components/ActiveSessionNotice.vue";
 import DungeonHall from "~/components/DungeonHall.vue";
-import HeroSprite from "~/features/player/components/HeroSprite.vue";
+import EquippedHero from "~/features/reward/components/EquippedHero.vue";
+import { useHeroEquipment } from "~/features/reward/composables/useHeroEquipment";
 import HeroSelectionModal from "~/features/player/components/HeroSelectionModal.vue";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import { useActiveSessionResume } from "~/features/player/composables/useActiveSessionResume";
@@ -50,6 +51,9 @@ const { activeSessionId, resuming, resumeError, capture, clear, resume } =
   });
 const selectedHero = computed(
   () => heroes.value.find((hero) => hero.id === selectedId.value) ?? null,
+);
+const equipped = useHeroEquipment(() =>
+  selectedHero.value ? [selectedHero.value.id] : [],
 );
 const isJoinScreen = computed(() => route.path === "/players/play");
 const replaySeedInvalid = computed(() => seedError(replaySeed.value));
@@ -175,10 +179,11 @@ onBeforeUnmount(() => void hub?.disconnect());
       <div v-else class="join-game__layout">
         <aside class="join-game__hero" aria-label="Selected hero">
           <DungeonHall class="join-game__hall" torches>
-            <HeroSprite
+            <EquippedHero
               v-if="selectedHero"
               :class-code="selectedHero.classCode"
               :appearance="selectedHero.appearance"
+              :equipped="equipped[selectedHero.id]"
               :scale="5"
               animated
               :label="`${selectedHero.name} portrait`"

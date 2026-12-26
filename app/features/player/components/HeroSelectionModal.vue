@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ModalSize } from "~/shared/ui/UiModal.vue";
+import { useHeroEquipment } from "~/features/reward/composables/useHeroEquipment";
 import HeroPortraitPlaceholder from "./HeroPortraitPlaceholder.vue";
 import NewGamePlusBadge from "./NewGamePlusBadge.vue";
 import type { HeroSummary } from "../types";
@@ -14,6 +15,9 @@ const props = withDefaults(
   { busy: false },
 );
 
+const equipped = useHeroEquipment(() =>
+  props.modelValue ? props.heroes.map(({ id }) => id) : [],
+);
 const emit = defineEmits<{
   "update:modelValue": [value: boolean];
   select: [hero: HeroSummary];
@@ -51,6 +55,7 @@ function choose(hero: HeroSummary): void {
         <HeroPortraitPlaceholder
           :class-code="hero.classCode"
           :appearance="hero.appearance"
+          :equipment="equipped[hero.id]"
           :label="`${hero.name} portrait`"
         />
         <span>

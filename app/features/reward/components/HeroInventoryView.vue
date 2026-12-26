@@ -4,7 +4,7 @@
  * the bag as a grid of squares, and the item picked in it.
  * Data and actions come through `useHeroInventory`, which goes through `api/`.
  */
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import DungeonHall from "~/components/DungeonHall.vue";
 import type { HeroSheet } from "~/features/player/types";
 import UiButton from "~/shared/ui/UiButton.vue";
@@ -45,6 +45,8 @@ const props = defineProps<{
   /** The hero's gauges during a run: a potion that would do nothing is shown blocked. */
   gauges?: HeroGaugeLevels | null;
 }>();
+
+const emit = defineEmits<{ equipmentChanged: [] }>();
 
 const {
   status,
@@ -87,6 +89,22 @@ const isEmpty = computed(
 );
 
 const equipped = computed(() => items.value.filter((item) => item.isEquipped));
+watch(
+  () =>
+    status.value === InventoryLoadStatus.READY
+      ? equipped.value
+          .map(({ id }) => id)
+          .sort()
+          .join(",")
+      : status.value === InventoryLoadStatus.EMPTY
+        ? ""
+        : undefined,
+  (current, previous) => {
+    if (current !== undefined && previous !== undefined && current !== previous) {
+      emit("equipmentChanged");
+    }
+  },
+);
 const equipment = computed(() =>
   EQUIPMENT_SLOTS.map((slot) => ({
     ...slot,
@@ -239,7 +257,12 @@ function act(item: InventoryItem) {
             <EquippedHero
               :class-code="hero?.classCode"
               :appearance="hero?.appearance"
-              :equipped="equipped"
+              :equipped="
+                status === InventoryLoadStatus.READY ||
+                status === InventoryLoadStatus.EMPTY
+                  ? equipped
+                  : undefined
+              "
               :label="`${hero?.name ?? 'The hero'}, wearing the equipment below`"
             >
               <HeroEffect v-if="effectKey" :key="effectKey" />

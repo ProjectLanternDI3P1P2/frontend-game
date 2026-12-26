@@ -21,6 +21,12 @@ import {
   type HeroSlot,
   type HeroStyles,
 } from "~/features/player/appearance";
+import {
+  heroGear,
+  heroJewels,
+  type EquipmentLook,
+  type JewelTone,
+} from "~/features/player/equipmentLook";
 import type { HeroClassCode } from "~/features/player/types";
 import type { Direction } from "../types";
 import type { AnimatedSprite } from "./sprites";
@@ -62,13 +68,14 @@ export const HERO_WARDROBES: Record<HeroStance, HeroWardrobe> = {
 export interface HeroAppearance {
   /** Its fighting style: the page it is drawn from. */
   stance: HeroStance;
+  jewels?: JewelTone[];
   body: HeroPiece;
   outfit: HeroPiece;
   /** Bald when null. */
   hair: HeroPiece | null;
   /** Bare-headed when null. */
   hat: HeroPiece | null;
-  weapon: HeroPiece;
+  weapon: HeroPiece | null;
   /** A shield, or a quiver with a bow; null when the off hand is free. */
   shield: HeroPiece | null;
 }
@@ -87,21 +94,25 @@ interface ReceivedLook extends Partial<Record<keyof PlayerHeroAppearance, unknow
  */
 export function heroAppearanceFromPlayer(
   chosen: ReceivedLook | null | undefined,
+  equipment?: readonly EquipmentLook[] | null,
 ): HeroAppearance {
   const pieces = heroCombatPieces(
     chosen?.classCode as HeroClassCode | undefined,
     chosen as Partial<PlayerHeroAppearance> | null,
+    heroGear(equipment),
   );
   const pieceOf = (slot: HeroSlot) =>
     pieces.find((layer) => layer.slot === slot)?.piece ?? null;
+  const jewels = heroJewels(equipment);
   return {
     stance: "pONE2",
-    // Every hero has a body, an outfit and a weapon.
+    ...(jewels.length ? { jewels } : {}),
+    // Every hero has a body and an outfit.
     body: pieceOf("body")!,
     outfit: pieceOf("outfit")!,
     hair: pieceOf("hair"),
     hat: pieceOf("hat"),
-    weapon: pieceOf("weapon")!,
+    weapon: pieceOf("weapon"),
     shield: pieceOf("shield"),
   };
 }

@@ -94,9 +94,9 @@ not send shows nothing.
 - `HeroInventoryView.vue` lays the bag out in squares (`ItemSlot.vue`), one per unit of
   capacity: the potions apart, and vials with the items, as Reward counts them. A worn item
   moves to the hero's slots and leaves a faint drawing in the square it still takes.
-- `itemLooks.ts` decides what an item looks like, from its type, name and rarity: its icon,
-  and the piece of the art it puts on the hero (`EquippedHero.vue`, on the hero sheet and
-  here). Rings and amulets glint. The dungeon and the fights do not draw this equipment.
+- `player/equipmentLook.ts` maps each worn item to sprite pieces from its type, name, and rarity.
+  The inventory icons reuse those choices. Hero portraits, the dungeon, combat, and the public
+  leaderboard use the same equipment rules. Rings and amulets appear as colored glints.
 - `HeroEffect.vue` plays a burst on the hero once Reward has accepted a piece put on.
 - The icons are drawn by `scripts/item-icons/build.py` from the sheets the hero wears. To
   add one, draw it there, then give it its cell in `itemLooks.ts`.

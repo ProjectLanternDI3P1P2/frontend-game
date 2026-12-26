@@ -5,6 +5,7 @@ import HeroCollectionCard from "~/features/player/components/HeroCollectionCard.
 import HeroCreateTile from "~/features/player/components/HeroCreateTile.vue";
 import HeroPortraitPlaceholder from "~/features/player/components/HeroPortraitPlaceholder.vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
+import { useHeroEquipment } from "~/features/reward/composables/useHeroEquipment";
 import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
 import { findSelectedHeroId } from "~/features/player/utils/selectedHero";
 import { HERO_ROSTER_CAPACITY, type HeroSummary } from "~/features/player/types";
@@ -22,6 +23,7 @@ const EMPTY_STATE_PORTRAITS = [
 const route = useRoute();
 const playerId = computed(() => String(route.params.playerId));
 const heroes = ref<HeroSummary[]>([]);
+const equipped = useHeroEquipment(() => heroes.value.map(({ id }) => id));
 const selectedId = ref<string | null>(null);
 const { progress, refresh: refreshProgress } = useHeroProgress();
 const loading = ref(true);
@@ -110,6 +112,7 @@ onMounted(load);
           v-for="hero in heroes"
           :key="hero.id"
           :hero="hero"
+          :equipped="equipped[hero.id]"
           :progress="progress[hero.id]"
           :selected="hero.id === selectedId"
           :to="`/players/${encodeURIComponent(playerId)}/heroes/${hero.id}`"

@@ -14,6 +14,7 @@ cypress/results
 .DS_Store
 scripts/*
 !scripts/e2e/
+!scripts/hero-portraits/
 __pycache__/
 
 # Lighthouse CI reports (ADR-FE-019)

@@ -14,6 +14,7 @@ import {
   isKnownPlayerAppearance,
   type HeroAppearance,
 } from "../tiles/hero";
+import { heroGear } from "~/features/player/equipmentLook";
 import type { Direction } from "../types";
 
 const FACINGS: Direction[] = ["south", "north", "east", "west"];
@@ -53,6 +54,30 @@ describe("heroAppearanceFromPlayer", () => {
     const sheets = sheetsOf(appearance);
     expect(sheets.some((sheet) => sheet.includes("_0bas_humn_v07"))).toBe(true);
     expect(sheets.some((sheet) => sheet.includes("_4har_dap1_v12"))).toBe(true);
+  });
+
+  it("uses the current equipment in the same sprite layers as combat", () => {
+    const look = { classCode: "mage", skinTone: 8, hairStyle: "bald" } as const;
+    const items = [
+      { type: "ARMOR", name: "Rare armor", rarity: "rare" },
+      { type: "SHIELD", name: "Defender", rarity: "epic" },
+      { type: "SWORD", name: "Moonblade", rarity: "legendary" },
+      { type: "RING", name: "Band", rarity: "mythic" },
+    ];
+    const appearance = heroAppearanceFromPlayer(look, items);
+
+    expect(appearance.weapon).toEqual({ style: "sw01", variant: 5 });
+    expect(appearance.jewels).toEqual(["mythic"]);
+    expect(sheetsOf(appearance)).toEqual(
+      heroCombatPieces(look.classCode, look, heroGear(items)).map(({ slot, piece }) =>
+        fileOf(heroSheetUrl("pONE2", slot, piece)),
+      ),
+    );
+    expect(heroAppearanceFromPlayer(look, [])).toMatchObject({
+      outfit: { style: "undi", variant: 1 },
+      weapon: null,
+      shield: null,
+    });
   });
 
   it.each([

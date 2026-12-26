@@ -11,13 +11,20 @@ import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
 const props = defineProps<{ heroId: string }>();
 const emit = defineEmits<{
   /** What the hero wears, each time it is read. */
-  equipped: [items: InventoryItem[]];
+  equipped: [items: InventoryItem[] | undefined];
 }>();
 const { inventory, status, errorMessage, retry } = useHeroInventory(() => props.heroId);
 const equipped = computed(
   () => inventory.value?.items.filter((item) => item.isEquipped) ?? [],
 );
-watch(equipped, (items) => emit("equipped", items));
+watch([status, equipped], ([state, items]) =>
+  emit(
+    "equipped",
+    state === InventoryLoadStatus.READY || state === InventoryLoadStatus.EMPTY
+      ? items
+      : undefined,
+  ),
+);
 </script>
 
 <template>
