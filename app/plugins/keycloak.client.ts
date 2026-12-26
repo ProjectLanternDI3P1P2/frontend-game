@@ -1,6 +1,6 @@
 import Keycloak from "keycloak-js";
+import { isSignInPath, signInRoute } from "~/features/auth/authRedirect";
 import {
-  gameSignInRoute,
   requiresGameAuthentication,
   resolveGameSignInRedirect,
 } from "~/features/auth/gameAuthRoutes";
@@ -38,7 +38,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       authenticated.value = false;
       const route = router.currentRoute.value;
       if (requiresGameAuthentication(route.path)) {
-        void router.replace(gameSignInRoute(route.fullPath));
+        void router.replace(signInRoute(route.fullPath));
       }
     };
 
@@ -111,7 +111,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
           return;
 
         const route = router.currentRoute.value;
-        if (route.path === "/auth") {
+        if (isSignInPath(route.path)) {
           await router.replace(resolveGameSignInRedirect(route.query.redirect));
         }
       }),

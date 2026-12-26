@@ -3,7 +3,7 @@
  * owns a minimal hand-written client rather than a generated or shared one.
  * No access token is involved: every route consumed here is public.
  */
-import { gameSignInRoute } from "~/features/auth/gameAuthRoutes";
+import { isSignInPath, signInRoute } from "~/features/auth/authRedirect";
 import { createGatewayClient, type GatewayClient } from "~/shared/utils/gateway";
 
 let redirectingToAuthentication = false;
@@ -39,7 +39,7 @@ export function useGateway(): GatewayClient {
       if (
         !import.meta.client ||
         redirectingToAuthentication ||
-        router.currentRoute.value.path === "/auth"
+        isSignInPath(router.currentRoute.value.path)
       )
         return false;
 
@@ -57,7 +57,7 @@ export function useGateway(): GatewayClient {
       const redirect = router.currentRoute.value.fullPath;
       keycloak.clearToken();
       sessionStorage.removeItem("lantern.keycloak.tokens");
-      await router.replace(gameSignInRoute(redirect));
+      await router.replace(signInRoute(redirect));
       return false;
     },
   });

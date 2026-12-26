@@ -1,5 +1,5 @@
+import { isSignInPath, signInRoute } from "~/features/auth/authRedirect";
 import {
-  gameSignInRoute,
   requiresGameAuthentication,
   resolveGameSignInRedirect,
 } from "~/features/auth/gameAuthRoutes";
@@ -16,7 +16,7 @@ export default defineNuxtRouteMiddleware((to) => {
 
   const authenticated = useNuxtApp().$keycloak.value.authenticated === true;
 
-  if (to.path === "/auth") {
+  if (isSignInPath(to.path)) {
     if (authenticated) {
       return navigateTo(resolveGameSignInRedirect(to.query.redirect));
     }
@@ -25,6 +25,6 @@ export default defineNuxtRouteMiddleware((to) => {
   }
 
   if (requiresGameAuthentication(to.path) && !authenticated) {
-    return navigateTo(gameSignInRoute(to.fullPath));
+    return navigateTo(signInRoute(to.fullPath));
   }
 });
