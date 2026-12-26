@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 // is a parsing hazard on both sides, and building it needed a backslash regex
 // that broke the parser reading this very file.
 const stylesDir = fileURLToPath(new URL("./app/assets/styles", import.meta.url));
+const devGateway = process.env.LANTERN_DEV_GATEWAY_URL?.replace(/\/+$/, "");
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   devtools: { enabled: true },
@@ -48,6 +49,13 @@ export default defineNuxtConfig({
   },
 
   nitro: {
+    // Let local worktrees share the same Gateway without adding browser CORS origins.
+    devProxy: devGateway
+      ? {
+          "/api": { target: `${devGateway}/api`, changeOrigin: true },
+          "/hubs": { target: `${devGateway}/hubs`, changeOrigin: true, ws: true },
+        }
+      : {},
     // Serve compressed client bundles from the Node image, including without a reverse proxy.
     compressPublicAssets: { gzip: true, brotli: false },
     debug: false,
