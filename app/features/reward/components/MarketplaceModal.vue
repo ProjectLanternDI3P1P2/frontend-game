@@ -86,8 +86,9 @@ useDialogFocus(content);
             >
               <div>
                 <h3>{{ item.itemName }}</h3>
-                <span class="marketplace__rarity">{{ item.rarity }}</span> ·
-                {{ item.category }}
+                <span class="marketplace__rarity">{{ item.rarity }}</span> ({{
+                  item.category
+                }})
               </div>
               <dl>
                 <div>

@@ -34,9 +34,9 @@ async function load() {
     hero.value = loadedHero;
     heroCount.value = heroes.length;
     success(
-      `${loadedHero.name} · ${
+      `${loadedHero.name} (${
         loadedHero.classCode.charAt(0).toUpperCase() + loadedHero.classCode.slice(1)
-      } — hero_${loadedHero.id.slice(0, 8)}`,
+      }) — hero_${loadedHero.id.slice(0, 8)}`,
       { title: "Hero created" },
     );
   } catch (cause) {

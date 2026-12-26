@@ -24,7 +24,7 @@ defineEmits<{ "update:modelValue": [value: boolean] }>();
       :disabled="disabled"
       @change="$emit('update:modelValue', ($event.target as HTMLInputElement).checked)"
     />
-    <span class="ui-checkbox__box" aria-hidden="true">✓</span>
+    <span class="ui-checkbox__box" aria-hidden="true" />
     <span class="ui-checkbox__content">
       <span v-if="label || $slots.default" class="ui-checkbox__label"
         ><slot>{{ label }}</slot></span
@@ -36,8 +36,10 @@ defineEmits<{ "update:modelValue": [value: boolean] }>();
 
 <style scoped lang="scss">
 .ui-checkbox {
-  display: inline-flex;
-  align-items: flex-start;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
   gap: var(--space-2);
   cursor: pointer;
 }
@@ -48,18 +50,30 @@ defineEmits<{ "update:modelValue": [value: boolean] }>();
 .ui-checkbox__box {
   display: grid;
   place-items: center;
-  flex: none;
   width: 1.25rem;
   height: 1.25rem;
-  margin-top: var(--space-1);
+  margin-block-start: max(0px, (1lh - 1.25rem) / 2);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
-  color: transparent;
+  color: var(--color-text-inverse);
+
+  &::after {
+    content: "";
+    box-sizing: border-box;
+    inline-size: 0.4rem;
+    block-size: 0.7rem;
+    border: solid currentcolor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-0.08rem) rotate(45deg);
+    visibility: hidden;
+  }
 }
 .ui-checkbox input:checked + .ui-checkbox__box {
   border-color: var(--color-accent);
   background-color: var(--color-accent);
-  color: var(--color-text-inverse);
+  &::after {
+    visibility: visible;
+  }
 }
 .ui-checkbox input:focus-visible + .ui-checkbox__box {
   outline: 2px solid var(--color-focus-ring);

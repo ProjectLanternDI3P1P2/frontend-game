@@ -5,7 +5,7 @@
 const config = useRuntimeConfig();
 
 useHead({
-  titleTemplate: (title) => (title ? `${title} · Project Lantern` : "Project Lantern"),
+  titleTemplate: (title) => (title ? `${title} — Project Lantern` : "Project Lantern"),
   // A portable static build has no environment-specific canonical URL. SSR
   // and development receive it at runtime through NUXT_PUBLIC_SITE_URL.
   link: config.public.siteUrl

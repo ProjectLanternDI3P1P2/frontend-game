@@ -8,14 +8,13 @@ export const useAuth = () => {
       return null;
     }
 
-    return useNuxtApp().$keycloak;
+    return useNuxtApp().$keycloak.value;
   };
 
-  const isAuthenticated = computed(() => {
-    return getKeycloak()?.authenticated === true;
-  });
+  const isAuthenticated = useState("lantern.keycloak.authenticated", () => false);
 
   const user = computed<AuthUser | null>(() => {
+    if (!isAuthenticated.value) return null;
     const token = getKeycloak()?.tokenParsed;
 
     if (!token?.sub) {
@@ -65,7 +64,7 @@ export const useAuth = () => {
     }
 
     await keycloak.logout({
-      redirectUri: keycloakRedirectUrl(window.location, config.app.baseURL, "/"),
+      redirectUri: new URL(config.public.publicSiteUrl, window.location.origin).href,
     });
   };
 
