@@ -341,10 +341,10 @@ function onConfirmRemoval() {
 
 .inventory-item-detail--compare {
   display: grid;
-  align-items: start;
+  align-items: end;
   gap: var(--space-3);
 
-  @container (width >= 18rem) {
+  @container (width >= 15.5rem) {
     grid-template: "equipped inspected" auto / minmax(0, 0.9fr) minmax(0, 1.1fr);
 
     .inventory-item {
@@ -441,6 +441,10 @@ function onConfirmRemoval() {
     order: -1;
   }
 
+  &--card &__slot-picker {
+    min-width: min(100%, 7rem);
+  }
+
   &--card &__stats {
     color: var(--color-text-primary);
     font-size: var(--font-size-sm);
@@ -497,6 +501,7 @@ function onConfirmRemoval() {
     max-inline-size: 40ch;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
   }
 
   &__stats {
@@ -586,6 +591,22 @@ function onConfirmRemoval() {
     padding: 0;
     font-size: var(--font-size-sm);
     list-style: none;
+  }
+}
+
+@container (width < 22rem) {
+  .inventory-item--card {
+    .inventory-item__name {
+      font-size: var(--font-size-md);
+    }
+
+    .inventory-item__actions :deep(.ui-button) {
+      padding-inline: var(--space-1);
+    }
+  }
+
+  .inventory-item-reference__item {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

@@ -74,7 +74,7 @@ async function mountView(
 ) {
   const view = mount(HeroInventoryView, {
     props: { heroId: "hero", ...run },
-    global: { stubs: { NuxtLink: true, HeroSprite: true } },
+    global: { stubs: { NuxtLink: true, HeroSprite: true, Teleport: true } },
   });
   await flushPromises();
   return view;

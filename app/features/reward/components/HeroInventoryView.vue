@@ -135,7 +135,7 @@ const pickedId = ref<string | null>(null);
 const picked = computed(
   () => allItems.value.find(({ id }) => id === pickedId.value) ?? null,
 );
-const itemDetailsOpen = computed(() => Boolean(props.fixedEquipment && picked.value));
+const heroPane = ref<HTMLElement | null>(null);
 const bagsPane = ref<HTMLElement | null>(null);
 const detailPane = ref<HTMLElement | null>(null);
 let itemTrigger: HTMLButtonElement | null = null;
@@ -153,20 +153,62 @@ function selectItem(item: InventoryItem) {
 
 function closeItemDetails() {
   pickedId.value = null;
+  (itemTrigger?.isConnected ? itemTrigger : bagsPane.value)?.focus({
+    preventScroll: true,
+  });
+  itemTrigger = null;
 }
 
 watch(
-  () => picked.value?.id,
-  (id, previous) => {
-    if (!props.fixedEquipment) return;
-    if (id && detailPane.value) {
-      detailPane.value.scrollTop = 0;
-    } else if (previous) {
-      (itemTrigger?.isConnected ? itemTrigger : bagsPane.value)?.focus({
-        preventScroll: true,
-      });
-      itemTrigger = null;
+  [heroPane, detailPane],
+  ([anchor, panel], _, onCleanup) => {
+    if (!props.fixedEquipment || !anchor || !panel?.isConnected) return;
+
+    panel.showPopover?.();
+    const gap = 12;
+    function place() {
+      if (!anchor || !panel) return;
+      const hero = anchor.getBoundingClientRect();
+      const scale = Math.min(
+        1,
+        (window.innerHeight - 2 * gap) / Math.max(1, panel.offsetHeight),
+      );
+      const width = panel.offsetWidth * scale;
+      const height = panel.offsetHeight * scale;
+      const left = Math.max(gap, Math.min(hero.left, window.innerWidth - width - gap));
+      const top = Math.max(
+        gap,
+        Math.min(hero.bottom + gap, window.innerHeight - height - gap),
+      );
+      panel.style.setProperty("--item-details-scale", String(scale));
+      panel.style.setProperty("--item-details-left", `${left}px`);
+      panel.style.setProperty("--item-details-top", `${top}px`);
     }
+
+    function dismissOutside(event: MouseEvent) {
+      if (event.target instanceof Node && !panel?.contains(event.target)) {
+        pickedId.value = null;
+        itemTrigger = null;
+      }
+    }
+
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") closeItemDetails();
+    }
+
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(anchor);
+    observer.observe(panel);
+    window.addEventListener("resize", place);
+    document.addEventListener("click", dismissOutside, true);
+    document.addEventListener("keydown", dismissOnEscape);
+    onCleanup(() => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+      document.removeEventListener("click", dismissOutside, true);
+      document.removeEventListener("keydown", dismissOnEscape);
+    });
   },
   { flush: "post" },
 );
@@ -239,12 +281,8 @@ function act(item: InventoryItem) {
       <UiButton :variant="ButtonVariant.SECONDARY" @click="retry">Try again</UiButton>
     </UiNotice>
 
-    <div
-      v-else
-      class="hero-inventory__layout"
-      :class="{ 'hero-inventory__layout--inspecting': itemDetailsOpen }"
-    >
-      <section class="hero-inventory__hero" aria-label="Worn equipment">
+    <div v-else class="hero-inventory__layout">
+      <section ref="heroPane" class="hero-inventory__hero" aria-label="Worn equipment">
         <DungeonHall class="hero-inventory__hall" torches>
           <slot name="portrait-heading" />
           <EquippedHero
@@ -363,52 +401,54 @@ function act(item: InventoryItem) {
         </section>
       </div>
 
-      <div
-        v-if="picked || (!fixedEquipment && (!isEmpty || feedback))"
-        ref="detailPane"
-        class="hero-inventory__detail"
-        :class="{ 'scroll-pane': fixedEquipment }"
-        :tabindex="fixedEquipment ? 0 : undefined"
-        :role="fixedEquipment ? 'region' : undefined"
-        :aria-label="fixedEquipment ? 'Item details' : undefined"
-      >
-        <div v-if="itemDetailsOpen" class="hero-inventory__detail-toolbar">
-          <UiIconButton
-            label="Close item details"
-            :size="IconButtonSize.SM"
-            :variant="IconButtonVariant.FILLED"
-            @click="closeItemDetails"
-            >×</UiIconButton
-          >
-        </div>
-        <InventoryItemDetail
-          v-if="picked"
-          :key="picked.id"
-          :item="picked"
-          :is-consumable="isConsumable(picked)"
-          :all-items="allItems"
-          :compare-equipment="fixedEquipment"
-          :busy="pendingItemId === picked.id"
-          :locked="isLocked(picked)"
-          :in-run="Boolean(drink)"
-          :drink-block-reason="drinkBlock(picked)"
-          @equip="(slotId) => onEquip(picked!, slotId)"
-          @unequip="unequip(picked!)"
-          @remove="remove(picked!)"
-          @drink="onDrink(picked!)"
-        />
-        <p v-else-if="!fixedEquipment && !isEmpty" class="hero-inventory__status">
-          Pick an item to see what it does. A double click equips
-          {{ drink ? "or drinks it" : "it" }}.
-        </p>
-        <p
-          class="hero-inventory__feedback"
-          :class="feedback && `hero-inventory__feedback--${feedback.tone}`"
-          aria-live="polite"
+      <Teleport to="body" :disabled="!fixedEquipment">
+        <div
+          v-if="picked || (!fixedEquipment && (!isEmpty || feedback))"
+          ref="detailPane"
+          class="hero-inventory__detail"
+          :class="{ 'hero-inventory__detail--floating': fixedEquipment }"
+          :popover="fixedEquipment ? 'manual' : undefined"
+          :role="fixedEquipment ? 'region' : undefined"
+          :aria-label="fixedEquipment ? 'Item details' : undefined"
         >
-          {{ feedback?.message }}
-        </p>
-      </div>
+          <div v-if="fixedEquipment" class="hero-inventory__detail-toolbar">
+            <UiIconButton
+              label="Close item details"
+              :size="IconButtonSize.SM"
+              :variant="IconButtonVariant.FILLED"
+              @click="closeItemDetails"
+              >×</UiIconButton
+            >
+          </div>
+          <InventoryItemDetail
+            v-if="picked"
+            :key="picked.id"
+            :item="picked"
+            :is-consumable="isConsumable(picked)"
+            :all-items="allItems"
+            :compare-equipment="fixedEquipment"
+            :busy="pendingItemId === picked.id"
+            :locked="isLocked(picked)"
+            :in-run="Boolean(drink)"
+            :drink-block-reason="drinkBlock(picked)"
+            @equip="(slotId) => onEquip(picked!, slotId)"
+            @unequip="unequip(picked!)"
+            @remove="remove(picked!)"
+            @drink="onDrink(picked!)"
+          />
+          <p v-else-if="!fixedEquipment && !isEmpty" class="hero-inventory__status">
+            Pick an item to see what it does. A double click equips
+            {{ drink ? "or drinks it" : "it" }}.
+          </p>
+          <p
+            class="hero-inventory__feedback"
+            :class="feedback && `hero-inventory__feedback--${feedback.tone}`"
+            aria-live="polite"
+          >
+            {{ feedback?.message }}
+          </p>
+        </div>
+      </Teleport>
     </div>
   </div>
 </template>
@@ -558,6 +598,65 @@ function act(item: InventoryItem) {
   }
 }
 
+.hero-inventory__detail--floating {
+  position: fixed;
+  z-index: var(--z-overlay);
+  inset: auto;
+  inset-block-start: var(--item-details-top, 12px);
+  inset-inline-start: var(--item-details-left, 12px);
+  inline-size: min(23rem, calc(100vw - 24px));
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  border: 0;
+  padding: 1.5rem 0 0;
+  gap: var(--space-2);
+  overflow: visible;
+  container-type: inline-size;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text-primary);
+  pointer-events: none;
+  scale: var(--item-details-scale, 1);
+  transform-origin: top left;
+
+  &:has(.inventory-item-detail--compare) {
+    inline-size: min(37rem, calc(100vw - 24px));
+  }
+
+  .hero-inventory__detail-toolbar {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    pointer-events: auto;
+
+    :deep(.ui-icon-button) {
+      inline-size: 1.5rem;
+      block-size: 1.5rem;
+    }
+  }
+
+  :deep(.inventory-item),
+  :deep(.inventory-item-reference) {
+    pointer-events: auto;
+    filter: drop-shadow(var(--shadow-md));
+  }
+
+  :deep(.inventory-item__slot-picker .ui-select__label) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .hero-inventory__feedback {
+    order: 1;
+    padding: var(--space-2);
+    background: var(--color-surface-sunken);
+  }
+}
+
 .hero-inventory--fixed-equipment {
   display: flex;
   min-block-size: 0;
@@ -570,11 +669,6 @@ function act(item: InventoryItem) {
     min-block-size: 0;
     gap: var(--space-2);
     grid-template: "hero" auto "bags" minmax(0, 1fr) / minmax(0, 1fr);
-  }
-
-  .hero-inventory__layout--inspecting {
-    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.15fr);
-    grid-template-areas: "hero" "bags" "detail";
   }
 
   .hero-inventory__hero {
@@ -592,46 +686,10 @@ function act(item: InventoryItem) {
     padding: var(--space-1);
   }
 
-  .hero-inventory__detail {
-    grid-area: detail;
-    align-self: stretch;
-    margin: 0;
-    padding: var(--space-3);
-    container-type: inline-size;
-    background: var(--color-surface-sunken);
-    box-shadow: var(--frame-strong);
-
-    .hero-inventory__feedback {
-      order: -1;
-    }
-  }
-
-  .hero-inventory__detail-toolbar {
-    position: sticky;
-    z-index: var(--z-content);
-    inset-block-start: 0;
-    order: -2;
-    justify-self: end;
-    block-size: 0;
-
-    :deep(.ui-icon-button) {
-      inline-size: 1.75rem;
-      block-size: 1.75rem;
-    }
-  }
-
   @container (width >= 39rem) or ((width >= 24rem) and (height < 15rem)) {
-    .hero-inventory__layout,
-    .hero-inventory__layout--inspecting {
+    .hero-inventory__layout {
       grid-template: "hero bags" minmax(0, 1fr) / minmax(9rem, 0.9fr) minmax(0, 1.2fr);
       gap: var(--space-5);
-    }
-
-    .hero-inventory__detail {
-      grid-area: hero;
-      z-index: var(--z-content);
-      align-self: end;
-      max-block-size: min(80%, 22rem);
     }
   }
 
@@ -645,22 +703,6 @@ function act(item: InventoryItem) {
     .hero-inventory__hall {
       block-size: auto;
       min-block-size: 0;
-    }
-
-    .hero-inventory__layout--inspecting {
-      grid-template-areas: "hero bags" "detail bags";
-      grid-template-rows: auto minmax(0, 1fr);
-      row-gap: var(--space-2);
-
-      .hero-inventory__hero {
-        block-size: min(22rem, 58cqh);
-      }
-
-      .hero-inventory__detail {
-        grid-area: detail;
-        align-self: stretch;
-        max-block-size: none;
-      }
     }
   }
 
@@ -722,29 +764,6 @@ function act(item: InventoryItem) {
       block-size: 1px;
       overflow: hidden;
       clip-path: inset(50%);
-    }
-  }
-
-  @container (width < 24rem) and (height < 13rem) {
-    .hero-inventory__layout--inspecting .hero-inventory__hall {
-      block-size: 2.75rem;
-    }
-
-    .hero-inventory__layout--inspecting :deep(.hero-equipment-slots__label) {
-      position: absolute;
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-    }
-
-    .hero-inventory__layout--inspecting .hero-inventory__bag-header {
-      margin-block-end: var(--space-1);
-
-      h2,
-      p {
-        font-size: var(--font-size-sm);
-      }
     }
   }
 }
