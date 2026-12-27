@@ -85,7 +85,6 @@ describe("Hero sheet stats", () => {
     const page = await showSheet({ ...sheet, maximumMana: 84, attack: 28, speed: 20 });
 
     expect(identity(page)).toEqual([
-      "Class: Mage",
       "Level: 5",
       "Health: 139 HP",
       "Mana: 84 MP",
@@ -93,13 +92,13 @@ describe("Hero sheet stats", () => {
       "Speed: 20",
       "Created: 01/12/2026",
     ]);
+    expect(page.get(".hero-detail__panel--class h2").text()).toBe("Mage");
   });
 
   it("shows nothing of the stats Player does not send", async () => {
     const page = await showSheet(sheet);
 
     expect(identity(page)).toEqual([
-      "Class: Mage",
       "Level: 5",
       "Health: 139 HP",
       "Created: 01/12/2026",

@@ -11,16 +11,16 @@ import UiButton from "~/shared/ui/UiButton.vue";
 import UiNotice from "~/shared/ui/UiNotice.vue";
 import { ButtonVariant, NoticeTone } from "~/shared/ui/ui.types";
 import { useHeroInventory } from "../composables/useHeroInventory";
+import { equipmentSlots } from "../equipmentSlots";
 import {
   availableActions,
   defaultSlot,
   drinkBlockReason,
   flaskCharges,
   isFull,
-  slotLabel,
   type HeroGaugeLevels,
 } from "../inventoryRules";
-import { itemIcon, type IconCell } from "../itemLooks";
+import { itemIcon } from "../itemLooks";
 import {
   FeedbackTone,
   InventoryAction,
@@ -29,6 +29,7 @@ import {
   type InventoryItem,
 } from "../types";
 import EquippedHero from "./EquippedHero.vue";
+import HeroEquipmentSlots from "./HeroEquipmentSlots.vue";
 import HeroEffect from "./HeroEffect.vue";
 import InventoryItemDetail from "./InventoryItemDetail.vue";
 import ItemSlot from "./ItemSlot.vue";
@@ -61,15 +62,6 @@ const {
   drink: drinkWith,
 } = useHeroInventory(() => props.heroId);
 
-/** The slots Reward knows, with the drawing an empty one shows. */
-const EQUIPMENT_SLOTS: { name: string; ghost: IconCell }[] = [
-  { name: "RIGHT_HAND", ghost: { column: 0, row: 0 } },
-  { name: "LEFT_HAND", ghost: { column: 0, row: 5 } },
-  { name: "BODY", ghost: { column: 4, row: 9 } },
-  { name: "JEWELRY_1", ghost: { column: 0, row: 10 } },
-  { name: "JEWELRY_2", ghost: { column: 0, row: 11 } },
-];
-
 const items = computed(() => inventory.value?.items ?? []);
 const consumables = computed(() => inventory.value?.consumables ?? []);
 const allItems = computed<InventoryItem[]>(() => [
@@ -99,15 +91,7 @@ watch(
     }
   },
 );
-const equipment = computed(() =>
-  EQUIPMENT_SLOTS.map((slot) => ({
-    ...slot,
-    label: slotLabel(slot.name),
-    item: equipped.value.find((item) =>
-      item.equippedSlots?.some(({ name }) => name === slot.name),
-    ),
-  })),
-);
+const equipment = computed(() => equipmentSlots(equipped.value));
 
 /**
  * The two bags Reward counts apart: the potions, vials included, and everything else. What
@@ -258,22 +242,14 @@ function act(item: InventoryItem) {
               <HeroEffect v-if="effectKey" :key="effectKey" />
             </EquippedHero>
           </DungeonHall>
-          <ul class="hero-inventory__worn" aria-label="Equipment slots">
-            <li v-for="slot in equipment" :key="slot.name">
-              <ItemSlot
-                :item="slot.item"
-                :ghost="slot.ghost"
-                :selected="slot.item?.id === picked?.id"
-                :busy="slot.item?.id === pendingItemId"
-                @select="pickedId = slot.item!.id"
-                @act="act(slot.item!)"
-              />
-              <span class="hero-inventory__slot-name">
-                {{ slot.label
-                }}<span v-if="!slot.item" class="visually-hidden">: empty</span>
-              </span>
-            </li>
-          </ul>
+          <HeroEquipmentSlots
+            class="hero-inventory__worn"
+            :slots="equipment"
+            :selected-id="picked?.id"
+            :pending-item-id="pendingItemId"
+            @select="pickedId = $event.id"
+            @act="act"
+          />
           <p v-if="drink && !isEmpty" class="hero-inventory__next-fight">
             Your next fight uses this equipment.
           </p>
@@ -409,31 +385,12 @@ function act(item: InventoryItem) {
   }
 
   &__worn {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: var(--space-2);
-    margin: 0;
     padding: var(--space-4);
-    list-style: none;
-
-    li {
-      display: grid;
-      align-content: start;
-      justify-items: center;
-      gap: var(--space-1);
-    }
   }
 
   &__next-fight {
     padding: 0 var(--space-4) var(--space-4);
     color: var(--color-text-muted);
-    text-align: center;
-  }
-
-  &__slot-name {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-xs);
-    line-height: 1.2;
     text-align: center;
   }
 

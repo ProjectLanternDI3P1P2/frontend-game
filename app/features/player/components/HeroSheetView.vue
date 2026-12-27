@@ -189,10 +189,6 @@ onMounted(load);
           />
           <dl>
             <div>
-              <dt>Class</dt>
-              <dd>{{ heroClassLabel }}</dd>
-            </div>
-            <div>
               <dt>Level</dt>
               <dd>
                 {{ hero.level }}
