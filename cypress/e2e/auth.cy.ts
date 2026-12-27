@@ -16,6 +16,6 @@ describe("authentication", () => {
     cy.login();
     cy.visitSignedIn("/auth");
     cy.location("pathname").should("eq", "/game/players/play");
-    cy.contains("h1", "Camp").should("be.visible");
+    cy.contains("h2", "My heroes").should("be.visible");
   });
 });

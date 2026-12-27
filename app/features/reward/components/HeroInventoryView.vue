@@ -243,6 +243,7 @@ function act(item: InventoryItem) {
       <div class="hero-inventory__layout">
         <section class="hero-inventory__hero" aria-label="Worn equipment">
           <DungeonHall class="hero-inventory__hall" torches>
+            <slot name="portrait-heading" />
             <EquippedHero
               :class-code="hero?.classCode"
               :appearance="hero?.appearance"

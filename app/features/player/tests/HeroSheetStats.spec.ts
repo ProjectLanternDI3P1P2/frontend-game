@@ -38,7 +38,7 @@ async function showSheet(hero: HeroSheet) {
         NuxtLink: true,
         UiButton: true,
         UiNotice: true,
-        DungeonHall: true,
+        DungeonHall: { template: "<div><slot /></div>" },
         EquippedHero: true,
         HeroEquipmentPreview: true,
         HeroDeletionModal: true,
@@ -107,13 +107,18 @@ describe("Hero sheet stats", () => {
   });
 
   it("refreshes the identity after a rename within Camp", async () => {
-    const page = await showSheet(sheet);
+    const page = await showSheet({ ...sheet });
+    const rename = page.get(
+      '.hero-detail__portrait button[aria-label="Rename the hero"]',
+    );
+    expect(rename.attributes("title")).toBe("Rename the hero");
     getHeroSheet.mockResolvedValue({ ...sheet, name: "Maëlle" });
     page.getComponent(HeroRenameModal).vm.$emit("renamed", "Maëlle");
     await flushPromises();
 
     expect(page.find(".hero-detail__identity").exists()).toBe(true);
-    expect(page.get(".hero-detail__heading h2").text()).toBe("Maëlle");
+    expect(page.get(".hero-portrait-heading h2").text()).toBe("Maëlle");
+    expect(page.emitted("renamed")).toEqual([["Maëlle"]]);
     expect(getHeroSheet).toHaveBeenCalledTimes(2);
     expect(state.get("toasts")!.value).toMatchObject([{ title: "Hero renamed" }]);
   });

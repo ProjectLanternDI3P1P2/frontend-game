@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { watch } from "vue";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
+import UiIconButton from "~/shared/ui/UiIconButton.vue";
 import { NoticeTone } from "~/shared/ui/UiNotice.vue";
+import UiPixelIcon from "~/shared/ui/UiPixelIcon.vue";
 import { useToast } from "~/shared/composables/useToast";
 import { GatewayError } from "~/shared/utils/gateway";
 import { usePlayerApi } from "~/features/player/api/playerApi";
@@ -11,6 +14,7 @@ import ItemIcon from "~/features/reward/components/ItemIcon.vue";
 import { ATTRIBUTE_ICONS } from "~/features/reward/itemLooks";
 import type { InventoryItem } from "~/features/reward/types";
 import HeroDeletionModal from "~/features/player/components/HeroDeletionModal.vue";
+import HeroPortraitHeading from "~/features/player/components/HeroPortraitHeading.vue";
 import HeroRenameModal from "~/features/player/components/HeroRenameModal.vue";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
@@ -24,7 +28,7 @@ import type {
 } from "~/features/player/types";
 
 const props = defineProps<{ playerId: string; heroId: string }>();
-const emit = defineEmits<{ deleted: [] }>();
+const emit = defineEmits<{ deleted: []; renamed: [name: string] }>();
 const playerId = computed(() => props.playerId);
 const heroId = computed(() => props.heroId);
 const hero = ref<HeroSheet | null>(null);
@@ -34,13 +38,20 @@ const equipped = ref<InventoryItem[]>();
 const heroClass = ref<HeroClassOption | null>(null);
 const loading = ref(true);
 const renameOpen = ref(false);
+const renameButton = ref<InstanceType<typeof UiIconButton> | null>(null);
 const error = ref("");
 const { success } = useToast();
 const { progress, refresh: refreshProgress } = useHeroProgress();
 const heroProgress = computed(() => hero.value && progress.value[hero.value.id]);
 
 const activeSession = computed(() => heroSummary.value?.activeSession ?? null);
-const isInActiveSession = computed(() => activeSession.value !== null);
+watch(
+  renameOpen,
+  (open) => {
+    if (!open) renameButton.value?.$el.focus();
+  },
+  { flush: "post" },
+);
 const heroClassLabel = computed(
   () =>
     heroClass.value?.label ??
@@ -90,6 +101,8 @@ async function load() {
 
 async function onRenamed(name: string) {
   error.value = "";
+  if (hero.value) hero.value.name = name;
+  emit("renamed", name);
   success("Your hero is now called " + name + ".", { title: "Hero renamed" });
   try {
     await refreshHero();
@@ -125,18 +138,7 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="hero-detail">
-    <header class="hero-detail__heading">
-      <h2>{{ hero?.name ?? "Hero sheet" }}</h2>
-      <UiButton
-        v-if="hero"
-        :size="ButtonSize.SM"
-        :variant="ButtonVariant.GHOST"
-        @click="renameOpen = true"
-        >Rename</UiButton
-      >
-    </header>
-
+  <div class="hero-detail" :inert="renameOpen">
     <HeroRenameModal
       v-if="hero"
       v-model="renameOpen"
@@ -157,25 +159,18 @@ onMounted(load);
     </UiNotice>
 
     <template v-else-if="hero">
-      <section
-        v-if="isInActiveSession"
-        class="hero-detail__session-notice"
-        aria-live="polite"
-      >
-        <div>
-          <strong>{{ hero.name }} is engaged in an active session</strong>
-          <span>Use the departure panel to return to this session.</span>
-        </div>
-      </section>
-
       <div class="hero-detail__grid">
-        <aside
-          class="hero-detail__identity"
-          :class="{
-            'hero-detail__identity--in-session': isInActiveSession,
-          }"
-        >
+        <aside class="hero-detail__identity">
           <DungeonHall class="hero-detail__portrait" torches>
+            <HeroPortraitHeading :name="hero.name">
+              <UiIconButton
+                ref="renameButton"
+                label="Rename the hero"
+                @click="renameOpen = true"
+              >
+                <UiPixelIcon name="pencil" />
+              </UiIconButton>
+            </HeroPortraitHeading>
             <EquippedHero
               :class-code="hero.classCode"
               :appearance="hero.appearance"
@@ -296,32 +291,6 @@ onMounted(load);
 .hero-detail {
   display: grid;
   gap: var(--space-5);
-
-  &__heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-
-    h2 {
-      overflow-wrap: anywhere;
-      font-size: var(--font-size-xl);
-    }
-  }
-
-  &__session-notice {
-    padding: var(--space-4);
-    background: var(--color-surface-raised);
-    box-shadow: var(--frame-accent);
-
-    div {
-      display: grid;
-    }
-
-    span {
-      color: var(--color-text-muted);
-    }
-  }
 
   &__grid {
     display: grid;

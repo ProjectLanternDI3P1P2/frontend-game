@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ActiveSessionNotice from "~/features/player/components/ActiveSessionNotice.vue";
+import HeroPortraitHeading from "~/features/player/components/HeroPortraitHeading.vue";
 import HeroPortraitPlaceholder from "~/features/player/components/HeroPortraitPlaceholder.vue";
 import HeroSheetView from "~/features/player/components/HeroSheetView.vue";
 import PlayCodeForm from "~/features/player/components/PlayCodeForm.vue";
@@ -8,9 +9,10 @@ import {
   usePlayPreparation,
 } from "~/features/player/composables/usePlayPreparation";
 import { PLAY_PATH } from "~/features/player/lobbyClosure";
-import { HERO_ROSTER_CAPACITY } from "~/features/player/types";
+import { HERO_ROSTER_CAPACITY, type HeroSummary } from "~/features/player/types";
 import HeroInventoryView from "~/features/reward/components/HeroInventoryView.vue";
 import { useHeroEquipment } from "~/features/reward/composables/useHeroEquipment";
+import { useToast } from "~/shared/composables/useToast";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
 
 definePageMeta({ layout: "default", alias: ["/", "/home"] });
@@ -56,6 +58,8 @@ const viewedHero = computed(() => {
 });
 const roster = useTemplateRef<HTMLElement>("roster");
 const codePanel = useTemplateRef<HTMLElement>("codePanel");
+const { info, remove } = useToast();
+let sessionToastId: string | undefined;
 
 watch(
   [roster, () => viewedHero.value?.id],
@@ -82,10 +86,17 @@ function campLocation(
   });
 }
 
-async function chooseHero(id: string) {
+async function chooseHero(hero: HeroSummary) {
   if (busy.value) return;
   resetFeedback();
-  await router.push(campLocation(id).fullPath);
+  await router.push(campLocation(hero.id).fullPath);
+  if (sessionToastId) remove(sessionToastId);
+  sessionToastId = hero.activeSession
+    ? info(`Choose “${sessionAction(hero.activeSession.state)}” to continue.`, {
+        title: `${hero.name} is in an active session`,
+        duration: 5_000,
+      })
+    : undefined;
 }
 
 async function showCode(mode: "join" | "replay" | null) {
@@ -99,11 +110,16 @@ async function afterDeletion() {
   await load();
   await router.replace(campLocation(undefined).fullPath);
 }
+
+function onHeroRenamed(id: string, name: string) {
+  const hero = heroes.value.find((entry) => entry.id === id);
+  if (hero) hero.name = name;
+}
 </script>
 
 <template>
   <div class="camp">
-    <h1>Camp</h1>
+    <h1 class="visually-hidden">Camp</h1>
     <p v-if="loading" aria-live="polite">Loading your heroes…</p>
     <div v-else-if="loadError" class="camp__notice" role="alert">
       <p>{{ loadError }}</p>
@@ -122,7 +138,7 @@ async function afterDeletion() {
                 class="camp__hero"
                 :aria-pressed="hero.id === viewedHero?.id"
                 :disabled="busy"
-                @click="chooseHero(hero.id)"
+                @click="chooseHero(hero)"
               >
                 <HeroPortraitPlaceholder
                   :class-code="hero.classCode"
@@ -195,20 +211,23 @@ async function afterDeletion() {
             >
           </nav>
           <div :key="`${viewedHero.id}:${tab}`" class="camp__hero-view scroll-pane">
-            <template v-if="tab === 'inventory'">
-              <h2>{{ viewedHero.name }}</h2>
-              <HeroInventoryView
-                :key="viewedHero.id"
-                :hero-id="viewedHero.id"
-                :hero="viewedHero"
-              />
-            </template>
+            <HeroInventoryView
+              v-if="tab === 'inventory'"
+              :key="viewedHero.id"
+              :hero-id="viewedHero.id"
+              :hero="viewedHero"
+            >
+              <template #portrait-heading>
+                <HeroPortraitHeading :name="viewedHero.name" />
+              </template>
+            </HeroInventoryView>
             <HeroSheetView
               v-else
               :key="viewedHero.id"
               player-id="me"
               :hero-id="viewedHero.id"
               @deleted="afterDeletion"
+              @renamed="onHeroRenamed(viewedHero.id, $event)"
             />
           </div>
         </section>
@@ -312,9 +331,6 @@ async function afterDeletion() {
   gap: clamp(var(--space-2), 1.6dvh, var(--space-4));
   padding: var(--pixel);
 
-  h1 {
-    font-size: var(--font-size-2xl);
-  }
   h2 {
     font-size: var(--font-size-xl);
   }
@@ -510,10 +526,6 @@ async function afterDeletion() {
   }
 
   @media (max-width: 41rem) {
-    h1 {
-      font-size: var(--font-size-xl);
-    }
-
     &__roster h2 {
       font-size: 1.125rem;
     }

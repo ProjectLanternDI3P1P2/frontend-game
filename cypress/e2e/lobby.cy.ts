@@ -48,7 +48,7 @@ describe("lobby", () => {
     cy.getByCy("create-lobby").should("be.enabled").click();
     cy.getByCy("start-game").should("be.visible");
     cy.contains("button", "Back to Camp").click();
-    cy.contains("h1", "Camp").should("be.visible");
+    cy.contains("h2", "My heroes").should("be.visible");
     cy.contains("button", "Return to lobby").click();
     cy.getByCy("start-game").should("be.visible");
     cy.getByCy("dungeon-view").should("not.exist");
