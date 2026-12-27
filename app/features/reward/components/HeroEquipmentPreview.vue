@@ -9,8 +9,7 @@ import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
 
 const props = defineProps<{ heroId: string }>();
 const emit = defineEmits<{
-  /** What the hero wears, each time it is read. */
-  equipped: [items: InventoryItem[] | undefined];
+  equipped: [items: InventoryItem[] | undefined, weaponBaseDamage: number | undefined];
 }>();
 const { inventory, status, errorMessage, retry } = useHeroInventory(() => props.heroId);
 const equipped = computed(
@@ -26,14 +25,13 @@ const slots = computed(() => {
       .map((item) => ({ key: `unknown-${item.id}`, label: "Slot unknown", item })),
   ];
 });
-watch([status, equipped], ([state, items]) =>
-  emit(
-    "equipped",
-    state === InventoryLoadStatus.READY || state === InventoryLoadStatus.EMPTY
-      ? items
-      : undefined,
-  ),
-);
+watch([status, equipped], ([state, items]) => {
+  if (state === InventoryLoadStatus.READY || state === InventoryLoadStatus.EMPTY) {
+    emit("equipped", items, items.length ? inventory.value?.activeWeaponBaseDamage : 0);
+  } else {
+    emit("equipped", undefined, undefined);
+  }
+});
 </script>
 
 <template>

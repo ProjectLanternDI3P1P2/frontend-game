@@ -12,6 +12,7 @@ describe("Hero equipment preview", () => {
       .fn()
       .mockRejectedValueOnce(new GatewayError(503, { code: "DOWN", message: "Down" }))
       .mockResolvedValueOnce({
+        activeWeaponBaseDamage: 12,
         items: [
           {
             id: "1",
@@ -67,7 +68,9 @@ describe("Hero equipment preview", () => {
     expect(icons[0]?.attributes("title")).toContain("Attack +6");
     expect(slots.findAll("button")).toHaveLength(0);
     // The page dresses the hero with it.
-    const worn = wrapper.emitted("equipped")!.at(-1)![0] as { name: string }[];
+    const [items, weaponBaseDamage] = wrapper.emitted("equipped")!.at(-1)!;
+    const worn = items as { name: string }[];
     expect(worn.map(({ name }) => name)).toEqual(["Iron Sword", "Leather Armor"]);
+    expect(weaponBaseDamage).toBe(12);
   });
 });

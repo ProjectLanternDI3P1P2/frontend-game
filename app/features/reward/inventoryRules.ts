@@ -234,7 +234,7 @@ const STAT_LABELS: Record<string, string> = {
 /** Same calculation as Combat's EffectiveStatsCalculator, before temporary effects. */
 export function applyEquipmentStat(
   base: number,
-  code: "DEFENSE" | "SPEED",
+  code: "ATTACK" | "DEFENSE" | "SPEED",
   equipped: readonly InventoryItem[],
 ): number {
   let flat = 0;

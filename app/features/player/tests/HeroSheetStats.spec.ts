@@ -32,7 +32,11 @@ const sheet: HeroSheet = {
   abilities: [],
 };
 
-async function showSheet(hero: HeroSheet, equipment?: InventoryItem[]) {
+async function showSheet(
+  hero: HeroSheet,
+  equipment?: InventoryItem[],
+  weaponBaseDamage?: number,
+) {
   getHeroSheet.mockResolvedValue(hero);
   const page = mount(HeroSheetView, {
     props: { playerId: "me", heroId: "lyra" },
@@ -52,7 +56,9 @@ async function showSheet(hero: HeroSheet, equipment?: InventoryItem[]) {
   });
   await flushPromises();
   if (equipment) {
-    page.getComponent(HeroEquipmentPreview).vm.$emit("equipped", equipment);
+    page
+      .getComponent(HeroEquipmentPreview)
+      .vm.$emit("equipped", equipment, weaponBaseDamage);
     await nextTick();
   }
   return page;
@@ -88,8 +94,8 @@ describe("Hero sheet stats", () => {
     state.clear();
   });
 
-  it("shows defense and speed with equipped modifiers alongside the base attack", async () => {
-    const page = await showSheet({ ...sheet, maximumMana: 84, attack: 28, speed: 20 }, [
+  it("adds weapon damage and equipped modifiers to the hero's combat stats", async () => {
+    const equipment: InventoryItem[] = [
       {
         id: "armor",
         type: "ARMOR",
@@ -100,18 +106,35 @@ describe("Hero sheet stats", () => {
         isEquipped: true,
         isReserved: false,
         stats: [
+          { stat: "ATTACK", value: 4, type: "FLAT" },
           { stat: "DEFENSE", value: 15, type: "FLAT" },
           { stat: "DEFENSE", value: 10, type: "PERCENT" },
           { stat: "SPEED", value: -2, type: "FLAT" },
           { stat: "SPEED", value: 25, type: "PERCENT" },
         ],
       },
-    ]);
+      {
+        id: "sword",
+        type: "SWORD",
+        name: "Steel sword",
+        rarity: "Rare",
+        state: "EQUIPPED",
+        quantity: 1,
+        isEquipped: true,
+        isReserved: false,
+        stats: [{ stat: "ATTACK", value: 25, type: "PERCENT" }],
+      },
+    ];
+    const page = await showSheet(
+      { ...sheet, maximumMana: 84, attack: 28, speed: 20 },
+      equipment,
+      12,
+    );
 
     expect(identity(page)).toEqual([
       "Health: 139 HP",
       "Mana: 84 MP",
-      "Base attack: 28",
+      "Attack: 55",
       "Defense: 17",
       "Speed: 23",
       "Created: 01/12/2026",
@@ -119,6 +142,12 @@ describe("Hero sheet stats", () => {
     expect(page.get(".hero-xp__level").text()).toBe("Level 5");
     expect(page.find("progress").exists()).toBe(false);
     expect(page.get(".hero-detail__panel--class h2").text()).toBe("Mage");
+  });
+
+  it("shows base attack while the active weapon damage is unavailable", async () => {
+    const page = await showSheet({ ...sheet, attack: 28 });
+
+    expect(identity(page)).toContain("Base attack: 28");
   });
 
   it("shows nothing of the stats Player does not send", async () => {

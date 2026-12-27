@@ -36,6 +36,7 @@ const hero = ref<HeroSheet | null>(null);
 const heroSummary = ref<HeroSummary | null>(null);
 const heroCount = ref(0);
 const equipped = ref<InventoryItem[]>();
+const weaponBaseDamage = ref<number>();
 const heroClass = ref<HeroClassOption | null>(null);
 const loading = ref(true);
 const renameOpen = ref(false);
@@ -47,12 +48,26 @@ const heroProgress = computed(() => hero.value && progress.value[hero.value.id])
 const equippedStats = computed(() => {
   const items = equipped.value;
   if (!items || items.some((item) => item.stats == null)) return;
+  const attack = hero.value?.attack;
   const speed = hero.value?.speed;
+  const weapon = weaponBaseDamage.value;
   return {
+    attack:
+      attack === undefined || weapon === undefined
+        ? undefined
+        : applyEquipmentStat(attack + weapon, "ATTACK", items),
     defense: applyEquipmentStat(0, "DEFENSE", items),
     speed: speed === undefined ? undefined : applyEquipmentStat(speed, "SPEED", items),
   };
 });
+
+function onEquipmentRead(
+  items: InventoryItem[] | undefined,
+  damage: number | undefined,
+) {
+  equipped.value = items;
+  weaponBaseDamage.value = damage;
+}
 
 const activeSession = computed(() => heroSummary.value?.activeSession ?? null);
 watch(
@@ -204,8 +219,10 @@ onMounted(load);
               <dd>{{ hero.maximumMana }} MP</dd>
             </div>
             <div v-if="hero.attack !== undefined">
-              <dt>Base attack</dt>
-              <dd>{{ hero.attack }}</dd>
+              <dt>
+                {{ equippedStats?.attack === undefined ? "Base attack" : "Attack" }}
+              </dt>
+              <dd>{{ equippedStats?.attack ?? hero.attack }}</dd>
             </div>
             <div>
               <dt>Defense</dt>
@@ -264,7 +281,7 @@ onMounted(load);
             <HeroEquipmentPreview
               :key="heroId"
               :hero-id="heroId"
-              @equipped="equipped = $event"
+              @equipped="onEquipmentRead"
             />
           </section>
         </div>
