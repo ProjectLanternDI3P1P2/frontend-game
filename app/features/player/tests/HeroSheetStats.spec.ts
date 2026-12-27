@@ -145,7 +145,13 @@ describe("Hero sheet stats", () => {
     expect(page.get(".hero-xp__level").text()).toBe("Level 5");
     expect(page.find("progress").exists()).toBe(false);
     expect(page.get(".hero-detail__panel--class h2").text()).toBe("Mage");
-    expect(page.get('[title="Weapon damage from Steel sword"]').text()).toBe("+ 12");
+    const weapon = page.get('[title="Weapon damage from Steel sword"]');
+    expect(weapon.text()).toBe("+ 12");
+    expect(weapon.classes()).toContain("hero-stat-value__bonus");
+    expect(page.get(".hero-stat-value__penalty").text()).toBe("− 2");
+    expect(page.get('[title="Base stat"]').classes()).toEqual([
+      "hero-stat-value__base",
+    ]);
   });
 
   it("shows base attack while the active weapon damage is unavailable", async () => {

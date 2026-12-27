@@ -12,21 +12,21 @@ const statNumber = new Intl.NumberFormat("en", {
   useGrouping: false,
 });
 
-const detail = computed<{ text: string; title?: string }[]>(() => {
+interface StatTerm {
+  text: string;
+  title?: string;
+  tone?: "base" | "bonus" | "penalty";
+}
+
+const detail = computed<StatTerm[]>(() => {
   const stat = props.stat;
   if (!stat || (!stat.flat.length && !stat.percent.length)) return [];
 
-  const base = { text: String(stat.base), title: "Base stat" };
-  const flat = stat.flat.map(({ value, source }) => ({
-    text: term(value),
-    title: source,
-  }));
+  const base: StatTerm = { text: String(stat.base), title: "Base stat", tone: "base" };
+  const flat = stat.flat.map(({ value, source }) => term(value, source));
   if (!stat.percent.length) return [{ text: "(" }, base, ...flat, { text: ")" }];
 
-  const percent = stat.percent.map(({ value, source }) => ({
-    text: term(value, "%"),
-    title: source,
-  }));
+  const percent = stat.percent.map(({ value, source }) => term(value, source, "%"));
   return [
     { text: "((" },
     base,
@@ -37,8 +37,13 @@ const detail = computed<{ text: string; title?: string }[]>(() => {
   ];
 });
 
-function term(value: number, unit = ""): string {
-  return ` ${value < 0 ? "−" : "+"} ${statNumber.format(Math.abs(value))}${unit}`;
+function term(value: number, source: string, unit = ""): StatTerm {
+  const negative = value < 0;
+  return {
+    text: ` ${negative ? "−" : "+"} ${statNumber.format(Math.abs(value))}${unit}`,
+    title: source,
+    tone: negative ? "penalty" : "bonus",
+  };
 }
 </script>
 
@@ -47,9 +52,13 @@ function term(value: number, unit = ""): string {
     <span>{{ stat?.total ?? fallback }}</span
     >{{ detail.length ? " " : "" }}
     <small v-if="detail.length" class="hero-stat-value__detail">
-      <span v-for="(part, index) in detail" :key="index" :title="part.title">{{
-        part.text
-      }}</span>
+      <span
+        v-for="(part, index) in detail"
+        :key="index"
+        :class="part.tone ? `hero-stat-value__${part.tone}` : undefined"
+        :title="part.title"
+        >{{ part.text }}</span
+      >
     </small>
   </span>
 </template>
@@ -60,5 +69,17 @@ function term(value: number, unit = ""): string {
   max-inline-size: 100%;
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
+}
+
+.hero-stat-value__base {
+  color: var(--color-text-primary);
+}
+
+.hero-stat-value__bonus {
+  color: var(--color-success);
+}
+
+.hero-stat-value__penalty {
+  color: var(--color-danger);
 }
 </style>
