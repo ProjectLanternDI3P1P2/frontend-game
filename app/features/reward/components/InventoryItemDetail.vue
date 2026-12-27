@@ -132,7 +132,7 @@ function onConfirmRemoval() {
         <ItemIcon
           class="inventory-item__icon"
           :icon="itemIcon(item)"
-          :scale="compareEquipment ? 4 : 3"
+          :scale="compareEquipment ? 2 : 3"
         />
       </div>
       <div class="inventory-item__identity">
@@ -160,7 +160,7 @@ function onConfirmRemoval() {
           </li>
         </ul>
         <div v-if="comparison?.differences" class="inventory-item__comparison">
-          <p>Change in equipment bonuses</p>
+          <p>Bonus changes</p>
           <ul
             v-if="comparison.differences.length"
             aria-label="Change in equipment bonuses"
@@ -344,7 +344,7 @@ function onConfirmRemoval() {
   align-items: start;
   gap: var(--space-3);
 
-  @container (width >= 22rem) {
+  @container (width >= 18rem) {
     grid-template: "equipped inspected" auto / minmax(0, 0.9fr) minmax(0, 1.1fr);
 
     .inventory-item {
@@ -393,15 +393,17 @@ function onConfirmRemoval() {
   }
 
   &--card {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     align-content: start;
-    padding: var(--space-3);
+    gap: var(--space-2);
+    padding: var(--space-2);
     background: var(--color-surface-raised);
     box-shadow: var(--frame-strong);
   }
 
   &--card &__art {
     display: grid;
+    grid-area: 1 / 1;
     order: -5;
     min-inline-size: 0;
     place-items: center;
@@ -416,18 +418,23 @@ function onConfirmRemoval() {
 
   &--card &__identity {
     display: contents;
+
+    > :not(.inventory-item__heading) {
+      grid-column: 1 / -1;
+    }
   }
 
   &--card &__heading {
+    grid-area: 1 / 2;
     order: -4;
   }
 
   &--card &__stats--modifiers {
-    order: -3;
+    order: -2;
   }
 
   &--card &__comparison {
-    order: -2;
+    order: -3;
   }
 
   &--card &__actions {
@@ -547,9 +554,9 @@ function onConfirmRemoval() {
   --rarity-color: var(--color-rarity-common);
 
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-inline-size: 0;
-  padding: var(--space-3);
+  padding: var(--space-2);
   background: var(--color-surface-sunken);
   box-shadow: var(--frame-subtle);
 

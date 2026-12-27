@@ -147,15 +147,22 @@ describe("HeroInventoryView", () => {
       compatibleSlots: [first, second],
       stats: [{ stat: "ATTACK", type: "FLAT", value: 6 }],
     });
+    const amberRing = { ...greenRing, id: "amber", name: "Amber Ring" };
     api.getInventory.mockResolvedValue({
       ...inventory,
-      items: [blueRing, redRing, greenRing],
+      items: [blueRing, redRing, greenRing, amberRing],
     });
     const view = await mountView({ fixedEquipment: true });
     const bagItem = view.get('button[title="Green Ring"]');
     await bagItem.trigger("click");
     await bagItem.trigger("dblclick");
     expect(api.equipItem).not.toHaveBeenCalled();
+    const bag = view.get('[aria-label="Inventory bags"]');
+    expect(bag.isVisible()).toBe(true);
+    await bag.get('button[title="Amber Ring"]').trigger("click");
+    expect(view.find('.inventory-item[aria-label="Amber Ring"]').exists()).toBe(true);
+    expect(bag.isVisible()).toBe(true);
+    await bagItem.trigger("click");
     const reference = view.get('[aria-label="Currently equipped"]');
     expect(reference.text()).toContain("Blue Ring");
     expect(view.get(".inventory-item__change--gain").text()).toBe("Attack +2");
