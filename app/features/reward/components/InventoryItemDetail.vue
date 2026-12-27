@@ -9,6 +9,7 @@ import {
   availableActions,
   defaultSlot,
   effectLabel,
+  equipmentComparison,
   itemStateLabel,
   rarityTone,
   slotLabel,
@@ -28,6 +29,8 @@ const props = defineProps<{
   isConsumable: boolean;
   /** Every item of the hero, to propose a free slot first. */
   allItems: readonly InventoryItem[];
+  /** Show the Camp item card and compare it with the equipment it would replace. */
+  compareEquipment?: boolean;
   /** This item's action is in flight. */
   busy: boolean;
   /** Another item's action is in flight. */
@@ -68,7 +71,9 @@ const slotOptions = computed(() =>
   })),
 );
 const selectedSlotId = ref<string | undefined>(
-  defaultSlot(props.item, props.allItems)?.id,
+  (props.compareEquipment && props.item.isEquipped
+    ? props.item.equippedSlots?.[0]?.id
+    : undefined) ?? defaultSlot(props.item, props.allItems)?.id,
 );
 watch(
   () => [props.item, props.allItems] as const,
@@ -89,6 +94,12 @@ const equippedIn = computed(() =>
   (props.item.equippedSlots ?? []).map((slot) => slotLabel(slot.name)).join(" + "),
 );
 
+const comparison = computed(() =>
+  props.compareEquipment && has(InventoryAction.EQUIP)
+    ? equipmentComparison(props.item, selectedSlotId.value, props.allItems)
+    : undefined,
+);
+
 function onEquip() {
   if (selectedSlotId.value) emit("equip", selectedSlotId.value);
 }
@@ -100,144 +111,252 @@ function onConfirmRemoval() {
 </script>
 
 <template>
-  <section
-    class="inventory-item"
-    :aria-label="item.name"
-    :class="[
-      `inventory-item--${rarityTone(item.rarity)}`,
-      {
-        'inventory-item--busy': busy,
-        'inventory-item--blocked': blockReason,
-      },
-    ]"
-    :aria-busy="busy"
+  <div
+    class="inventory-item-detail"
+    :class="{ 'inventory-item-detail--compare': comparison }"
   >
-    <ItemIcon class="inventory-item__icon" :icon="itemIcon(item)" :scale="3" />
-    <div class="inventory-item__identity">
-      <strong class="inventory-item__name">{{ item.name }}</strong>
-      <span class="inventory-item__meta">
-        <span class="inventory-item__rarity">{{ item.rarity }}</span>
-        ({{ item.type.toLowerCase().replaceAll("_", " ") }})
-        <template v-if="isConsumable"> ×{{ item.quantity }}</template>
-      </span>
-      <p v-if="item.description" class="inventory-item__description">
-        {{ item.description }}
-      </p>
-      <span v-if="showsLevel" class="inventory-item__meta"
-        >Level {{ item.levelRequired }} required</span
-      >
-      <ul
-        v-if="item.stats?.length"
-        class="inventory-item__stats"
-        :aria-label="`Stats of ${item.name}`"
-      >
-        <li v-for="stat in item.stats" :key="stat.stat + stat.type">
-          {{ statLabel(stat) }}
-        </li>
-      </ul>
-      <ul
-        v-if="effects.length"
-        class="inventory-item__stats"
-        :aria-label="`Effects of ${item.name}`"
-      >
-        <li v-for="(effect, index) in effects" :key="index">{{ effect }}</li>
-      </ul>
-      <p v-if="blockReason" class="inventory-item__blocked">
-        {{ blockReason }}
-      </p>
-      <p
-        v-if="inRun && isConsumable && !worksOutOfFight(item)"
-        class="inventory-item__meta"
-      >
-        Only works in a fight.
-      </p>
-    </div>
-
-    <div class="inventory-item__state">
-      <UiBadge
-        :size="BadgeSize.SM"
-        :tone="
-          item.isReserved
-            ? BadgeTone.ARCANE
-            : item.isEquipped
-              ? BadgeTone.SUCCESS
-              : BadgeTone.NEUTRAL
-        "
-        outlined
-        >{{ itemStateLabel(item) }}</UiBadge
-      >
-      <small v-if="equippedIn" class="inventory-item__slot">{{ equippedIn }}</small>
-      <small v-if="item.isReserved" class="inventory-item__slot"
-        >Locked by a trade or a sale</small
-      >
-    </div>
-
-    <div v-if="actions.length > 0" class="inventory-item__actions">
-      <template v-if="has(InventoryAction.EQUIP)">
-        <UiSelect
-          v-if="slotOptions.length > 1"
-          v-model="selectedSlotId"
-          class="inventory-item__slot-picker"
-          :options="slotOptions"
-          :label="`Slot for ${item.name}`"
-          :disabled="disabled"
+    <section
+      class="inventory-item"
+      :aria-label="item.name"
+      :class="[
+        `inventory-item--${rarityTone(item.rarity)}`,
+        {
+          'inventory-item--card': compareEquipment,
+          'inventory-item--busy': busy,
+          'inventory-item--blocked': blockReason,
+        },
+      ]"
+      :aria-busy="busy"
+    >
+      <div class="inventory-item__art">
+        <ItemIcon
+          class="inventory-item__icon"
+          :icon="itemIcon(item)"
+          :scale="compareEquipment ? 4 : 3"
         />
-        <UiButton
-          :size="ButtonSize.SM"
-          :busy="busy"
-          :disabled="disabled || !selectedSlotId"
-          @click="onEquip"
-          >Equip</UiButton
+      </div>
+      <div class="inventory-item__identity">
+        <div class="inventory-item__heading">
+          <strong class="inventory-item__name">{{ item.name }}</strong>
+          <span class="inventory-item__meta">
+            <span class="inventory-item__rarity">{{ item.rarity }}</span>
+            ({{ item.type.toLowerCase().replaceAll("_", " ") }})
+            <template v-if="isConsumable"> ×{{ item.quantity }}</template>
+          </span>
+        </div>
+        <p v-if="item.description" class="inventory-item__description">
+          {{ item.description }}
+        </p>
+        <span v-if="showsLevel" class="inventory-item__meta"
+          >Level {{ item.levelRequired }} required</span
         >
-      </template>
-      <UiButton
-        v-if="has(InventoryAction.DRINK)"
-        :size="ButtonSize.SM"
-        :busy="busy"
-        :disabled="disabled || Boolean(drinkBlockReason)"
-        @click="emit('drink')"
-        >Drink</UiButton
-      >
-      <UiButton
-        v-if="has(InventoryAction.UNEQUIP)"
-        :size="ButtonSize.SM"
-        :variant="ButtonVariant.SECONDARY"
-        :busy="busy"
-        :disabled="disabled"
-        @click="emit('unequip')"
-        >Unequip</UiButton
-      >
-      <template v-if="has(InventoryAction.REMOVE)">
-        <template v-if="confirmingRemoval">
-          <UiButton
-            :size="ButtonSize.SM"
-            :variant="ButtonVariant.DANGER"
-            :disabled="disabled"
-            @click="onConfirmRemoval"
-            >Confirm removal</UiButton
+        <ul
+          v-if="item.stats?.length"
+          class="inventory-item__stats inventory-item__stats--modifiers"
+          :aria-label="`Stats of ${item.name}`"
+        >
+          <li v-for="(stat, index) in item.stats" :key="index">
+            {{ statLabel(stat) }}
+          </li>
+        </ul>
+        <div v-if="comparison?.differences" class="inventory-item__comparison">
+          <p>Change in equipment bonuses</p>
+          <ul
+            v-if="comparison.differences.length"
+            aria-label="Change in equipment bonuses"
           >
+            <li
+              v-for="stat in comparison.differences"
+              :key="stat.stat + stat.type"
+              :class="
+                stat.value < 0
+                  ? 'inventory-item__change--loss'
+                  : 'inventory-item__change--gain'
+              "
+            >
+              {{ statLabel(stat) }}
+            </li>
+          </ul>
+          <p v-else>No change</p>
+        </div>
+        <ul
+          v-if="effects.length"
+          class="inventory-item__stats"
+          :aria-label="`Effects of ${item.name}`"
+        >
+          <li v-for="(effect, index) in effects" :key="index">{{ effect }}</li>
+        </ul>
+        <p v-if="blockReason" class="inventory-item__blocked">
+          {{ blockReason }}
+        </p>
+        <p
+          v-if="inRun && isConsumable && !worksOutOfFight(item)"
+          class="inventory-item__meta"
+        >
+          Only works in a fight.
+        </p>
+      </div>
+
+      <div class="inventory-item__state">
+        <UiBadge
+          :size="BadgeSize.SM"
+          :tone="
+            item.isReserved
+              ? BadgeTone.ARCANE
+              : item.isEquipped
+                ? BadgeTone.SUCCESS
+                : BadgeTone.NEUTRAL
+          "
+          outlined
+          >{{ itemStateLabel(item) }}</UiBadge
+        >
+        <small v-if="equippedIn" class="inventory-item__slot">{{ equippedIn }}</small>
+        <small v-if="item.isReserved" class="inventory-item__slot"
+          >Locked by a trade or a sale</small
+        >
+      </div>
+
+      <div v-if="actions.length > 0" class="inventory-item__actions">
+        <template v-if="has(InventoryAction.EQUIP)">
+          <UiSelect
+            v-if="
+              slotOptions.length > 1 && (!comparison || comparison.slots.length === 1)
+            "
+            v-model="selectedSlotId"
+            class="inventory-item__slot-picker"
+            :options="slotOptions"
+            :label="compareEquipment ? 'Equipment slot' : `Slot for ${item.name}`"
+            :disabled="disabled"
+          />
           <UiButton
             :size="ButtonSize.SM"
-            :variant="ButtonVariant.GHOST"
-            @click="confirmingRemoval = false"
-            >Cancel</UiButton
+            :busy="busy"
+            :disabled="disabled || !selectedSlotId"
+            @click="onEquip"
+            >Equip</UiButton
           >
         </template>
         <UiButton
-          v-else
+          v-if="has(InventoryAction.DRINK)"
           :size="ButtonSize.SM"
-          :variant="ButtonVariant.GHOST"
+          :busy="busy"
+          :disabled="disabled || Boolean(drinkBlockReason)"
+          @click="emit('drink')"
+          >Drink</UiButton
+        >
+        <UiButton
+          v-if="has(InventoryAction.UNEQUIP)"
+          :size="ButtonSize.SM"
+          :variant="ButtonVariant.SECONDARY"
           :busy="busy"
           :disabled="disabled"
-          @click="confirmingRemoval = true"
-          >Remove</UiButton
+          @click="emit('unequip')"
+          >Unequip</UiButton
         >
-      </template>
-    </div>
-  </section>
+        <template v-if="has(InventoryAction.REMOVE)">
+          <template v-if="confirmingRemoval">
+            <UiButton
+              :size="ButtonSize.SM"
+              :variant="ButtonVariant.DANGER"
+              :disabled="disabled"
+              @click="onConfirmRemoval"
+              >Confirm removal</UiButton
+            >
+            <UiButton
+              :size="ButtonSize.SM"
+              :variant="ButtonVariant.GHOST"
+              @click="confirmingRemoval = false"
+              >Cancel</UiButton
+            >
+          </template>
+          <UiButton
+            v-else
+            :size="ButtonSize.SM"
+            :variant="ButtonVariant.GHOST"
+            :busy="busy"
+            :disabled="disabled"
+            @click="confirmingRemoval = true"
+            >Remove</UiButton
+          >
+        </template>
+      </div>
+    </section>
+    <section
+      v-if="comparison"
+      class="inventory-item-reference"
+      aria-label="Currently equipped"
+    >
+      <div class="inventory-item-reference__heading">
+        <h3>Currently equipped</h3>
+        <p>{{ comparison.slots.map(({ name }) => slotLabel(name)).join(" + ") }}</p>
+      </div>
+      <div
+        v-for="current in comparison.replaced"
+        :key="current.id"
+        class="inventory-item-reference__item"
+        :class="`inventory-item--${rarityTone(current.rarity)}`"
+      >
+        <ItemIcon :icon="itemIcon(current)" :scale="2" />
+        <div>
+          <h4 class="inventory-item__name">{{ current.name }}</h4>
+          <p class="inventory-item__meta">
+            <span class="inventory-item__rarity">{{ current.rarity }}</span>
+            <template
+              v-if="
+                comparison.slots.length > 1 || (current.equippedSlots?.length ?? 0) > 1
+              "
+            >
+              ·
+              {{
+                current.equippedSlots?.map(({ name }) => slotLabel(name)).join(" + ")
+              }}
+            </template>
+          </p>
+          <ul
+            v-if="current.stats?.length"
+            class="inventory-item-reference__stats"
+            :aria-label="`Stats of ${current.name}`"
+          >
+            <li v-for="(stat, index) in current.stats" :key="index">
+              {{ statLabel(stat) }}
+            </li>
+          </ul>
+        </div>
+      </div>
+      <p
+        v-for="slot in comparison.emptySlots"
+        :key="slot.id"
+        class="inventory-item-reference__empty"
+      >
+        {{ slotLabel(slot.name) }} is empty.
+      </p>
+    </section>
+  </div>
 </template>
 
 <style scoped lang="scss">
+.inventory-item-detail {
+  display: contents;
+}
+
+.inventory-item-detail--compare {
+  display: grid;
+  align-items: start;
+  gap: var(--space-3);
+
+  @container (width >= 22rem) {
+    grid-template: "equipped inspected" auto / minmax(0, 0.9fr) minmax(0, 1.1fr);
+
+    .inventory-item {
+      grid-area: inspected;
+    }
+
+    .inventory-item-reference {
+      grid-area: equipped;
+    }
+  }
+}
+
 .inventory-item {
   --rarity-color: var(--color-rarity-common);
 
@@ -262,10 +381,90 @@ function onConfirmRemoval() {
     --rarity-color: var(--color-rarity-mythic);
   }
 
-  &__identity {
+  &__identity,
+  &__heading {
     display: grid;
     gap: var(--space-1);
     justify-items: start;
+  }
+
+  &__art {
+    display: contents;
+  }
+
+  &--card {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    padding: var(--space-3);
+    background: var(--color-surface-raised);
+    box-shadow: var(--frame-strong);
+  }
+
+  &--card &__art {
+    display: grid;
+    order: -5;
+    min-inline-size: 0;
+    place-items: center;
+    overflow: hidden;
+    background: radial-gradient(
+      ellipse at center,
+      var(--color-surface-overlay),
+      var(--color-surface-sunken)
+    );
+    box-shadow: var(--frame-subtle);
+  }
+
+  &--card &__identity {
+    display: contents;
+  }
+
+  &--card &__heading {
+    order: -4;
+  }
+
+  &--card &__stats--modifiers {
+    order: -3;
+  }
+
+  &--card &__comparison {
+    order: -2;
+  }
+
+  &--card &__actions {
+    order: -1;
+  }
+
+  &--card &__stats {
+    color: var(--color-text-primary);
+    font-size: var(--font-size-sm);
+  }
+
+  &__comparison {
+    display: grid;
+    gap: var(--space-1);
+    inline-size: 100%;
+    margin-block-start: var(--space-2);
+    border-block-start: var(--pixel) solid var(--color-border-subtle);
+    padding-block-start: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+
+    ul {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-1) var(--space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+  }
+
+  &__change--gain {
+    color: var(--color-success);
+  }
+
+  &__change--loss {
+    color: var(--color-danger);
   }
 
   &__name {
@@ -340,7 +539,46 @@ function onConfirmRemoval() {
   }
 
   &__slot-picker {
-    min-width: 9rem;
+    min-width: min(100%, 9rem);
+  }
+}
+
+.inventory-item-reference {
+  --rarity-color: var(--color-rarity-common);
+
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  background: var(--color-surface-sunken);
+  box-shadow: var(--frame-subtle);
+
+  &__heading,
+  &__empty {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+  }
+
+  &__heading h3 {
+    font-size: var(--font-size-lg);
+  }
+
+  &__item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-2);
+  }
+
+  &__item .inventory-item__name {
+    font-size: 1.125rem;
+  }
+
+  &__stats {
+    margin: 0;
+    padding: 0;
+    font-size: var(--font-size-sm);
+    list-style: none;
   }
 }
 </style>

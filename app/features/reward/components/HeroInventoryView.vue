@@ -9,7 +9,7 @@ import DungeonHall from "~/components/DungeonHall.vue";
 import type { HeroSheet } from "~/features/player/types";
 import UiButton from "~/shared/ui/UiButton.vue";
 import UiNotice from "~/shared/ui/UiNotice.vue";
-import { ButtonVariant, NoticeTone } from "~/shared/ui/ui.types";
+import { ButtonSize, ButtonVariant, NoticeTone } from "~/shared/ui/ui.types";
 import { useHeroInventory } from "../composables/useHeroInventory";
 import { equipmentSlots } from "../equipmentSlots";
 import {
@@ -131,6 +131,39 @@ const pickedId = ref<string | null>(null);
 const picked = computed(
   () => allItems.value.find(({ id }) => id === pickedId.value) ?? null,
 );
+const itemDetailsOpen = computed(() => Boolean(props.fixedEquipment && picked.value));
+const bagsPane = ref<HTMLElement | null>(null);
+const detailPane = ref<HTMLElement | null>(null);
+let itemTrigger: HTMLButtonElement | null = null;
+
+function selectItem(item: InventoryItem) {
+  if (props.fixedEquipment && document.activeElement instanceof HTMLButtonElement) {
+    itemTrigger = document.activeElement;
+  }
+  pickedId.value = item.id;
+}
+
+function closeItemDetails() {
+  pickedId.value = null;
+}
+
+watch(
+  () => picked.value?.id,
+  (id, previous) => {
+    if (!props.fixedEquipment) return;
+    if (id && detailPane.value) {
+      detailPane.value.scrollTop = 0;
+      detailPane.value.focus({ preventScroll: true });
+    } else if (previous) {
+      (itemTrigger?.isConnected ? itemTrigger : bagsPane.value)?.focus({
+        preventScroll: true,
+      });
+      itemTrigger = null;
+    }
+  },
+  { flush: "post" },
+);
+
 const isConsumable = (item: InventoryItem) => consumables.value.includes(item);
 const isLocked = (item: InventoryItem) =>
   stale.value || (pendingItemId.value !== null && pendingItemId.value !== item.id);
@@ -223,8 +256,8 @@ function act(item: InventoryItem) {
           :slots="equipment"
           :selected-id="picked?.id"
           :pending-item-id="pendingItemId"
-          @select="pickedId = $event.id"
-          @act="act"
+          @select="selectItem"
+          @act="!fixedEquipment && act($event)"
         />
         <p v-if="drink && !isEmpty" class="hero-inventory__next-fight">
           Your next fight uses this equipment.
@@ -233,6 +266,8 @@ function act(item: InventoryItem) {
 
       <div class="hero-inventory__contents">
         <div
+          v-show="!itemDetailsOpen"
+          ref="bagsPane"
           class="hero-inventory__bags"
           :class="{ 'scroll-pane': fixedEquipment }"
           :tabindex="fixedEquipment ? 0 : undefined"
@@ -297,8 +332,8 @@ function act(item: InventoryItem) {
                   :busy="item.id === pendingItemId"
                   :block-reason="drinkBlock(item)"
                   :max-quantity="flaskCharges(item, hero?.classCode)"
-                  @select="pickedId = item.id"
-                  @act="act(item)"
+                  @select="selectItem(item)"
+                  @act="!fixedEquipment && act(item)"
                 />
               </li>
               <li v-for="item in bag.worn" :key="item.id" aria-hidden="true">
@@ -313,18 +348,32 @@ function act(item: InventoryItem) {
 
         <div
           v-if="picked || (!fixedEquipment && !isEmpty) || feedback"
+          ref="detailPane"
           class="hero-inventory__detail"
-          :class="{ 'scroll-pane': fixedEquipment }"
+          :class="{
+            'scroll-pane': fixedEquipment,
+            'hero-inventory__detail--open': itemDetailsOpen,
+          }"
           :tabindex="fixedEquipment ? 0 : undefined"
           :role="fixedEquipment ? 'region' : undefined"
           :aria-label="fixedEquipment ? 'Item details' : undefined"
         >
+          <div v-if="itemDetailsOpen" class="hero-inventory__detail-toolbar">
+            <UiButton
+              :size="ButtonSize.SM"
+              :variant="ButtonVariant.GHOST"
+              @click="closeItemDetails"
+            >
+              Back to bag
+            </UiButton>
+          </div>
           <InventoryItemDetail
             v-if="picked"
             :key="picked.id"
             :item="picked"
             :is-consumable="isConsumable(picked)"
             :all-items="allItems"
+            :compare-equipment="fixedEquipment"
             :busy="pendingItemId === picked.id"
             :locked="isLocked(picked)"
             :in-run="Boolean(drink)"
@@ -334,7 +383,7 @@ function act(item: InventoryItem) {
             @remove="remove(picked!)"
             @drink="onDrink(picked!)"
           />
-          <p v-else-if="!isEmpty" class="hero-inventory__status">
+          <p v-else-if="!fixedEquipment && !isEmpty" class="hero-inventory__status">
             Pick an item to see what it does. A double click equips
             {{ drink ? "or drinks it" : "it" }}.
           </p>
@@ -542,6 +591,23 @@ function act(item: InventoryItem) {
     max-block-size: 55%;
     margin: 0;
     padding: var(--space-2);
+  }
+
+  .hero-inventory__detail--open {
+    flex: 1;
+    max-block-size: none;
+    container-type: inline-size;
+    background: transparent;
+    box-shadow: none;
+
+    .hero-inventory__feedback {
+      order: -1;
+    }
+  }
+
+  .hero-inventory__detail-toolbar {
+    order: -1;
+    justify-self: start;
   }
 
   @container (width >= 39rem) or ((width >= 24rem) and (height < 15rem)) {

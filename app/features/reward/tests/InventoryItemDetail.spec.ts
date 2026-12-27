@@ -50,13 +50,52 @@ describe("InventoryItemDetail", () => {
     expect(wrapper.text()).toContain("Iron Sword");
     expect(wrapper.text()).toContain("Rare");
     expect(wrapper.text()).toContain("In bag");
-    expect(wrapper.classes()).toContain("inventory-item--rare");
+    expect(wrapper.get(".inventory-item").classes()).toContain("inventory-item--rare");
   });
 
   it("emits equip with the proposed slot", async () => {
     const wrapper = mountRow(sword);
     await button(wrapper, "Equip")!.trigger("click");
     expect(wrapper.emitted("equip")).toEqual([["right"]]);
+  });
+
+  it("compares a two-handed weapon with both hands and counts a displaced item once", () => {
+    const right = { id: "right", name: "RIGHT_HAND" };
+    const left = { id: "left", name: "LEFT_HAND" };
+    const inspected = {
+      ...sword,
+      type: "TWO_HANDED_SWORD",
+      compatibleSlots: [right, left],
+      stats: [{ stat: "ATTACK", type: "FLAT", value: 8 }],
+    };
+    const equipped = {
+      ...inspected,
+      id: "old",
+      name: "Steel Greatsword",
+      isEquipped: true,
+      equippedSlots: [right, left],
+      stats: [{ stat: "ATTACK", type: "FLAT", value: 6 }],
+    };
+    const wrapper = mountRow(inspected, {
+      compareEquipment: true,
+      allItems: [inspected, equipped],
+    });
+
+    expect(wrapper.find("select").exists()).toBe(false);
+    const reference = wrapper.get('[aria-label="Currently equipped"]');
+    expect(reference.findAll(".inventory-item-reference__item")).toHaveLength(1);
+    expect(reference.text()).toContain("Right hand + Left hand");
+    expect(wrapper.get(".inventory-item__change--gain").text()).toBe("Attack +2");
+  });
+
+  it("identifies a free slot in the Camp comparison", () => {
+    const inspected = { ...sword, stats: [{ stat: "ATTACK", type: "FLAT", value: 4 }] };
+    const wrapper = mountRow(inspected, { compareEquipment: true });
+
+    expect(wrapper.get(".inventory-item-reference__empty").text()).toBe(
+      "Right hand is empty.",
+    );
+    expect(wrapper.get(".inventory-item__change--gain").text()).toBe("Attack +4");
   });
 
   it("asks for confirmation before removing", async () => {
@@ -144,7 +183,9 @@ describe("InventoryItemDetail", () => {
   it("writes why this hero cannot equip the item, and offers no equip", () => {
     const wrapper = mountRow({ ...sword, equipBlockReason: "Requires level 5" });
     expect(wrapper.get(".inventory-item__blocked").text()).toBe("Requires level 5");
-    expect(wrapper.classes()).toContain("inventory-item--blocked");
+    expect(wrapper.get(".inventory-item").classes()).toContain(
+      "inventory-item--blocked",
+    );
     expect(button(wrapper, "Equip")).toBeUndefined();
     expect(button(wrapper, "Remove")).toBeDefined();
   });

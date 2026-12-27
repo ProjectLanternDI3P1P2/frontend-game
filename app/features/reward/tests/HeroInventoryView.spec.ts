@@ -69,6 +69,7 @@ async function mountView(
     drink?: DrinkPotion;
     unconfirmedDrinks?: InventoryItem[];
     hero?: { name: string; classCode: "mage" };
+    fixedEquipment?: boolean;
   } = {},
 ) {
   const view = mount(HeroInventoryView, {
@@ -115,6 +116,68 @@ describe("HeroInventoryView", () => {
     expect(view.get('button[title="Mana potion"]').attributes("aria-pressed")).toBe(
       "true",
     );
+  });
+
+  it("compares a bag item with the chosen slot and equips it only on confirmation in Camp", async () => {
+    const first = { id: "jewel-one", name: "JEWELRY_1" };
+    const second = { id: "jewel-two", name: "JEWELRY_2" };
+    const blueRing = item({
+      id: "blue",
+      type: "RING",
+      name: "Blue Ring",
+      isEquipped: true,
+      equippedSlots: [first],
+      stats: [{ stat: "ATTACK", type: "FLAT", value: 4 }],
+    });
+    const redRing = item({
+      id: "red",
+      type: "RING",
+      name: "Red Ring",
+      isEquipped: true,
+      equippedSlots: [second],
+      stats: [
+        { stat: "ATTACK", type: "FLAT", value: 8 },
+        { stat: "DEFENSE", type: "PERCENT", value: 10 },
+      ],
+    });
+    const greenRing = item({
+      id: "green",
+      type: "RING",
+      name: "Green Ring",
+      compatibleSlots: [first, second],
+      stats: [{ stat: "ATTACK", type: "FLAT", value: 6 }],
+    });
+    api.getInventory.mockResolvedValue({
+      ...inventory,
+      items: [blueRing, redRing, greenRing],
+    });
+    const view = await mountView({ fixedEquipment: true });
+    const bagItem = view.get('button[title="Green Ring"]');
+    await bagItem.trigger("click");
+    await bagItem.trigger("dblclick");
+    expect(api.equipItem).not.toHaveBeenCalled();
+    const reference = view.get('[aria-label="Currently equipped"]');
+    expect(reference.text()).toContain("Blue Ring");
+    expect(view.get(".inventory-item__change--gain").text()).toBe("Attack +2");
+
+    await view.get("select").setValue(second.id);
+    expect(reference.text()).toContain("Red Ring");
+    expect(
+      view.findAll(".inventory-item__change--loss").map((row) => row.text()),
+    ).toEqual(["Attack −2", "Defense −10%"]);
+    await view
+      .findAll("button")
+      .find((button) => button.text() === "Equip")!
+      .trigger("click");
+    expect(api.equipItem).toHaveBeenCalledExactlyOnceWith("hero", "green", second.id);
+    await flushPromises();
+
+    await view.get('button[title="Red Ring"]').trigger("click");
+    expect(view.find('[aria-label="Currently equipped"]').exists()).toBe(false);
+    const details = view.get('[aria-label="Red Ring"].inventory-item');
+    expect(details.findAll("button").map((button) => button.text())).toEqual([
+      "Unequip",
+    ]);
   });
 
   it("does not use a potion outside a run, even on a double click", async () => {

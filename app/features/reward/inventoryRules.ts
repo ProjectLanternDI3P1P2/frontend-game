@@ -141,6 +141,69 @@ export function defaultSlot(
   return compatible.find((slot) => !occupied.has(slot.id)) ?? compatible[0]!;
 }
 
+/** Equipment replaced by this choice. Reward equips a two-handed sword in both hands. */
+export function equipmentComparison(
+  item: InventoryItem,
+  slotId: string | undefined,
+  allItems: readonly InventoryItem[],
+) {
+  const compatible = item.compatibleSlots ?? [];
+  const selected = compatible.find((slot) => slot.id === slotId);
+  if (!selected || allItems.some((other) => other.isEquipped && !other.equippedSlots))
+    return;
+
+  const slots =
+    item.type.trim().toUpperCase() === "TWO_HANDED_SWORD" ? compatible : [selected];
+  const targets = new Set(slots.map(({ id }) => id));
+  const replaced = allItems.filter(
+    (other) =>
+      other.id !== item.id &&
+      other.isEquipped &&
+      other.equippedSlots?.some(({ id }) => targets.has(id)),
+  );
+  const emptySlots = slots.filter(
+    ({ id }) =>
+      !replaced.some((other) => other.equippedSlots?.some((slot) => slot.id === id)),
+  );
+  return {
+    slots,
+    replaced,
+    emptySlots,
+    differences: equipmentBonusDifferences(item, replaced),
+  };
+}
+
+/** Flat bonuses and percentage bonuses are compared in separate units. */
+function equipmentBonusDifferences(
+  item: InventoryItem,
+  replaced: readonly InventoryItem[],
+) {
+  if (!item.stats || replaced.some((other) => !other.stats)) return null;
+
+  const differences = new Map<string, InventoryItemStat>();
+  const changes = [
+    ...item.stats,
+    ...replaced.flatMap((other) =>
+      (other.stats ?? []).map((stat) => ({ ...stat, value: -stat.value })),
+    ),
+  ];
+  for (const change of changes) {
+    const stat = change.stat.toUpperCase();
+    const type = change.type.toUpperCase();
+    if ((type !== "FLAT" && type !== "PERCENT") || !Number.isFinite(change.value))
+      continue;
+    const key = `${stat}:${type}`;
+    differences.set(key, {
+      stat,
+      type,
+      value: (differences.get(key)?.value ?? 0) + change.value,
+    });
+  }
+  return [...differences.values()]
+    .map((stat) => ({ ...stat, value: Number(stat.value.toFixed(2)) }))
+    .filter(({ value }) => value !== 0);
+}
+
 export function isFull(usage: CapacityUsage): boolean {
   return usage.used >= usage.limit;
 }
