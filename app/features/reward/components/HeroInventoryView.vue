@@ -4,12 +4,12 @@
  * the bag as a grid of squares, and the item picked in it.
  * Data and actions come through `useHeroInventory`, which goes through `api/`.
  */
-import { computed, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, ref, shallowRef, useId, watch } from "vue";
 import DungeonHall from "~/components/DungeonHall.vue";
 import type { HeroSheet } from "~/features/player/types";
 import UiButton from "~/shared/ui/UiButton.vue";
 import UiNotice from "~/shared/ui/UiNotice.vue";
-import { ButtonVariant, NoticeTone } from "~/shared/ui/ui.types";
+import { ButtonSize, ButtonVariant, NoticeTone } from "~/shared/ui/ui.types";
 import { useHeroInventory } from "../composables/useHeroInventory";
 import { equipmentSlots } from "../equipmentSlots";
 import {
@@ -134,6 +134,16 @@ const inventoryPane = ref<HTMLElement | null>(null);
 const bagsPane = ref<HTMLElement | null>(null);
 const detailPane = ref<HTMLElement | null>(null);
 const itemTrigger = shallowRef<HTMLButtonElement | null>(null);
+const choosingJewelrySlot = ref(false);
+const jewelryPromptId = useId();
+const jewelrySlots = computed(() =>
+  (picked.value?.compatibleSlots ?? []).filter(
+    ({ name }) => name === "JEWELRY_1" || name === "JEWELRY_2",
+  ),
+);
+const jewelryTargets = computed(() =>
+  choosingJewelrySlot.value ? jewelrySlots.value.map(({ name }) => name) : undefined,
+);
 
 function selectItem(item: InventoryItem, event: MouseEvent) {
   if (props.fixedEquipment) {
@@ -260,6 +270,49 @@ async function onEquip(item: InventoryItem, slotId: string) {
   if (await equip(item, slotId)) effectKey.value++;
 }
 
+function openJewelryPicker() {
+  choosingJewelrySlot.value = true;
+}
+
+watch(
+  choosingJewelrySlot,
+  (choosing, _, onCleanup) => {
+    const pane = inventoryPane.value;
+    if (!choosing || !pane) return;
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      void closeJewelryPicker();
+    }
+
+    pane.addEventListener("keydown", closeOnEscape);
+    onCleanup(() => pane.removeEventListener("keydown", closeOnEscape));
+    pane.querySelector<HTMLButtonElement>("[data-equipment-slot]")?.focus({
+      preventScroll: true,
+    });
+  },
+  { flush: "post" },
+);
+
+async function closeJewelryPicker() {
+  choosingJewelrySlot.value = false;
+  await nextTick();
+  selectedTile()?.focus({ preventScroll: true });
+}
+
+async function equipJewelry(slotKey: string) {
+  const item = picked.value;
+  const slot = jewelrySlots.value.find(({ name }) => name === slotKey);
+  if (!choosingJewelrySlot.value || !item || !slot) return;
+  void closeJewelryPicker();
+  await onEquip(item, slot.id);
+  if (pickedId.value === item.id && document.activeElement === document.body) {
+    selectedTile()?.focus({ preventScroll: true });
+  }
+}
+
 /** Why this potion cannot be drunk now; null out of a run. */
 const drinkBlock = (item: InventoryItem) =>
   props.drink && isConsumable(item)
@@ -316,7 +369,14 @@ function act(item: InventoryItem) {
       <UiButton :variant="ButtonVariant.SECONDARY" @click="retry">Try again</UiButton>
     </UiNotice>
 
-    <div v-else ref="inventoryPane" class="hero-inventory__layout">
+    <div
+      v-else
+      ref="inventoryPane"
+      class="hero-inventory__layout"
+      :role="choosingJewelrySlot ? 'dialog' : undefined"
+      :aria-label="choosingJewelrySlot ? 'Choose a jewelry slot' : undefined"
+      :aria-describedby="choosingJewelrySlot ? jewelryPromptId : undefined"
+    >
       <section class="hero-inventory__hero" aria-label="Worn equipment">
         <DungeonHall class="hero-inventory__hall" torches>
           <slot name="portrait-heading" />
@@ -340,8 +400,10 @@ function act(item: InventoryItem) {
           :slots="equipment"
           :selected-id="picked?.id"
           :pending-item-id="pendingItemId"
+          :target-slots="jewelryTargets"
           @select="selectItem"
           @act="!fixedEquipment && act($event)"
+          @choose="equipJewelry"
         />
         <p v-if="drink && !isEmpty" class="hero-inventory__next-fight">
           Your next fight uses this equipment.
@@ -352,6 +414,7 @@ function act(item: InventoryItem) {
         ref="bagsPane"
         class="hero-inventory__bags"
         :class="{ 'scroll-pane': fixedEquipment }"
+        :inert="choosingJewelrySlot"
         :tabindex="fixedEquipment ? 0 : undefined"
         :role="fixedEquipment ? 'region' : undefined"
         :aria-label="fixedEquipment ? 'Inventory bags' : undefined"
@@ -436,9 +499,24 @@ function act(item: InventoryItem) {
         </section>
       </div>
 
+      <div v-if="choosingJewelrySlot" class="hero-inventory__jewelry-picker">
+        <div class="hero-inventory__jewelry-prompt">
+          <p :id="jewelryPromptId">Click a jewelry slot to equip this item.</p>
+          <UiButton
+            :size="ButtonSize.SM"
+            :variant="ButtonVariant.SECONDARY"
+            @click="closeJewelryPicker"
+            >Cancel</UiButton
+          >
+        </div>
+      </div>
+
       <Teleport to="body" :disabled="!fixedEquipment">
         <div
-          v-if="picked || (!fixedEquipment && (!isEmpty || feedback))"
+          v-if="
+            !choosingJewelrySlot &&
+            (picked || (!fixedEquipment && (!isEmpty || feedback)))
+          "
           ref="detailPane"
           class="hero-inventory__detail"
           :class="{ 'hero-inventory__detail--floating': fixedEquipment }"
@@ -453,11 +531,13 @@ function act(item: InventoryItem) {
             :is-consumable="isConsumable(picked)"
             :all-items="allItems"
             :compare-equipment="fixedEquipment"
+            :pick-equipment-slot="fixedEquipment && jewelrySlots.length > 0"
             :busy="pendingItemId === picked.id"
             :locked="isLocked(picked)"
             :in-run="Boolean(drink)"
             :drink-block-reason="drinkBlock(picked)"
             @equip="(slotId) => onEquip(picked!, slotId)"
+            @pick-slot="openJewelryPicker"
             @unequip="unequip(picked!)"
             @remove="remove(picked!)"
             @drink="onDrink(picked!)"
@@ -680,6 +760,7 @@ function act(item: InventoryItem) {
   gap: var(--space-2);
 
   .hero-inventory__layout {
+    position: relative;
     flex: 1;
     min-block-size: 0;
     gap: var(--space-2);
@@ -699,6 +780,42 @@ function act(item: InventoryItem) {
   .hero-inventory__bags {
     grid-area: bags;
     padding: var(--space-1);
+  }
+
+  .hero-inventory__jewelry-picker {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    display: grid;
+    container: jewelry-picker / size;
+    grid-area: bags;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    padding: var(--space-2);
+    background: rgb(16 13 20 / 72%);
+  }
+
+  .hero-inventory__jewelry-prompt {
+    display: grid;
+    max-inline-size: 24rem;
+    justify-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background: var(--color-surface-raised);
+    box-shadow: var(--frame-strong), var(--shadow-md);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  @container jewelry-picker (height < 9rem) {
+    .hero-inventory__jewelry-prompt {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      padding: var(--space-2);
+      font-size: var(--font-size-sm);
+      line-height: 1.3;
+      text-align: start;
+    }
   }
 
   @container (width >= 39rem) or ((width >= 24rem) and (height < 15rem)) {

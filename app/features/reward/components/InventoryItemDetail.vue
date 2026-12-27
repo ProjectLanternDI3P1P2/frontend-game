@@ -32,6 +32,8 @@ const props = defineProps<{
   allItems: readonly InventoryItem[];
   /** Show the Camp item card and compare it with the equipment it would replace. */
   compareEquipment?: boolean;
+  /** Let the player pick the destination on the hero's equipment. */
+  pickEquipmentSlot?: boolean;
   /** This item's action is in flight. */
   busy: boolean;
   /** Another item's action is in flight. */
@@ -44,6 +46,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   equip: [slotId: string];
+  pickSlot: [];
   unequip: [];
   remove: [];
   drink: [];
@@ -123,7 +126,8 @@ const comparison = computed(() =>
 );
 
 function onEquip() {
-  if (selectedSlotId.value) emit("equip", selectedSlotId.value);
+  if (props.pickEquipmentSlot) emit("pickSlot");
+  else if (selectedSlotId.value) emit("equip", selectedSlotId.value);
 }
 
 function onConfirmRemoval() {
@@ -277,7 +281,9 @@ function onConfirmRemoval() {
         <template v-if="has(InventoryAction.EQUIP)">
           <UiSelect
             v-if="
-              slotOptions.length > 1 && (!comparison || comparison.slots.length === 1)
+              !pickEquipmentSlot &&
+              slotOptions.length > 1 &&
+              (!comparison || comparison.slots.length === 1)
             "
             v-model="selectedSlotId"
             class="inventory-item__slot-picker"
@@ -288,7 +294,7 @@ function onConfirmRemoval() {
           <UiButton
             :size="ButtonSize.SM"
             :busy="busy"
-            :disabled="disabled || !selectedSlotId"
+            :disabled="disabled || (!pickEquipmentSlot && !selectedSlotId)"
             @click="onEquip"
             >Equip</UiButton
           >
