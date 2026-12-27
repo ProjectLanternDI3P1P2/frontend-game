@@ -118,7 +118,7 @@ describe("HeroInventoryView", () => {
     );
   });
 
-  it("compares a bag ring and equips it after clicking a jewelry slot in Camp", async () => {
+  it("compares both jewelry slots before equipping a ring in Camp", async () => {
     const first = { id: "jewel-one", name: "JEWELRY_1" };
     const second = { id: "jewel-two", name: "JEWELRY_2" };
     const blueRing = item({
@@ -145,7 +145,7 @@ describe("HeroInventoryView", () => {
       type: "RING",
       name: "Green Ring",
       description: "A green stone set in silver.",
-      compatibleSlots: [first, second],
+      compatibleSlots: [second, first],
       stats: [{ stat: "ATTACK", type: "FLAT", value: 6 }],
     });
     const amberRing = { ...greenRing, id: "amber", name: "Amber Ring" };
@@ -171,8 +171,16 @@ describe("HeroInventoryView", () => {
     expect(bag.isVisible()).toBe(true);
     await bagItem.trigger("click");
     const reference = view.get('[aria-label="Currently equipped"]');
-    expect(reference.text()).toContain("Blue Ring");
-    expect(view.get(".inventory-item__change--gain").text()).toBe("Attack +2");
+    const [jewelryOne, jewelryTwo] = reference.findAll("section");
+    expect(jewelryOne!.attributes("aria-label")).toBe("Jewelry 1");
+    expect(jewelryOne!.text()).toContain("Blue Ring");
+    expect(jewelryOne!.get(".equipment-bonus-changes__gain").text()).toBe("Attack +2");
+    expect(jewelryTwo!.attributes("aria-label")).toBe("Jewelry 2");
+    expect(jewelryTwo!.text()).toContain("Red Ring");
+    expect(
+      jewelryTwo!.findAll(".equipment-bonus-changes__loss").map((row) => row.text()),
+    ).toEqual(["Attack −2", "Defense −10%"]);
+    expect(view.find(".inventory-item__comparison").exists()).toBe(false);
 
     const info = view.get('button[aria-label="Item description"]');
     await info.trigger("click");

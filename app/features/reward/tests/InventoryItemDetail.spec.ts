@@ -85,7 +85,7 @@ describe("InventoryItemDetail", () => {
     const reference = wrapper.get('[aria-label="Currently equipped"]');
     expect(reference.findAll(".inventory-item-reference__item")).toHaveLength(1);
     expect(reference.text()).toContain("Right hand + Left hand");
-    expect(wrapper.get(".inventory-item__change--gain").text()).toBe("Attack +2");
+    expect(wrapper.get(".equipment-bonus-changes__gain").text()).toBe("Attack +2");
   });
 
   it("identifies a free slot in the Camp comparison", () => {
@@ -95,7 +95,7 @@ describe("InventoryItemDetail", () => {
     expect(wrapper.get(".inventory-item-reference__empty").text()).toBe(
       "Right hand is empty.",
     );
-    expect(wrapper.get(".inventory-item__change--gain").text()).toBe("Attack +4");
+    expect(wrapper.get(".equipment-bonus-changes__gain").text()).toBe("Attack +4");
   });
 
   it("asks for confirmation before removing", async () => {

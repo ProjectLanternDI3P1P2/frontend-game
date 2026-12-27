@@ -17,8 +17,9 @@ import {
   worksOutOfFight,
 } from "../inventoryRules";
 import { itemIcon } from "../itemLooks";
+import EquipmentBonusChanges from "./EquipmentBonusChanges.vue";
 import ItemIcon from "./ItemIcon.vue";
-import { InventoryAction, type InventoryItem } from "../types";
+import { InventoryAction, type InventoryItem, type InventorySlot } from "../types";
 import UiBadge from "~/shared/ui/UiBadge.vue";
 import UiButton from "~/shared/ui/UiButton.vue";
 import UiIconButton, { IconButtonSize } from "~/shared/ui/UiIconButton.vue";
@@ -32,8 +33,8 @@ const props = defineProps<{
   allItems: readonly InventoryItem[];
   /** Show the Camp item card and compare it with the equipment it would replace. */
   compareEquipment?: boolean;
-  /** Let the player pick the destination on the hero's equipment. */
-  pickEquipmentSlot?: boolean;
+  /** Camp jewelry destinations, in display order. */
+  jewelrySlots?: readonly InventorySlot[];
   /** This item's action is in flight. */
   busy: boolean;
   /** Another item's action is in flight. */
@@ -119,14 +120,25 @@ const equippedIn = computed(() =>
   (props.item.equippedSlots ?? []).map((slot) => slotLabel(slot.name)).join(" + "),
 );
 
-const comparison = computed(() =>
-  props.compareEquipment && has(InventoryAction.EQUIP)
-    ? equipmentComparison(props.item, selectedSlotId.value, props.allItems)
-    : undefined,
+const picksJewelrySlot = computed(() => Boolean(props.jewelrySlots?.length));
+const comparisons = computed(() => {
+  if (!props.compareEquipment || !has(InventoryAction.EQUIP)) return [];
+  const slotIds = props.jewelrySlots?.length
+    ? props.jewelrySlots.map(({ id }) => id)
+    : [selectedSlotId.value];
+  return slotIds.flatMap((id) => {
+    const comparison = equipmentComparison(props.item, id, props.allItems);
+    if (!comparison) return [];
+    const label = comparison.slots.map(({ name }) => slotLabel(name)).join(" + ");
+    return [{ ...comparison, label }];
+  });
+});
+const singleComparison = computed(() =>
+  picksJewelrySlot.value ? undefined : comparisons.value[0],
 );
 
 function onEquip() {
-  if (props.pickEquipmentSlot) emit("pickSlot");
+  if (picksJewelrySlot.value) emit("pickSlot");
   else if (selectedSlotId.value) emit("equip", selectedSlotId.value);
 }
 
@@ -140,7 +152,7 @@ function onConfirmRemoval() {
   <div
     ref="itemDetail"
     class="inventory-item-detail"
-    :class="{ 'inventory-item-detail--compare': comparison }"
+    :class="{ 'inventory-item-detail--compare': comparisons.length }"
   >
     <section
       class="inventory-item"
@@ -210,26 +222,11 @@ function onConfirmRemoval() {
             {{ statLabel(stat) }}
           </li>
         </ul>
-        <div v-if="comparison?.differences" class="inventory-item__comparison">
-          <p>Bonus changes</p>
-          <ul
-            v-if="comparison.differences.length"
-            aria-label="Change in equipment bonuses"
-          >
-            <li
-              v-for="stat in comparison.differences"
-              :key="stat.stat + stat.type"
-              :class="
-                stat.value < 0
-                  ? 'inventory-item__change--loss'
-                  : 'inventory-item__change--gain'
-              "
-            >
-              {{ statLabel(stat) }}
-            </li>
-          </ul>
-          <p v-else>No change</p>
-        </div>
+        <EquipmentBonusChanges
+          v-if="singleComparison?.differences"
+          class="inventory-item__comparison"
+          :changes="singleComparison.differences"
+        />
         <ul
           v-if="effects.length"
           class="inventory-item__stats"
@@ -281,9 +278,9 @@ function onConfirmRemoval() {
         <template v-if="has(InventoryAction.EQUIP)">
           <UiSelect
             v-if="
-              !pickEquipmentSlot &&
+              !picksJewelrySlot &&
               slotOptions.length > 1 &&
-              (!comparison || comparison.slots.length === 1)
+              (!singleComparison || singleComparison.slots.length === 1)
             "
             v-model="selectedSlotId"
             class="inventory-item__slot-picker"
@@ -294,7 +291,7 @@ function onConfirmRemoval() {
           <UiButton
             :size="ButtonSize.SM"
             :busy="busy"
-            :disabled="disabled || (!pickEquipmentSlot && !selectedSlotId)"
+            :disabled="disabled || (!picksJewelrySlot && !selectedSlotId)"
             @click="onEquip"
             >Equip</UiButton
           >
@@ -375,46 +372,62 @@ function onConfirmRemoval() {
         </div>
       </div>
     </section>
-    <section
-      v-if="comparison"
-      class="inventory-item-reference"
+    <div
+      v-if="comparisons.length"
+      class="inventory-item-references"
+      role="region"
       aria-label="Currently equipped"
     >
-      <div class="inventory-item-reference__heading">
-        <h3>Currently equipped</h3>
-        <p>{{ comparison.slots.map(({ name }) => slotLabel(name)).join(" + ") }}</p>
-      </div>
-      <div
-        v-for="current in comparison.replaced"
-        :key="current.id"
-        class="inventory-item-reference__item"
-        :class="`inventory-item--${rarityTone(current.rarity)}`"
+      <section
+        v-for="comparison in comparisons"
+        :key="comparison.label"
+        class="inventory-item-reference"
+        :class="{ 'inventory-item-reference--jewelry': picksJewelrySlot }"
+        :aria-label="comparison.label"
       >
-        <ItemIcon :icon="itemIcon(current)" :scale="2" />
-        <div>
-          <h4 class="inventory-item__name">{{ current.name }}</h4>
-          <p class="inventory-item__meta">
-            <span class="inventory-item__rarity">{{ current.rarity }}</span>
-          </p>
-          <ul
-            v-if="current.stats?.length"
-            class="inventory-item-reference__stats"
-            :aria-label="`Stats of ${current.name}`"
-          >
-            <li v-for="(stat, index) in current.stats" :key="index">
-              {{ statLabel(stat) }}
-            </li>
-          </ul>
+        <div class="inventory-item-reference__heading">
+          <h3 v-if="picksJewelrySlot">{{ comparison.label }}</h3>
+          <template v-else>
+            <h3>Currently equipped</h3>
+            <p>{{ comparison.label }}</p>
+          </template>
         </div>
-      </div>
-      <p
-        v-for="slot in comparison.emptySlots"
-        :key="slot.id"
-        class="inventory-item-reference__empty"
-      >
-        {{ slotLabel(slot.name) }} is empty.
-      </p>
-    </section>
+        <div
+          v-for="current in comparison.replaced"
+          :key="current.id"
+          class="inventory-item-reference__item"
+          :class="`inventory-item--${rarityTone(current.rarity)}`"
+        >
+          <ItemIcon :icon="itemIcon(current)" :scale="picksJewelrySlot ? 1 : 2" />
+          <div>
+            <h4 class="inventory-item__name">{{ current.name }}</h4>
+            <p class="inventory-item__meta">
+              <span class="inventory-item__rarity">{{ current.rarity }}</span>
+            </p>
+            <ul
+              v-if="current.stats?.length"
+              class="inventory-item-reference__stats"
+              :aria-label="`Stats of ${current.name}`"
+            >
+              <li v-for="(stat, index) in current.stats" :key="index">
+                {{ statLabel(stat) }}
+              </li>
+            </ul>
+          </div>
+        </div>
+        <p
+          v-for="slot in comparison.emptySlots"
+          :key="slot.id"
+          class="inventory-item-reference__empty"
+        >
+          {{ picksJewelrySlot ? "Empty slot" : `${slotLabel(slot.name)} is empty.` }}
+        </p>
+        <EquipmentBonusChanges
+          v-if="picksJewelrySlot && comparison.differences"
+          :changes="comparison.differences"
+        />
+      </section>
+    </div>
   </div>
 </template>
 
@@ -435,7 +448,7 @@ function onConfirmRemoval() {
       grid-area: inspected;
     }
 
-    .inventory-item-reference {
+    .inventory-item-references {
       grid-area: equipped;
     }
   }
@@ -554,31 +567,7 @@ function onConfirmRemoval() {
   }
 
   &__comparison {
-    display: grid;
-    gap: var(--space-1);
-    inline-size: 100%;
     margin-block-start: var(--space-2);
-    border-block-start: var(--pixel) solid var(--color-border-subtle);
-    padding-block-start: var(--space-2);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-
-    ul {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-1) var(--space-3);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-  }
-
-  &__change--gain {
-    color: var(--color-success);
-  }
-
-  &__change--loss {
-    color: var(--color-danger);
   }
 
   &__name {
@@ -683,6 +672,12 @@ function onConfirmRemoval() {
   }
 }
 
+.inventory-item-references {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-2);
+}
+
 .inventory-item-reference {
   --rarity-color: var(--color-rarity-common);
 
@@ -720,6 +715,12 @@ function onConfirmRemoval() {
     font-size: var(--font-size-sm);
     list-style: none;
   }
+
+  &--jewelry &__stats {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+  }
 }
 
 @container (width < 22rem) {
@@ -733,7 +734,8 @@ function onConfirmRemoval() {
     }
   }
 
-  .inventory-item-reference__item {
+  .inventory-item-reference:not(.inventory-item-reference--jewelry)
+    .inventory-item-reference__item {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -137,9 +137,9 @@ const itemTrigger = shallowRef<HTMLButtonElement | null>(null);
 const choosingJewelrySlot = ref(false);
 const jewelryPromptId = useId();
 const jewelrySlots = computed(() =>
-  (picked.value?.compatibleSlots ?? []).filter(
-    ({ name }) => name === "JEWELRY_1" || name === "JEWELRY_2",
-  ),
+  (picked.value?.compatibleSlots ?? [])
+    .filter(({ name }) => name === "JEWELRY_1" || name === "JEWELRY_2")
+    .sort((first, second) => first.name.localeCompare(second.name)),
 );
 const jewelryTargets = computed(() =>
   choosingJewelrySlot.value ? jewelrySlots.value.map(({ name }) => name) : undefined,
@@ -531,7 +531,7 @@ function act(item: InventoryItem) {
             :is-consumable="isConsumable(picked)"
             :all-items="allItems"
             :compare-equipment="fixedEquipment"
-            :pick-equipment-slot="fixedEquipment && jewelrySlots.length > 0"
+            :jewelry-slots="fixedEquipment ? jewelrySlots : undefined"
             :busy="pendingItemId === picked.id"
             :locked="isLocked(picked)"
             :in-run="Boolean(drink)"
