@@ -37,11 +37,10 @@ hero id:
 - `followCombat(combatId, heroIds)` asks every second until the XP of that fight is credited,
   for 15 seconds at most, then sets `isLate`.
 
-`HeroXpBar` draws one hero, in full or `compact`. On the sheet, the level is shown
-with the Player stats. When Leaderboard reports a different level, the bar labels
-the XP level separately. In the dungeon, `SelectedHeroXp` finds the hero selected
-in the roster and tells the HUD which hero that is (`selected`). The dungeon HUD
-opens its own inventory dialog. An XP request failure hides the bar.
+`HeroXpBar` draws one hero, in full or `compact`. In Camp, the sheet shows the Player
+level and its NG+ badge beside the XP from Leaderboard. In the dungeon, `SelectedHeroXp`
+finds the hero selected in the roster and tells the HUD which hero that is (`selected`).
+The dungeon HUD opens its own inventory dialog. An XP request failure hides the bar.
 
 ## Hero stats
 

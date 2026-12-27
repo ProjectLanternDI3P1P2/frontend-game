@@ -6,6 +6,7 @@ import HeroRenameModal from "../components/HeroRenameModal.vue";
 import type { HeroSheet } from "../types";
 
 const getHeroSheet = vi.fn();
+const getProgress = vi.fn();
 const state = new Map<string, Ref<unknown>>();
 vi.mock("../api/playerApi", () => ({
   usePlayerApi: () => ({
@@ -15,7 +16,7 @@ vi.mock("../api/playerApi", () => ({
   }),
 }));
 vi.mock("../api/heroProgressApi", () => ({
-  useHeroProgressApi: () => ({ getProgress: async () => [] }),
+  useHeroProgressApi: () => ({ getProgress }),
 }));
 
 const sheet: HeroSheet = {
@@ -43,7 +44,6 @@ async function showSheet(hero: HeroSheet) {
         HeroEquipmentPreview: true,
         HeroDeletionModal: true,
         HeroRenameModal: true,
-        HeroXpBar: true,
         ItemIcon: true,
       },
     },
@@ -61,6 +61,7 @@ const identity = (page: Awaited<ReturnType<typeof showSheet>>) =>
 
 describe("Hero sheet stats", () => {
   beforeEach(() => {
+    getProgress.mockResolvedValue([]);
     for (const [name, value] of Object.entries({
       computed,
       onMounted,
@@ -85,24 +86,38 @@ describe("Hero sheet stats", () => {
     const page = await showSheet({ ...sheet, maximumMana: 84, attack: 28, speed: 20 });
 
     expect(identity(page)).toEqual([
-      "Level: 5",
       "Health: 139 HP",
       "Mana: 84 MP",
       "Attack: 28",
       "Speed: 20",
       "Created: 01/12/2026",
     ]);
+    expect(page.get(".hero-xp__level").text()).toBe("Level 5");
+    expect(page.find("progress").exists()).toBe(false);
     expect(page.get(".hero-detail__panel--class h2").text()).toBe("Mage");
   });
 
   it("shows nothing of the stats Player does not send", async () => {
     const page = await showSheet(sheet);
 
-    expect(identity(page)).toEqual([
-      "Level: 5",
-      "Health: 139 HP",
-      "Created: 01/12/2026",
+    expect(identity(page)).toEqual(["Health: 139 HP", "Created: 01/12/2026"]);
+  });
+
+  it("shows the Player level and NG+ with XP when the levels differ", async () => {
+    getProgress.mockResolvedValue([
+      { heroId: sheet.id, level: 2, xpIntoLevel: 340, xpForNextLevel: 2200 },
     ]);
+    const page = await showSheet({ ...sheet, dungeonLevel: 3 });
+
+    expect(page.get(".hero-xp__level > span").text()).toBe("Level 5");
+    expect(page.get(".hero-xp__level .new-game-plus").text()).toBe("NG+2");
+    expect(page.get(".hero-xp__points").text()).toBe("340 / 2200 XP");
+    expect(page.get("progress").attributes()).toMatchObject({
+      value: "340",
+      max: "2200",
+    });
+    expect(page.get(".hero-detail__identity").text()).not.toContain("XP level");
+    expect(identity(page)).toEqual(["Health: 139 HP", "Created: 01/12/2026"]);
   });
 
   it("refreshes the identity after a rename within Camp", async () => {

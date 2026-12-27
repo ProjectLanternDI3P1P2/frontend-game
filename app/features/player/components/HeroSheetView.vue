@@ -178,23 +178,13 @@ onMounted(load);
               :label="hero.name + ' portrait'"
             />
           </DungeonHall>
-          <HeroXpBar
-            v-if="heroProgress"
-            :progress="heroProgress"
-            :level-label="
-              heroProgress.level === hero.level
-                ? false
-                : `XP level ${heroProgress.level}`
-            "
-          />
+          <HeroXpBar :progress="heroProgress ?? undefined">
+            <template #level>
+              <span>Level {{ hero.level }}</span>
+              <NewGamePlusBadge :dungeon-level="hero.dungeonLevel" />
+            </template>
+          </HeroXpBar>
           <dl>
-            <div>
-              <dt>Level</dt>
-              <dd>
-                {{ hero.level }}
-                <NewGamePlusBadge :dungeon-level="hero.dungeonLevel" />
-              </dd>
-            </div>
             <div>
               <dt>Health</dt>
               <dd>{{ hero.maximumHealth }} HP</dd>

@@ -3,32 +3,31 @@
 import UiProgressBar from "~/shared/ui/UiProgressBar.vue";
 import type { HeroProgress } from "../types";
 
-withDefaults(
-  defineProps<{
-    progress: HeroProgress;
-    /** One small line, wrapping when it lacks room, for tight places. */
-    compact?: boolean;
-    /** Override or omit the level when it is already part of the hero sheet. */
-    levelLabel?: string | false;
-  }>(),
-  { levelLabel: undefined },
-);
+defineProps<{
+  progress?: HeroProgress;
+  /** One small line, wrapping when it lacks room, for tight places. */
+  compact?: boolean;
+}>();
 </script>
 
 <template>
   <div class="hero-xp" :class="{ 'hero-xp--compact': compact }">
-    <span v-if="levelLabel !== false" class="hero-xp__level">{{
-      levelLabel ?? `Lv ${progress.level}`
-    }}</span>
-    <UiProgressBar
-      class="hero-xp__bar"
-      aria-hidden="true"
-      :value="progress.xpIntoLevel"
-      :max="progress.xpForNextLevel"
-    />
-    <span class="hero-xp__points">
-      {{ progress.xpIntoLevel }} / {{ progress.xpForNextLevel }} XP
+    <span v-if="$slots.level || progress" class="hero-xp__level">
+      <slot name="level">
+        <template v-if="progress">Lv {{ progress.level }}</template>
+      </slot>
     </span>
+    <template v-if="progress">
+      <UiProgressBar
+        class="hero-xp__bar"
+        aria-hidden="true"
+        :value="progress.xpIntoLevel"
+        :max="progress.xpForNextLevel"
+      />
+      <span class="hero-xp__points">
+        {{ progress.xpIntoLevel }} / {{ progress.xpForNextLevel }} XP
+      </span>
+    </template>
   </div>
 </template>
 
@@ -50,6 +49,10 @@ withDefaults(
   }
 
   &__level {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
     font-weight: var(--font-weight-bold);
   }
 
