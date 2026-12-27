@@ -11,7 +11,7 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  select: [item: InventoryItem];
+  select: [item: InventoryItem, event: MouseEvent];
   act: [item: InventoryItem];
 }>();
 </script>
@@ -25,7 +25,7 @@ const emit = defineEmits<{
         :selected="slot.item?.id === selectedId"
         :busy="slot.item?.id === pendingItemId"
         :read-only="readOnly"
-        @select="slot.item && emit('select', slot.item)"
+        @select="slot.item && emit('select', slot.item, $event)"
         @act="slot.item && emit('act', slot.item)"
       />
       <span class="hero-equipment-slots__label" :title="slot.label">

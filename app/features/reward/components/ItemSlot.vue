@@ -21,7 +21,7 @@ const props = defineProps<{
 
 const blocked = computed(() => props.item?.equipBlockReason ?? props.blockReason);
 
-defineEmits<{ select: []; act: [] }>();
+defineEmits<{ select: [event: MouseEvent]; act: [] }>();
 
 const label = computed(() => {
   if (!props.item) return "";
@@ -59,8 +59,9 @@ const label = computed(() => {
     ]"
     :aria-label="label"
     :aria-pressed="readOnly ? undefined : selected"
+    :data-inventory-item-id="item.id"
     :title="readOnly ? label : blocked ? `${item.name}: ${blocked}` : item.name"
-    @click="!readOnly && $emit('select')"
+    @click="!readOnly && $emit('select', $event)"
     @dblclick="!readOnly && $emit('act')"
   >
     <ItemIcon class="item-slot__icon" :icon="itemIcon(item)" :scale="3" />

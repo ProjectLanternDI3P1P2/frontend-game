@@ -4,7 +4,7 @@
  * the bag as a grid of squares, and the item picked in it.
  * Data and actions come through `useHeroInventory`, which goes through `api/`.
  */
-import { computed, ref, watch } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
 import DungeonHall from "~/components/DungeonHall.vue";
 import type { HeroSheet } from "~/features/player/types";
 import UiButton from "~/shared/ui/UiButton.vue";
@@ -135,60 +135,93 @@ const pickedId = ref<string | null>(null);
 const picked = computed(
   () => allItems.value.find(({ id }) => id === pickedId.value) ?? null,
 );
-const heroPane = ref<HTMLElement | null>(null);
+const inventoryPane = ref<HTMLElement | null>(null);
 const bagsPane = ref<HTMLElement | null>(null);
 const detailPane = ref<HTMLElement | null>(null);
-let itemTrigger: HTMLButtonElement | null = null;
+const itemTrigger = shallowRef<HTMLButtonElement | null>(null);
 
-function selectItem(item: InventoryItem) {
+function selectItem(item: InventoryItem, event: MouseEvent) {
   if (props.fixedEquipment) {
-    itemTrigger =
-      document.activeElement instanceof HTMLButtonElement
-        ? document.activeElement
-        : null;
+    itemTrigger.value =
+      event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null;
     if (pickedId.value !== item.id) feedback.value = null;
   }
   pickedId.value = item.id;
 }
 
+function selectedTile() {
+  if (itemTrigger.value?.isConnected) return itemTrigger.value;
+  if (!pickedId.value) return;
+  // Equipping or unequipping moves an item to a new tile.
+  return inventoryPane.value?.querySelector<HTMLButtonElement>(
+    `button[data-inventory-item-id="${CSS.escape(pickedId.value)}"]`,
+  );
+}
+
 function closeItemDetails() {
+  const tile = selectedTile();
   pickedId.value = null;
-  (itemTrigger?.isConnected ? itemTrigger : bagsPane.value)?.focus({
-    preventScroll: true,
-  });
-  itemTrigger = null;
+  (tile ?? bagsPane.value)?.focus({ preventScroll: true });
+  itemTrigger.value = null;
 }
 
 watch(
-  [heroPane, detailPane],
-  ([anchor, panel], _, onCleanup) => {
-    if (!props.fixedEquipment || !anchor || !panel?.isConnected) return;
+  [picked, itemTrigger, detailPane],
+  ([item, , panel], _, onCleanup) => {
+    if (!props.fixedEquipment || !item || !panel?.isConnected) return;
+    const tile = selectedTile();
+    if (!tile) return;
+    const bag = bagsPane.value;
 
-    panel.showPopover?.();
-    const gap = 12;
+    if (panel.showPopover && !panel.matches(":popover-open")) panel.showPopover();
+    const margin = 12;
+    const gap = 6;
     function place() {
-      if (!anchor || !panel) return;
-      const hero = anchor.getBoundingClientRect();
+      if (!tile || !panel) return;
+      const anchor = tile.getBoundingClientRect();
+      if (bag?.contains(tile)) {
+        const bounds = bag.getBoundingClientRect();
+        if (anchor.bottom <= bounds.top || anchor.top >= bounds.bottom) {
+          dismiss();
+          return;
+        }
+      }
+
       const scale = Math.min(
         1,
-        (window.innerHeight - 2 * gap) / Math.max(1, panel.offsetHeight),
+        (window.innerHeight - 2 * margin) / Math.max(1, panel.offsetHeight),
       );
       const width = panel.offsetWidth * scale;
       const height = panel.offsetHeight * scale;
-      const left = Math.max(gap, Math.min(hero.left, window.innerWidth - width - gap));
+      const card = panel.querySelector<HTMLElement>(".inventory-item--card");
+      const left = Math.max(
+        margin,
+        Math.min(
+          anchor.left - (card?.offsetLeft ?? 0) * scale,
+          window.innerWidth - width - margin,
+        ),
+      );
+      const below = anchor.bottom + gap - (card?.offsetTop ?? 0) * scale;
+      const above = anchor.top - gap - height;
+      const requestedTop =
+        below + height > window.innerHeight - margin && above >= margin ? above : below;
       const top = Math.max(
-        gap,
-        Math.min(hero.bottom + gap, window.innerHeight - height - gap),
+        margin,
+        Math.min(requestedTop, window.innerHeight - height - margin),
       );
       panel.style.setProperty("--item-details-scale", String(scale));
       panel.style.setProperty("--item-details-left", `${left}px`);
       panel.style.setProperty("--item-details-top", `${top}px`);
     }
 
+    function dismiss() {
+      pickedId.value = null;
+      itemTrigger.value = null;
+    }
+
     function dismissOutside(event: MouseEvent) {
       if (event.target instanceof Node && !panel?.contains(event.target)) {
-        pickedId.value = null;
-        itemTrigger = null;
+        dismiss();
       }
     }
 
@@ -198,13 +231,15 @@ watch(
 
     place();
     const observer = new ResizeObserver(place);
-    observer.observe(anchor);
+    observer.observe(tile);
     observer.observe(panel);
+    bag?.addEventListener("scroll", place);
     window.addEventListener("resize", place);
     document.addEventListener("click", dismissOutside, true);
     document.addEventListener("keydown", dismissOnEscape);
     onCleanup(() => {
       observer.disconnect();
+      bag?.removeEventListener("scroll", place);
       window.removeEventListener("resize", place);
       document.removeEventListener("click", dismissOutside, true);
       document.removeEventListener("keydown", dismissOnEscape);
@@ -281,8 +316,8 @@ function act(item: InventoryItem) {
       <UiButton :variant="ButtonVariant.SECONDARY" @click="retry">Try again</UiButton>
     </UiNotice>
 
-    <div v-else class="hero-inventory__layout">
-      <section ref="heroPane" class="hero-inventory__hero" aria-label="Worn equipment">
+    <div v-else ref="inventoryPane" class="hero-inventory__layout">
+      <section class="hero-inventory__hero" aria-label="Worn equipment">
         <DungeonHall class="hero-inventory__hall" torches>
           <slot name="portrait-heading" />
           <EquippedHero
@@ -387,7 +422,7 @@ function act(item: InventoryItem) {
                 :busy="item.id === pendingItemId"
                 :block-reason="drinkBlock(item)"
                 :max-quantity="flaskCharges(item, hero?.classCode)"
-                @select="selectItem(item)"
+                @select="selectItem(item, $event)"
                 @act="!fixedEquipment && act(item)"
               />
             </li>
