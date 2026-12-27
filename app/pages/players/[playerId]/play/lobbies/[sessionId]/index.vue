@@ -277,7 +277,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div>
+  <div class="lobby-frame">
     <div class="lobby-page">
       <UiButton
         class="lobby-page__back"
@@ -364,7 +364,7 @@ onBeforeUnmount(() => {
                     : `${session.members.length} / ${maxMembers} ${maxMembers === 1 ? "player" : "players"}`
                 }}
               </h2>
-              <ul aria-label="Team">
+              <ul class="scroll-pane" aria-label="Team">
                 <li v-for="member in session.members" :key="member.id">
                   <strong>{{ member.name }}</strong>
                   <span>
@@ -392,7 +392,7 @@ onBeforeUnmount(() => {
               >
             </div>
           </div>
-          <aside class="lobby-page__actions" aria-label="Start the run">
+          <aside class="lobby-page__actions scroll-pane" aria-label="Start the run">
             <h2>
               {{
                 session.state === "Lobby"
@@ -464,12 +464,23 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped lang="scss">
-.lobby-page {
+.lobby-frame {
   display: grid;
-  gap: var(--space-5);
+  min-block-size: 0;
+  min-inline-size: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.lobby-page {
+  display: flex;
+  min-block-size: 0;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: clamp(var(--space-2), 1.5dvh, var(--space-4));
+  padding: var(--pixel);
 
   &__back {
-    justify-self: start;
+    align-self: flex-start;
     color: var(--color-text-muted);
   }
 
@@ -488,10 +499,13 @@ onBeforeUnmount(() => {
   }
 
   &__connection {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
     color: var(--color-text-muted);
 
     strong {
-      margin-inline-end: var(--space-4);
       color: var(--color-text-highlight);
       font-family: var(--font-family-display);
       font-size: var(--font-size-lg);
@@ -501,41 +515,84 @@ onBeforeUnmount(() => {
 
   &__layout {
     display: grid;
-    gap: var(--space-6);
+    min-block-size: 0;
+    flex: 1;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: var(--space-3);
 
-    @include bp.from("lg") {
-      grid-template-columns: minmax(0, 1fr) 24rem;
-      align-items: center;
+    @include bp.from("md") {
+      grid-template-columns: minmax(0, 1fr) minmax(15rem, 0.6fr);
+      grid-template-rows: minmax(0, 1fr);
+      align-items: start;
+    }
+
+    @media (min-width: 36rem) and (max-height: 32rem) {
+      grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.65fr);
+      grid-template-rows: minmax(0, 1fr);
     }
   }
 
   &__roster {
+    display: grid;
+    min-inline-size: 0;
+    min-block-size: 0;
+    max-block-size: 100%;
+    grid-template-rows: minmax(0, 1fr) minmax(0, auto);
     background: var(--color-surface-raised);
     box-shadow: var(--frame-subtle);
   }
 
   &__hall {
-    height: 24rem;
-    padding-bottom: 3rem;
+    block-size: clamp(5rem, 28dvh, 17rem);
+    max-block-size: 100%;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    padding-block-end: clamp(0rem, 2.5dvh, 2rem);
   }
 
   &__party {
-    display: flex;
+    display: grid;
+    inline-size: max-content;
+    max-inline-size: 100%;
+    block-size: 100%;
+    min-block-size: 0;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: end;
+    justify-items: center;
+
+    :deep(.equipped-hero) {
+      min-inline-size: 0;
+      max-block-size: 100%;
+      inline-size: 100%;
+    }
+
+    :deep(canvas) {
+      max-block-size: 100%;
+      object-fit: contain;
+    }
   }
 
   &__members {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    min-inline-size: 0;
+    min-block-size: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title change" "players players";
+    grid-template-rows: auto minmax(0, 1fr);
     align-items: center;
-    gap: var(--space-3) var(--space-5);
-    padding: var(--space-4) var(--space-5);
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) var(--space-3);
+
+    > :last-child:not(ul) {
+      grid-area: change;
+    }
 
     ul {
       display: grid;
-      flex: 1;
+      grid-area: players;
       gap: var(--space-1);
       margin: 0;
-      padding: 0;
+      padding: var(--pixel);
       list-style: none;
     }
 
@@ -552,6 +609,7 @@ onBeforeUnmount(() => {
     }
 
     h2 {
+      grid-area: title;
       font-size: var(--font-size-lg);
     }
   }
@@ -563,8 +621,9 @@ onBeforeUnmount(() => {
   &__actions,
   &__closed {
     display: grid;
+    align-content: start;
     justify-items: start;
-    gap: var(--space-4);
+    gap: clamp(var(--space-2), 1.5dvh, var(--space-4));
 
     > p {
       color: var(--color-text-muted);
@@ -575,9 +634,25 @@ onBeforeUnmount(() => {
     }
   }
 
+  &__actions {
+    max-block-size: min(15rem, 28dvh);
+    padding: var(--pixel);
+
+    @include bp.from("md") {
+      max-block-size: 100%;
+    }
+
+    @media (min-width: 36rem) and (max-height: 32rem) {
+      max-block-size: 100%;
+    }
+  }
+
   &__closed {
     max-width: 44rem;
-    padding: var(--space-6);
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-4);
     background: var(--color-surface-raised);
     box-shadow: var(--frame-danger);
 

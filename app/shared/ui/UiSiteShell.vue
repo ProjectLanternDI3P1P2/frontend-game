@@ -2,6 +2,7 @@
 defineProps<{
   fullBleed?: boolean;
   holdContent?: boolean;
+  scrollContent?: boolean;
   version: string;
   commit: string;
 }>();
@@ -17,7 +18,11 @@ defineProps<{
       class="site-shell__main"
       :class="fullBleed ? 'site-shell__main--full-bleed' : 'layout-container'"
     >
-      <div v-show="!holdContent" class="site-shell__page">
+      <div
+        v-show="!holdContent"
+        class="site-shell__page"
+        :class="{ 'scroll-pane site-shell__page--catalogue': scrollContent }"
+      >
         <slot />
       </div>
       <p
@@ -42,34 +47,42 @@ defineProps<{
 
 <style scoped lang="scss">
 .site-shell {
-  display: flex;
-  min-block-size: 100vh;
-  flex-direction: column;
+  display: grid;
+  block-size: 100%;
+  grid-template-rows: auto minmax(0, 1fr) auto;
 
   &__main {
-    flex: 1;
+    display: grid;
     min-block-size: 0;
-    padding-block: var(--space-7);
+    grid-template-rows: minmax(0, 1fr);
+    padding-block: clamp(var(--space-2), 2dvh, var(--space-5));
 
     &--full-bleed {
-      display: flex;
-      flex-direction: column;
       padding-block: 0;
     }
   }
 
   &__page {
-    display: contents;
+    display: grid;
+    min-inline-size: 0;
+    min-block-size: 0;
+    grid-template-rows: minmax(0, 1fr);
+
+    &--catalogue {
+      display: block;
+      padding: var(--pixel);
+    }
   }
 
   &__loading {
-    margin: var(--space-8) auto;
+    place-self: center;
+    margin: 0;
     color: var(--color-text-muted);
     text-align: center;
   }
 
   &__footer {
-    padding-block: var(--space-3);
+    padding-block: var(--space-1);
     border-block-start: var(--pixel) solid var(--color-border-subtle);
     background-color: var(--color-surface-sunken);
     color: var(--color-text-muted);
@@ -85,7 +98,7 @@ defineProps<{
     a {
       display: inline-flex;
       align-items: center;
-      min-block-size: 2.75rem;
+      min-block-size: 2.125rem;
     }
   }
 
@@ -93,6 +106,15 @@ defineProps<{
     margin-inline-start: auto;
     font-family: var(--font-family-mono);
     font-size: var(--font-size-xs);
+  }
+}
+
+@media (max-width: 39rem), (max-height: 38rem) {
+  .site-shell__build {
+    display: none;
+  }
+  .site-shell__credits {
+    gap: 0 var(--space-3);
   }
 }
 </style>

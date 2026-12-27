@@ -21,6 +21,7 @@ const shouldHoldRootContent = computed(
   <AppShell
     :hold-content="shouldHoldRootContent"
     :full-bleed="Boolean(route.meta?.fullBleed)"
+    :scroll-content="route.path === '/demo' || route.path.startsWith('/demo/')"
   >
     <slot />
   </AppShell>

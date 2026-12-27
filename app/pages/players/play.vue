@@ -54,7 +54,18 @@ const viewedHero = computed(() => {
   const id = requestedHeroId.value ?? selectedId.value;
   return id ? heroes.value.find((hero) => hero.id === id) : heroes.value[0];
 });
+const roster = useTemplateRef<HTMLElement>("roster");
 const codePanel = useTemplateRef<HTMLElement>("codePanel");
+
+watch(
+  [roster, () => viewedHero.value?.id],
+  ([list]) => {
+    list
+      ?.querySelector('[aria-pressed="true"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  },
+  { flush: "post" },
+);
 
 function campLocation(
   hero: string | undefined,
@@ -104,7 +115,7 @@ async function afterDeletion() {
           <h2 id="camp-roster-title">
             My heroes <small>{{ heroes.length }}/{{ HERO_ROSTER_CAPACITY }}</small>
           </h2>
-          <ul v-if="heroes.length" class="camp__heroes">
+          <ul v-if="heroes.length" ref="roster" class="camp__heroes scroll-pane">
             <li v-for="hero in heroes" :key="hero.id">
               <button
                 type="button"
@@ -129,120 +140,13 @@ async function afterDeletion() {
           </ul>
           <UiButton
             v-if="heroes.length < HERO_ROSTER_CAPACITY"
+            class="camp__create"
             to="/players/me/heroes/new"
             :size="ButtonSize.SM"
             :variant="ButtonVariant.SECONDARY"
             >Create a hero</UiButton
           >
         </section>
-        <section
-          v-if="viewedHero"
-          class="camp__hero-space"
-          aria-label="Selected hero workspace"
-        >
-          <nav class="camp__tabs" aria-label="Hero views">
-            <NuxtLink
-              :to="campLocation(viewedHero.id, 'sheet').fullPath"
-              :aria-current="tab === 'sheet' ? 'page' : undefined"
-              >Hero sheet</NuxtLink
-            >
-            <NuxtLink
-              :to="campLocation(viewedHero.id, 'inventory').fullPath"
-              :aria-current="tab === 'inventory' ? 'page' : undefined"
-              >Inventory</NuxtLink
-            >
-          </nav>
-          <template v-if="tab === 'inventory'">
-            <h2>{{ viewedHero.name }}</h2>
-            <HeroInventoryView
-              :key="viewedHero.id"
-              :hero-id="viewedHero.id"
-              :hero="viewedHero"
-            />
-          </template>
-          <HeroSheetView
-            v-else
-            :key="viewedHero.id"
-            player-id="me"
-            :hero-id="viewedHero.id"
-            @deleted="afterDeletion"
-          />
-        </section>
-        <section v-else class="camp__empty">
-          <h2>{{ heroes.length ? "Hero unavailable" : "No heroes yet" }}</h2>
-          <p>
-            {{
-              heroes.length
-                ? "Choose another hero from the roster."
-                : "Create a hero to prepare your first run."
-            }}
-          </p>
-        </section>
-      </div>
-
-      <section
-        v-if="viewedHero || codeAction"
-        class="camp__departure"
-        :class="{
-          'camp__departure--expanded': codeAction || message || activeSessionId,
-        }"
-        aria-labelledby="camp-departure-title"
-      >
-        <ActiveSessionNotice
-          v-if="activeSessionId"
-          :resuming="resuming"
-          :error="resumeError"
-          @resume="resume"
-          @dismiss="clear"
-        />
-        <p v-if="message" class="camp__notice" role="alert">{{ message }}</p>
-        <div class="camp__departure-bar">
-          <h2 id="camp-departure-title">Dungeon departure</h2>
-          <div class="camp__actions">
-            <UiButton
-              v-if="viewedHero?.activeSession"
-              :size="ButtonSize.SM"
-              :busy="resuming"
-              :disabled="busy && !resuming"
-              @click="resume(viewedHero.activeSession.id)"
-            >
-              {{ sessionAction(viewedHero.activeSession.state) }}
-            </UiButton>
-            <template v-else>
-              <UiButton
-                :size="ButtonSize.SM"
-                :busy="pendingMode === 'solo'"
-                :disabled="!canDepart(viewedHero)"
-                data-cy="enter-dungeon"
-                @click="depart('solo', viewedHero)"
-                >Play solo</UiButton
-              >
-              <UiButton
-                :size="ButtonSize.SM"
-                :variant="ButtonVariant.SECONDARY"
-                :busy="pendingMode === 'create'"
-                :disabled="!canDepart(viewedHero)"
-                data-cy="create-lobby"
-                @click="depart('create', viewedHero)"
-                >Create a multiplayer lobby</UiButton
-              >
-              <UiButton
-                :size="ButtonSize.SM"
-                :variant="ButtonVariant.GHOST"
-                :disabled="busy"
-                @click="showCode('join')"
-                >Join a lobby</UiButton
-              >
-              <UiButton
-                :size="ButtonSize.SM"
-                :variant="ButtonVariant.GHOST"
-                :disabled="busy"
-                @click="showCode('replay')"
-                >Replay a dungeon</UiButton
-              >
-            </template>
-          </div>
-        </div>
         <section
           v-if="codeAction"
           ref="codePanel"
@@ -261,16 +165,139 @@ async function afterDeletion() {
               >Close</UiButton
             >
           </div>
-          <PlayCodeForm
-            v-model:invite="inviteCode"
-            v-model:seed="replaySeed"
-            v-model:replay-mode="replayMode"
-            :kind="codeAction"
-            :busy="pendingMode === codeAction"
-            :enabled="canDepart(viewedHero)"
-            @submit="depart(codeAction, viewedHero)"
-          />
+          <div class="camp__form scroll-pane">
+            <PlayCodeForm
+              v-model:invite="inviteCode"
+              v-model:seed="replaySeed"
+              v-model:replay-mode="replayMode"
+              :kind="codeAction"
+              :busy="pendingMode === codeAction"
+              :enabled="canDepart(viewedHero)"
+              @submit="depart(codeAction, viewedHero)"
+            />
+          </div>
         </section>
+        <section
+          v-else-if="viewedHero"
+          class="camp__hero-space"
+          aria-label="Selected hero workspace"
+        >
+          <nav class="camp__tabs" aria-label="Hero views">
+            <NuxtLink
+              :to="campLocation(viewedHero.id, 'sheet').fullPath"
+              :aria-current="tab === 'sheet' ? 'page' : undefined"
+              >Hero sheet</NuxtLink
+            >
+            <NuxtLink
+              :to="campLocation(viewedHero.id, 'inventory').fullPath"
+              :aria-current="tab === 'inventory' ? 'page' : undefined"
+              >Inventory</NuxtLink
+            >
+          </nav>
+          <div :key="`${viewedHero.id}:${tab}`" class="camp__hero-view scroll-pane">
+            <template v-if="tab === 'inventory'">
+              <h2>{{ viewedHero.name }}</h2>
+              <HeroInventoryView
+                :key="viewedHero.id"
+                :hero-id="viewedHero.id"
+                :hero="viewedHero"
+              />
+            </template>
+            <HeroSheetView
+              v-else
+              :key="viewedHero.id"
+              player-id="me"
+              :hero-id="viewedHero.id"
+              @deleted="afterDeletion"
+            />
+          </div>
+        </section>
+        <section v-else class="camp__empty">
+          <h2>{{ heroes.length ? "Hero unavailable" : "No heroes yet" }}</h2>
+          <p>
+            {{
+              heroes.length
+                ? "Choose another hero from the roster."
+                : "Create a hero to prepare your first run."
+            }}
+          </p>
+        </section>
+      </div>
+
+      <section
+        v-if="viewedHero || codeAction"
+        class="camp__departure"
+        aria-labelledby="camp-departure-title"
+      >
+        <div v-if="message || activeSessionId" class="camp__feedback scroll-pane">
+          <ActiveSessionNotice
+            v-if="activeSessionId"
+            :resuming="resuming"
+            :error="resumeError"
+            @resume="resume"
+            @dismiss="clear"
+          />
+          <p v-if="message" class="camp__notice" role="alert">{{ message }}</p>
+        </div>
+        <div class="camp__departure-bar">
+          <h2 id="camp-departure-title">Dungeon departure</h2>
+          <div class="camp__actions">
+            <UiButton
+              v-if="viewedHero?.activeSession"
+              :size="ButtonSize.SM"
+              :busy="resuming"
+              :disabled="busy && !resuming"
+              @click="resume(viewedHero.activeSession.id)"
+            >
+              {{ sessionAction(viewedHero.activeSession.state) }}
+            </UiButton>
+            <template v-else>
+              <UiButton
+                :size="ButtonSize.SM"
+                :busy="pendingMode === 'solo'"
+                :disabled="!canDepart(viewedHero)"
+                data-cy="enter-dungeon"
+                aria-label="Play solo"
+                @click="depart('solo', viewedHero)"
+              >
+                <span class="camp__action-label">Play solo</span>
+                <span class="camp__action-short" aria-hidden="true">Solo</span>
+              </UiButton>
+              <UiButton
+                :size="ButtonSize.SM"
+                :variant="ButtonVariant.SECONDARY"
+                :busy="pendingMode === 'create'"
+                :disabled="!canDepart(viewedHero)"
+                data-cy="create-lobby"
+                aria-label="Create a multiplayer lobby"
+                @click="depart('create', viewedHero)"
+              >
+                <span class="camp__action-label">Create lobby</span>
+                <span class="camp__action-short" aria-hidden="true">Host</span>
+              </UiButton>
+              <UiButton
+                :size="ButtonSize.SM"
+                :variant="ButtonVariant.GHOST"
+                :disabled="busy"
+                aria-label="Join a lobby"
+                @click="showCode('join')"
+              >
+                <span class="camp__action-label">Join a lobby</span>
+                <span class="camp__action-short" aria-hidden="true">Join</span>
+              </UiButton>
+              <UiButton
+                :size="ButtonSize.SM"
+                :variant="ButtonVariant.GHOST"
+                :disabled="busy"
+                aria-label="Replay a dungeon"
+                @click="showCode('replay')"
+              >
+                <span class="camp__action-label">Replay a dungeon</span>
+                <span class="camp__action-short" aria-hidden="true">Replay</span>
+              </UiButton>
+            </template>
+          </div>
+        </div>
       </section>
     </template>
   </div>
@@ -278,9 +305,12 @@ async function afterDeletion() {
 
 <style scoped lang="scss">
 .camp {
-  display: grid;
-  gap: var(--space-5);
-  padding-block: var(--space-4);
+  display: flex;
+  min-block-size: 0;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: clamp(var(--space-2), 1.6dvh, var(--space-4));
+  padding: var(--pixel);
 
   h1 {
     font-size: var(--font-size-2xl);
@@ -295,12 +325,15 @@ async function afterDeletion() {
 
   &__workspace {
     display: grid;
+    flex: 1;
+    min-block-size: 0;
     isolation: isolate;
-    gap: var(--space-5);
-    align-items: start;
+    gap: var(--space-3);
+    grid-template-rows: auto minmax(0, 1fr);
 
     @include bp.from("lg") {
       grid-template-columns: minmax(12rem, 0.75fr) minmax(0, 3fr);
+      grid-template-rows: minmax(0, 1fr);
     }
   }
 
@@ -315,26 +348,54 @@ async function afterDeletion() {
   }
 
   &__roster {
-    justify-items: start;
+    min-block-size: 0;
+    max-block-size: min(7.5rem, 26dvh);
+    gap: var(--space-2);
+    padding: var(--space-2);
+    align-items: center;
+    grid-template-areas: "title create" "heroes heroes";
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+
+    @include bp.from("lg") {
+      max-block-size: none;
+      grid-template-areas: "title" "heroes" "create";
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      align-items: stretch;
+      padding: var(--space-3);
+    }
   }
   &__roster h2 {
     display: flex;
+    grid-area: title;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: 0 var(--space-2);
+    font-size: var(--font-size-lg);
+  }
+
+  &__create {
+    grid-area: create;
+    justify-self: start;
   }
 
   &__heroes {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    grid-area: heroes;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(8.5rem, max-content);
     width: 100%;
-    padding: 0;
+    padding: var(--pixel);
     margin: 0;
     gap: var(--space-2);
     list-style: none;
 
     @include bp.from("lg") {
-      grid-template-columns: 1fr;
+      grid-auto-flow: row;
+      grid-auto-columns: auto;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
     }
   }
 
@@ -371,7 +432,16 @@ async function afterDeletion() {
   &__hero-space {
     display: grid;
     min-width: 0;
-    gap: var(--space-4);
+    min-block-size: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  &__hero-view {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    padding: var(--space-2);
   }
 
   &__tabs {
@@ -395,13 +465,11 @@ async function afterDeletion() {
   }
 
   &__departure {
-    position: sticky;
-    inset-block-end: 0;
-    z-index: 1;
+    flex: none;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
   }
-  &__departure--expanded {
-    position: static;
-  }
+
   &__departure-bar,
   &__actions {
     display: flex;
@@ -412,11 +480,94 @@ async function afterDeletion() {
   &__departure-bar {
     justify-content: space-between;
   }
+
+  &__action-short {
+    display: none;
+  }
+
   &__code {
     display: grid;
+    min-block-size: 0;
+    grid-template-rows: auto minmax(0, 1fr);
     gap: var(--space-3);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--color-border-accent);
+    padding: var(--space-3);
+    background: var(--color-surface-raised);
+    box-shadow: var(--frame-strong);
+  }
+
+  &__form {
+    padding: var(--space-2);
+  }
+
+  &__feedback {
+    max-block-size: 24dvh;
+    padding: var(--pixel);
+  }
+
+  &__empty {
+    display: block;
+    overflow: auto;
+  }
+
+  @media (max-width: 41rem) {
+    h1 {
+      font-size: var(--font-size-xl);
+    }
+
+    &__roster h2 {
+      font-size: 1.125rem;
+    }
+    &__create {
+      padding-inline: var(--space-2);
+    }
+
+    &__hero {
+      min-block-size: 2.5rem;
+      padding: var(--space-1);
+    }
+    &__hero strong {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    &__departure h2 {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    &__actions {
+      display: grid;
+      inline-size: 100%;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+
+      :deep(.ui-button) {
+        min-inline-size: 0;
+        padding-inline: var(--space-2);
+        line-height: 1.1;
+      }
+    }
+  }
+
+  @media (max-width: 28rem) {
+    &__actions {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: var(--space-1);
+    }
+    &__actions :deep(.ui-button) {
+      flex: 1 1 0;
+      padding-inline: var(--space-1);
+      font-size: var(--font-size-sm);
+    }
+    &__action-label {
+      display: none;
+    }
+    &__action-short {
+      display: inline;
+    }
   }
   &__notice {
     padding: var(--space-3);

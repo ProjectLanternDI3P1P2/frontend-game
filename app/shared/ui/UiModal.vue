@@ -104,6 +104,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
   z-index: var(--z-overlay);
   inset: 0;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: var(--space-4);
   background-color: rgb(16 13 20 / 78%);
@@ -118,9 +119,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 .ui-modal__dialog {
   position: relative;
   z-index: var(--z-content);
+  display: flex;
+  flex-direction: column;
   width: min(100%, 34rem);
   max-height: min(42rem, 100%);
-  overflow: auto;
+  min-block-size: 0;
+  overflow: hidden;
   border: 0;
   padding: 0;
   background-color: var(--color-surface-raised);
@@ -142,6 +146,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 .ui-modal__header,
 .ui-modal__footer {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -159,6 +164,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
   font-size: var(--font-size-xl);
 }
 .ui-modal__body {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: var(--space-5);
 }
 .ui-modal__body--fixed {

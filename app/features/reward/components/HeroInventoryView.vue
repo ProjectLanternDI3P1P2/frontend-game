@@ -321,7 +321,7 @@ function act(item: InventoryItem) {
           </section>
         </div>
 
-        <div class="hero-inventory__detail">
+        <div v-if="picked || !isEmpty || feedback" class="hero-inventory__detail">
           <InventoryItemDetail
             v-if="picked"
             :key="picked.id"
@@ -357,6 +357,8 @@ function act(item: InventoryItem) {
 <style scoped lang="scss">
 .hero-inventory {
   display: grid;
+  min-inline-size: 0;
+  container-type: inline-size;
   gap: var(--space-5);
 
   &__status {
@@ -367,8 +369,11 @@ function act(item: InventoryItem) {
     display: grid;
     gap: var(--space-5);
 
-    @include bp.from("lg") {
-      grid-template: "hero bags" auto "detail bags" 1fr / 25rem minmax(0, 1fr);
+    @container (min-width: 39rem) {
+      grid-template: "hero bags" auto "detail bags" 1fr / minmax(12rem, 0.9fr) minmax(
+          0,
+          1.2fr
+        );
       gap: var(--space-5) var(--space-6);
     }
   }
@@ -377,14 +382,29 @@ function act(item: InventoryItem) {
     background: var(--color-surface-raised);
     box-shadow: var(--frame-strong);
 
-    @include bp.from("lg") {
+    @container (min-width: 39rem) {
       grid-area: hero;
     }
   }
 
   &__hall {
-    block-size: 20rem;
-    padding-block-end: 2.5rem;
+    block-size: clamp(6.5rem, 26dvh, 16rem);
+    padding-block-end: clamp(0rem, 2dvh, 2rem);
+
+    @container (max-width: 38rem) {
+      block-size: clamp(4.5rem, 16dvh, 8rem);
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+      align-items: center;
+      padding-block-end: 0;
+
+      :deep(.equipped-hero),
+      :deep(canvas) {
+        max-block-size: 100%;
+      }
+      :deep(canvas) {
+        object-fit: contain;
+      }
+    }
   }
 
   &__worn {
@@ -421,7 +441,7 @@ function act(item: InventoryItem) {
     align-content: start;
     gap: var(--space-5);
 
-    @include bp.from("lg") {
+    @container (min-width: 39rem) {
       grid-area: bags;
     }
   }
@@ -454,7 +474,6 @@ function act(item: InventoryItem) {
     color: var(--color-danger);
   }
 
-  // Squares that touch, in one stone frame.
   &__grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
@@ -464,17 +483,9 @@ function act(item: InventoryItem) {
     background: var(--color-surface-raised);
     box-shadow: var(--frame-strong);
     list-style: none;
-
-    @include bp.from("lg") {
-      grid-template-columns: repeat(10, minmax(0, 1fr));
-    }
   }
 
-  // On a phone the grid is long: what is picked stays at hand, under the thumb.
   &__detail {
-    position: sticky;
-    z-index: calc(var(--z-content) + 1);
-    inset-block-end: var(--pixel);
     display: grid;
     align-content: start;
     gap: var(--space-3);
@@ -483,12 +494,10 @@ function act(item: InventoryItem) {
     background: var(--color-surface-raised);
     box-shadow: var(--frame-subtle);
 
-    @include bp.from("lg") {
-      position: static;
+    @container (min-width: 39rem) {
       grid-area: detail;
       align-self: start;
       margin: 0;
-      min-block-size: 14rem;
     }
   }
 

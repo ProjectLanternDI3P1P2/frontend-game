@@ -448,7 +448,8 @@ onMounted(() => combat.start());
     z-index: calc(var(--z-overlay) + 1);
     inset: 0;
     display: grid;
-    place-items: center;
+    grid-template-rows: minmax(0, 1fr);
+    place-items: safe center;
     box-sizing: border-box;
     inline-size: 100%;
     block-size: 100%;
@@ -463,11 +464,16 @@ onMounted(() => combat.start());
 
   /* Match the raised panel and frame of UiModal. */
   &__outcome-card {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: var(--space-4);
-    justify-items: center;
+    align-items: center;
     inline-size: min(28rem, 100%);
-    padding: var(--space-6) var(--space-5) var(--space-5);
+    max-block-size: 100%;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: clamp(var(--space-3), 4dvh, var(--space-6)) var(--space-5);
     background: var(--color-surface-raised);
     box-shadow: var(--frame-strong), var(--shadow-lg);
     color: var(--color-text-primary);
@@ -506,6 +512,9 @@ onMounted(() => combat.start());
 
   &__xp {
     display: grid;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
     gap: var(--space-3);
     inline-size: 100%;
     padding-block-start: var(--space-4);
@@ -533,6 +542,7 @@ onMounted(() => combat.start());
   /* Match the primary button used in menus. */
   &__continue {
     display: inline-flex;
+    flex: none;
     align-items: center;
     justify-content: center;
     min-block-size: 2.75rem;

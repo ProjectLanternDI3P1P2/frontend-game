@@ -9,6 +9,7 @@ withDefaults(
   defineProps<{
     fullBleed?: boolean;
     holdContent?: boolean;
+    scrollContent?: boolean;
   }>(),
   { fullBleed: false, holdContent: false },
 );
@@ -42,6 +43,7 @@ async function changeSession() {
   <UiSiteShell
     :full-bleed="fullBleed"
     :hold-content="holdContent"
+    :scroll-content="scrollContent"
     :version="config.public.appVersion"
     :commit="config.public.commitSha"
   >

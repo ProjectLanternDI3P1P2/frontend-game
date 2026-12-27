@@ -870,7 +870,8 @@ async function copyShareLink() {
     z-index: calc(var(--z-overlay) + 1);
     inset: 0;
     display: grid;
-    place-items: center;
+    grid-template-rows: minmax(0, 1fr);
+    place-items: safe center;
     padding: var(--space-4);
     background: rgb(16 13 20 / 72%);
   }
@@ -880,6 +881,10 @@ async function copyShareLink() {
     gap: var(--space-4);
     justify-items: center;
     max-inline-size: 28rem;
+    max-block-size: 100%;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
     padding: var(--space-6) var(--space-5) var(--space-5);
     background: var(--color-surface-raised);
     box-shadow: var(--frame-danger), var(--shadow-lg);

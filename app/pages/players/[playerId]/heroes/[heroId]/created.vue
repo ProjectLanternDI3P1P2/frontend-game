@@ -94,9 +94,10 @@ onMounted(load);
 <style scoped lang="scss">
 .hero-created-loading {
   display: grid;
-  min-height: calc(100vh - 4rem);
+  min-block-size: 0;
+  overflow: auto;
   padding: var(--space-7) var(--layout-gutter);
-  place-items: center;
+  place-items: safe center;
   color: var(--color-text-muted);
 }
 </style>

@@ -147,7 +147,11 @@ onMounted(load);
     </section>
 
     <div v-else class="hero-creation__grid">
-      <form class="hero-creation__form" @submit.prevent="submit">
+      <form
+        class="hero-creation__form scroll-pane"
+        aria-label="Hero customization"
+        @submit.prevent="submit"
+      >
         <fieldset>
           <legend>Name</legend>
           <PlayerValidatedInput
@@ -207,8 +211,12 @@ onMounted(load);
 
 <style scoped lang="scss">
 .hero-creation {
-  display: grid;
-  gap: var(--space-5);
+  display: flex;
+  min-block-size: 0;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: clamp(var(--space-2), 1.6dvh, var(--space-4));
+  padding: var(--pixel);
 
   &__header {
     display: flex;
@@ -251,17 +259,27 @@ onMounted(load);
 
   &__grid {
     display: grid;
-    gap: var(--space-6);
+    flex: 1;
+    min-block-size: 0;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: clamp(var(--space-2), 2dvh, var(--space-5));
 
-    @include bp.from("lg") {
-      grid-template-columns: minmax(0, 1fr) 22rem;
-      align-items: start;
+    @include bp.from("md") {
+      grid-template-columns: minmax(0, 1fr) minmax(14rem, 0.53fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    @media (min-width: 36rem) and (max-height: 32rem) {
+      grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.55fr);
+      grid-template-rows: minmax(0, 1fr);
     }
   }
 
   &__form {
     display: grid;
+    align-content: start;
     gap: var(--space-6);
+    padding: var(--space-2) var(--space-3);
   }
 
   fieldset {

@@ -227,4 +227,18 @@ const links = computed(() => {
     }
   }
 }
+
+@media (max-height: 31rem) {
+  .top-navigation {
+    &__bar {
+      min-block-size: 0;
+      gap: var(--space-1) var(--space-3);
+      padding-block: var(--space-1);
+    }
+    &__links {
+      order: 0;
+      flex-basis: auto;
+    }
+  }
+}
 </style>

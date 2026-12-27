@@ -348,8 +348,8 @@ onMounted(load);
   }
 
   &__portrait {
-    height: 22rem;
-    padding-bottom: 3rem;
+    block-size: clamp(6.5rem, 27dvh, 17rem);
+    padding-block-end: clamp(0rem, 2dvh, 2rem);
   }
 
   &__identity dl {

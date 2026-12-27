@@ -35,6 +35,11 @@ const { toasts, remove } = useToast();
   pointer-events: auto;
 }
 
+body:has(.camp__departure) .ui-toast-container {
+  top: var(--space-3);
+  bottom: auto;
+}
+
 .ui-toast-enter-active,
 .ui-toast-leave-active {
   transition:
