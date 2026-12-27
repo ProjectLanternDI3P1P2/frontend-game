@@ -118,7 +118,10 @@ function onHeroRenamed(id: string, name: string) {
 </script>
 
 <template>
-  <div class="camp" :class="{ 'camp--hero-workspace': !codeAction && viewedHero }">
+  <div
+    class="camp"
+    :class="{ 'camp--inventory': tab === 'inventory' && !codeAction && viewedHero }"
+  >
     <h1 class="visually-hidden">Camp</h1>
     <p v-if="loading" aria-live="polite">Loading your heroes…</p>
     <div v-else-if="loadError" class="camp__notice" role="alert">
@@ -211,7 +214,11 @@ function onHeroRenamed(id: string, name: string) {
               >Inventory</NuxtLink
             >
           </nav>
-          <div :key="`${viewedHero.id}:${tab}`" class="camp__hero-view">
+          <div
+            :key="`${viewedHero.id}:${tab}`"
+            class="camp__hero-view"
+            :class="tab === 'inventory' ? 'camp__hero-view--inventory' : 'scroll-pane'"
+          >
             <HeroInventoryView
               v-if="tab === 'inventory'"
               :key="viewedHero.id"
@@ -466,11 +473,17 @@ function onHeroRenamed(id: string, name: string) {
 
   &__hero-view {
     display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    padding: var(--space-2);
+  }
+
+  &__hero-view--inventory {
     min-block-size: 0;
     min-inline-size: 0;
     grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
     overflow: clip;
-    padding: var(--space-2);
   }
 
   &__tabs {
@@ -595,12 +608,12 @@ function onHeroRenamed(id: string, name: string) {
   }
 
   @media (width < 64rem) and (height <= 42rem) {
-    &--hero-workspace &__roster {
+    &--inventory &__roster {
       grid-template: "heroes create" auto / minmax(0, 1fr) auto;
       padding: var(--space-1);
     }
 
-    &--hero-workspace &__roster h2 {
+    &--inventory &__roster h2 {
       position: absolute;
       inline-size: 1px;
       block-size: 1px;
@@ -610,21 +623,21 @@ function onHeroRenamed(id: string, name: string) {
   }
 
   @media (40rem <= width < 64rem) and (height <= 30rem) {
-    &--hero-workspace &__workspace {
+    &--inventory &__workspace {
       grid-template: minmax(0, 1fr) / 10rem minmax(0, 1fr);
     }
 
-    &--hero-workspace &__roster {
+    &--inventory &__roster {
       grid-template: "heroes" minmax(0, 1fr) "create" auto / minmax(0, 1fr);
     }
 
-    &--hero-workspace &__heroes {
+    &--inventory &__heroes {
       grid-auto-flow: row;
       grid-auto-columns: auto;
       align-content: start;
     }
 
-    &--hero-workspace &__departure h2 {
+    &--inventory &__departure h2 {
       position: absolute;
       inline-size: 1px;
       block-size: 1px;

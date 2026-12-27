@@ -62,30 +62,6 @@ const equippedStats = computed(() => {
       speed === undefined ? undefined : equipmentStatBreakdown(speed, "SPEED", items),
   };
 });
-const combatStats = computed(() => {
-  const stats = equippedStats.value;
-  const rows = [
-    {
-      label: stats?.attack ? "Attack" : "Base attack",
-      stat: stats?.attack,
-      fallback: hero.value?.attack,
-    },
-    { label: "Defense", stat: stats?.defense, fallback: "Unavailable" },
-    {
-      label: stats?.speed ? "Speed" : "Base speed",
-      stat: stats?.speed,
-      fallback: hero.value?.speed,
-    },
-  ];
-  return rows.flatMap((row) =>
-    row.fallback === undefined ? [] : [{ ...row, fallback: row.fallback }],
-  );
-});
-const combatBreakdown = computed(() =>
-  combatStats.value.filter(
-    ({ stat }) => stat && (stat.flat.length || stat.percent.length),
-  ),
-);
 
 function onEquipmentRead(
   items: InventoryItem[] | undefined,
@@ -199,11 +175,7 @@ onMounted(load);
       @renamed="onRenamed"
     />
 
-    <UiNotice
-      v-if="error"
-      class="hero-detail__notice scroll-pane"
-      :tone="NoticeTone.DANGER"
-    >
+    <UiNotice v-if="error" class="hero-detail__notice" :tone="NoticeTone.DANGER">
       {{ error }}
       <UiButton :size="ButtonSize.SM" :variant="ButtonVariant.GHOST" @click="load"
         >Retry</UiButton
@@ -227,23 +199,19 @@ onMounted(load);
               </UiIconButton>
             </HeroPortraitHeading>
             <EquippedHero
-              fit
               :class-code="hero.classCode"
               :appearance="hero.appearance"
               :equipped="equipped"
               :label="hero.name + ' portrait'"
             />
           </DungeonHall>
-          <HeroXpBar
-            class="hero-detail__progress"
-            :progress="heroProgress ?? undefined"
-          >
+          <HeroXpBar :progress="heroProgress ?? undefined">
             <template #level>
               <span>Level {{ hero.level }}</span>
               <NewGamePlusBadge :dungeon-level="hero.dungeonLevel" />
             </template>
           </HeroXpBar>
-          <dl class="hero-detail__stats">
+          <dl>
             <div>
               <dt>Health</dt>
               <dd>{{ hero.maximumHealth }} HP</dd>
@@ -252,19 +220,42 @@ onMounted(load);
               <dt>Mana</dt>
               <dd>{{ hero.maximumMana }} MP</dd>
             </div>
-            <div v-for="row in combatStats" :key="row.label">
-              <dt>{{ row.label }}</dt>
-              <dd><HeroStatValue :stat="row.stat" :fallback="row.fallback" /></dd>
+            <div v-if="hero.attack !== undefined">
+              <dt>
+                {{ equippedStats?.attack === undefined ? "Base attack" : "Attack" }}
+              </dt>
+              <dd>
+                <HeroStatValue :stat="equippedStats?.attack" :fallback="hero.attack" />
+              </dd>
+            </div>
+            <div>
+              <dt>Defense</dt>
+              <dd>
+                <HeroStatValue :stat="equippedStats?.defense" fallback="Unavailable" />
+              </dd>
+            </div>
+            <div v-if="hero.speed !== undefined">
+              <dt>{{ equippedStats ? "Speed" : "Base speed" }}</dt>
+              <dd>
+                <HeroStatValue :stat="equippedStats?.speed" :fallback="hero.speed" />
+              </dd>
+            </div>
+            <div>
+              <dt>Created</dt>
+              <dd>{{ formattedCreatedAt }}</dd>
             </div>
           </dl>
+          <UiButton
+            class="hero-detail__delete"
+            :size="ButtonSize.SM"
+            :variant="ButtonVariant.GHOST"
+            full-width
+            @click="deletion.start"
+            >Delete this hero</UiButton
+          >
         </aside>
 
-        <div
-          class="hero-detail__panels scroll-pane"
-          role="region"
-          aria-label="Hero details"
-          tabindex="0"
-        >
+        <div class="hero-detail__panels">
           <section class="hero-detail__panel hero-detail__panel--class">
             <h2>{{ heroClassLabel }}</h2>
             <p>
@@ -300,23 +291,7 @@ onMounted(load);
               :hero-id="heroId"
               @equipped="onEquipmentRead"
             />
-            <dl v-if="combatBreakdown.length" class="hero-detail__equipment-stats">
-              <div v-for="row in combatBreakdown" :key="row.label">
-                <dt>{{ row.label }}</dt>
-                <dd><HeroStatValue :stat="row.stat" :fallback="row.fallback" /></dd>
-              </div>
-            </dl>
           </section>
-
-          <div class="hero-detail__panel hero-detail__actions">
-            <p>Created {{ formattedCreatedAt }}</p>
-            <UiButton
-              :size="ButtonSize.SM"
-              :variant="ButtonVariant.GHOST"
-              @click="deletion.start"
-              >Delete this hero</UiButton
-            >
-          </div>
         </div>
       </div>
 
@@ -340,29 +315,21 @@ onMounted(load);
 <style scoped lang="scss">
 .hero-detail {
   display: grid;
-  min-block-size: 0;
-  min-inline-size: 0;
-  grid-template-rows: minmax(0, 1fr);
-  container-type: size;
+  gap: var(--space-5);
 
   &__grid {
     display: grid;
-    min-block-size: 0;
-    gap: var(--space-2);
-    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--space-6);
 
-    @container (width >= 39rem) or ((width >= 24rem) and (height < 15rem)) {
-      grid-template: minmax(0, 1fr) / minmax(0, 0.9fr) minmax(0, 1.15fr);
-      gap: var(--space-5);
+    @include bp.from("lg") {
+      grid-template-columns: minmax(12rem, 0.9fr) minmax(0, 1.15fr);
+      align-items: start;
     }
   }
 
   &__identity {
+    position: relative;
     display: grid;
-    align-self: start;
-    min-inline-size: 0;
-    block-size: min(100%, 28rem);
-    grid-template-rows: minmax(0, 1fr) auto auto;
     gap: var(--space-3);
     padding-bottom: var(--space-4);
     background: var(--color-surface-raised);
@@ -375,9 +342,8 @@ onMounted(load);
   }
 
   &__portrait {
-    min-block-size: 0;
-    padding-block: var(--space-5) var(--space-2);
-    container-type: size;
+    block-size: clamp(6.5rem, 27dvh, 17rem);
+    padding-block-end: clamp(0rem, 2dvh, 2rem);
   }
 
   &__identity dl {
@@ -407,9 +373,7 @@ onMounted(load);
 
   &__panels {
     display: grid;
-    align-content: start;
     gap: var(--space-6);
-    padding: var(--space-1);
   }
 
   &__panel {
@@ -426,15 +390,6 @@ onMounted(load);
       max-width: 60ch;
       color: var(--color-text-muted);
     }
-  }
-
-  &__actions {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-
-  &__equipment-stats {
-    display: none;
   }
 
   &__abilities {
@@ -460,7 +415,7 @@ onMounted(load);
   &__attributes {
     display: grid;
     width: 100%;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
     gap: var(--space-4);
 
     > div {
@@ -501,114 +456,6 @@ onMounted(load);
     }
     &--intelligence {
       --attribute-color: var(--color-mana);
-    }
-  }
-
-  @container (width < 39rem) or (height < 24rem) {
-    &__identity {
-      block-size: auto;
-      grid-template:
-        "portrait progress" 3.25rem "stats stats" auto / minmax(0, 1fr)
-        minmax(0, 1.2fr);
-      gap: var(--space-1);
-      padding: var(--space-1);
-
-      > :not(.hero-detail__portrait) {
-        margin: 0;
-      }
-    }
-
-    &__portrait {
-      grid-area: portrait;
-      padding-block: 0;
-
-      :deep(.hero-portrait-heading) {
-        inset: 0 var(--space-1) auto;
-        max-inline-size: none;
-        justify-content: space-between;
-      }
-
-      :deep(.hero-portrait-heading h2) {
-        overflow: hidden;
-        font-size: var(--font-size-sm);
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      :deep(.ui-icon-button) {
-        inline-size: 2rem;
-        block-size: 2rem;
-      }
-    }
-
-    &__progress {
-      grid-area: progress;
-      align-self: center;
-      min-inline-size: 0;
-      padding-inline: var(--space-1);
-    }
-
-    &__identity &__stats {
-      grid-area: stats;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: var(--space-1) var(--space-2);
-      font-size: var(--font-size-xs);
-      line-height: 1.2;
-
-      div {
-        display: block;
-      }
-
-      dd {
-        text-align: start;
-      }
-    }
-
-    &__actions {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  @container (height < 13rem) {
-    &__identity {
-      grid-template-rows: auto auto;
-    }
-
-    &__progress {
-      padding-block: var(--space-1);
-      row-gap: 0;
-      font-size: var(--font-size-xs);
-    }
-
-    &__identity &__stats {
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 2.45rem), 1fr));
-      gap: var(--space-1);
-      font-size: 0.75rem;
-      line-height: 1.05;
-
-      dt {
-        overflow-wrap: anywhere;
-      }
-
-      :deep(.hero-stat-value__detail) {
-        display: none;
-      }
-    }
-
-    &__equipment-stats {
-      display: grid;
-      gap: var(--space-1);
-      inline-size: 100%;
-
-      div {
-        display: flex;
-        justify-content: space-between;
-        gap: var(--space-2);
-      }
-
-      dd {
-        text-align: end;
-      }
     }
   }
 }

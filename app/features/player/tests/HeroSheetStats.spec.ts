@@ -140,11 +140,11 @@ describe("Hero sheet stats", () => {
       "Attack: 55 ((28 + 12 + 4) × (100% + 25%))",
       "Defense: 17 ((0 + 15) × (100% + 10%))",
       "Speed: 23 ((20 − 2) × (100% + 25%))",
+      "Created: 01/12/2026",
     ]);
     expect(page.get(".hero-xp__level").text()).toBe("Level 5");
     expect(page.find("progress").exists()).toBe(false);
     expect(page.get(".hero-detail__panel--class h2").text()).toBe("Mage");
-    expect(page.get(".hero-detail__actions p").text()).toBe("Created 01/12/2026");
     const weapon = page.get('[title="Weapon damage from Steel sword"]');
     expect(weapon.text()).toBe("+ 12");
     expect(weapon.classes()).toContain("hero-stat-value__bonus");
@@ -163,7 +163,11 @@ describe("Hero sheet stats", () => {
   it("shows nothing of the stats Player does not send", async () => {
     const page = await showSheet(sheet, []);
 
-    expect(identity(page)).toEqual(["Health: 139 HP", "Defense: 0"]);
+    expect(identity(page)).toEqual([
+      "Health: 139 HP",
+      "Defense: 0",
+      "Created: 01/12/2026",
+    ]);
   });
 
   it("shows the Player level and NG+ with XP when the levels differ", async () => {
@@ -180,7 +184,11 @@ describe("Hero sheet stats", () => {
       max: "2200",
     });
     expect(page.get(".hero-detail__identity").text()).not.toContain("XP level");
-    expect(identity(page)).toEqual(["Health: 139 HP", "Defense: Unavailable"]);
+    expect(identity(page)).toEqual([
+      "Health: 139 HP",
+      "Defense: Unavailable",
+      "Created: 01/12/2026",
+    ]);
   });
 
   it("refreshes the identity after a rename within Camp", async () => {
