@@ -44,9 +44,10 @@ The dungeon HUD opens its own inventory dialog. An XP request failure hides the 
 
 ## Hero stats
 
-Player computes the stats from the level; the client shows them as sent. The class picker
-shows `startingHealth` and `startingMana` (mana only above 0), the hero sheet `maximumMana`,
-`attack` and `speed` beside the health. A field an older Player does not send shows nothing.
+Player provides the base stats. The class picker shows `startingHealth` and `startingMana`
+(mana only above 0). The Camp sheet uses the equipped items from Reward for defense and
+speed. It shows base attack because the weapon's base damage is only available to Combat.
+A field an older Player does not send is omitted.
 
 `NewGamePlusBadge` shows the NG+ rank, `dungeonLevel - 1`, beside the name, class or level of a hero, and
 nothing at rank 0. The dungeon HUD gives it the level of the run, the highest of the party.

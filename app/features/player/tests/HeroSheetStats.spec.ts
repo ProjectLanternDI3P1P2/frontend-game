@@ -1,6 +1,8 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { computed, onMounted, ref, type Ref } from "vue";
+import { computed, nextTick, onMounted, ref, type Ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import HeroEquipmentPreview from "~/features/reward/components/HeroEquipmentPreview.vue";
+import type { InventoryItem } from "~/features/reward/types";
 import HeroSheetView from "../components/HeroSheetView.vue";
 import HeroRenameModal from "../components/HeroRenameModal.vue";
 import type { HeroSheet } from "../types";
@@ -30,7 +32,7 @@ const sheet: HeroSheet = {
   abilities: [],
 };
 
-async function showSheet(hero: HeroSheet) {
+async function showSheet(hero: HeroSheet, equipment?: InventoryItem[]) {
   getHeroSheet.mockResolvedValue(hero);
   const page = mount(HeroSheetView, {
     props: { playerId: "me", heroId: "lyra" },
@@ -49,6 +51,10 @@ async function showSheet(hero: HeroSheet) {
     },
   });
   await flushPromises();
+  if (equipment) {
+    page.getComponent(HeroEquipmentPreview).vm.$emit("equipped", equipment);
+    await nextTick();
+  }
   return page;
 }
 
@@ -82,14 +88,32 @@ describe("Hero sheet stats", () => {
     state.clear();
   });
 
-  it("shows health, mana, attack and speed next to the level", async () => {
-    const page = await showSheet({ ...sheet, maximumMana: 84, attack: 28, speed: 20 });
+  it("shows defense and speed with equipped modifiers alongside the base attack", async () => {
+    const page = await showSheet({ ...sheet, maximumMana: 84, attack: 28, speed: 20 }, [
+      {
+        id: "armor",
+        type: "ARMOR",
+        name: "Steel armor",
+        rarity: "Rare",
+        state: "EQUIPPED",
+        quantity: 1,
+        isEquipped: true,
+        isReserved: false,
+        stats: [
+          { stat: "DEFENSE", value: 15, type: "FLAT" },
+          { stat: "DEFENSE", value: 10, type: "PERCENT" },
+          { stat: "SPEED", value: -2, type: "FLAT" },
+          { stat: "SPEED", value: 25, type: "PERCENT" },
+        ],
+      },
+    ]);
 
     expect(identity(page)).toEqual([
       "Health: 139 HP",
       "Mana: 84 MP",
-      "Attack: 28",
-      "Speed: 20",
+      "Base attack: 28",
+      "Defense: 17",
+      "Speed: 23",
       "Created: 01/12/2026",
     ]);
     expect(page.get(".hero-xp__level").text()).toBe("Level 5");
@@ -98,9 +122,13 @@ describe("Hero sheet stats", () => {
   });
 
   it("shows nothing of the stats Player does not send", async () => {
-    const page = await showSheet(sheet);
+    const page = await showSheet(sheet, []);
 
-    expect(identity(page)).toEqual(["Health: 139 HP", "Created: 01/12/2026"]);
+    expect(identity(page)).toEqual([
+      "Health: 139 HP",
+      "Defense: 0",
+      "Created: 01/12/2026",
+    ]);
   });
 
   it("shows the Player level and NG+ with XP when the levels differ", async () => {
@@ -117,7 +145,11 @@ describe("Hero sheet stats", () => {
       max: "2200",
     });
     expect(page.get(".hero-detail__identity").text()).not.toContain("XP level");
-    expect(identity(page)).toEqual(["Health: 139 HP", "Created: 01/12/2026"]);
+    expect(identity(page)).toEqual([
+      "Health: 139 HP",
+      "Defense: Unavailable",
+      "Created: 01/12/2026",
+    ]);
   });
 
   it("refreshes the identity after a rename within Camp", async () => {

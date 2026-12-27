@@ -231,6 +231,31 @@ const STAT_LABELS: Record<string, string> = {
   SPEED: "Speed",
 };
 
+/** Same calculation as Combat's EffectiveStatsCalculator, before temporary effects. */
+export function applyEquipmentStat(
+  base: number,
+  code: "DEFENSE" | "SPEED",
+  equipped: readonly InventoryItem[],
+): number {
+  let flat = 0;
+  let percent = 0;
+  for (const item of equipped) {
+    for (const { stat, type, value } of item.stats ?? []) {
+      if (stat.toUpperCase() !== code || !Number.isFinite(value)) continue;
+      switch (type.toUpperCase()) {
+        case "FLAT":
+          flat += value;
+          break;
+        case "PERCENT":
+          percent += value;
+          break;
+      }
+    }
+  }
+  const total = (Math.max(0, base + flat) * Math.max(0, 100 + percent)) / 100;
+  return Math.min(2_147_483_647, Math.round(total));
+}
+
 /** "Attack +6", "Speed −1", "Defense +10%". Unknown stats keep a readable code. */
 export function statLabel(stat: InventoryItemStat): string {
   const name =

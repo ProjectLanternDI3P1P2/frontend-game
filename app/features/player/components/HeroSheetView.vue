@@ -11,6 +11,7 @@ import HeroEquipmentPreview from "~/features/reward/components/HeroEquipmentPrev
 import DungeonHall from "~/components/DungeonHall.vue";
 import EquippedHero from "~/features/reward/components/EquippedHero.vue";
 import ItemIcon from "~/features/reward/components/ItemIcon.vue";
+import { applyEquipmentStat } from "~/features/reward/inventoryRules";
 import { ATTRIBUTE_ICONS } from "~/features/reward/itemLooks";
 import type { InventoryItem } from "~/features/reward/types";
 import HeroDeletionModal from "~/features/player/components/HeroDeletionModal.vue";
@@ -43,6 +44,15 @@ const error = ref("");
 const { success } = useToast();
 const { progress, refresh: refreshProgress } = useHeroProgress();
 const heroProgress = computed(() => hero.value && progress.value[hero.value.id]);
+const equippedStats = computed(() => {
+  const items = equipped.value;
+  if (!items || items.some((item) => item.stats == null)) return;
+  const speed = hero.value?.speed;
+  return {
+    defense: applyEquipmentStat(0, "DEFENSE", items),
+    speed: speed === undefined ? undefined : applyEquipmentStat(speed, "SPEED", items),
+  };
+});
 
 const activeSession = computed(() => heroSummary.value?.activeSession ?? null);
 watch(
@@ -194,12 +204,16 @@ onMounted(load);
               <dd>{{ hero.maximumMana }} MP</dd>
             </div>
             <div v-if="hero.attack !== undefined">
-              <dt>Attack</dt>
+              <dt>Base attack</dt>
               <dd>{{ hero.attack }}</dd>
             </div>
+            <div>
+              <dt>Defense</dt>
+              <dd>{{ equippedStats?.defense ?? "Unavailable" }}</dd>
+            </div>
             <div v-if="hero.speed !== undefined">
-              <dt>Speed</dt>
-              <dd>{{ hero.speed }}</dd>
+              <dt>{{ equippedStats ? "Speed" : "Base speed" }}</dt>
+              <dd>{{ equippedStats?.speed ?? hero.speed }}</dd>
             </div>
             <div>
               <dt>Created</dt>
