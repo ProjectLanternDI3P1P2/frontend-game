@@ -4,7 +4,7 @@
  * (US-INV-05 to 08). Presentation only: it emits intents, the composable talks to the
  * Reward service.
  */
-import { computed, ref, watch } from "vue";
+import { computed, ref, useId, watch } from "vue";
 import {
   availableActions,
   defaultSlot,
@@ -21,6 +21,7 @@ import ItemIcon from "./ItemIcon.vue";
 import { InventoryAction, type InventoryItem } from "../types";
 import UiBadge from "~/shared/ui/UiBadge.vue";
 import UiButton from "~/shared/ui/UiButton.vue";
+import UiIconButton, { IconButtonSize } from "~/shared/ui/UiIconButton.vue";
 import UiSelect from "~/shared/ui/UiSelect.vue";
 import { BadgeSize, BadgeTone, ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
 
@@ -46,6 +47,7 @@ const emit = defineEmits<{
   unequip: [];
   remove: [];
   drink: [];
+  close: [];
 }>();
 
 const actions = computed(() =>
@@ -88,6 +90,11 @@ watch(
 
 /** Removal is destructive: it asks for a second, explicit click. */
 const confirmingRemoval = ref(false);
+const descriptionOpen = ref(false);
+const descriptionId = useId();
+const hasItemInfo = computed(() =>
+  Boolean(props.compareEquipment && props.item.description),
+);
 const disabled = computed(() => props.busy || props.locked);
 
 const equippedIn = computed(() =>
@@ -135,6 +142,27 @@ function onConfirmRemoval() {
           :scale="compareEquipment ? 2 : 3"
         />
       </div>
+      <UiIconButton
+        v-if="compareEquipment"
+        class="inventory-item__close"
+        label="Close item details"
+        :size="IconButtonSize.SM"
+        @click="emit('close')"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="m6 6 12 12M18 6 6 18" />
+        </svg>
+      </UiIconButton>
       <div class="inventory-item__identity">
         <div class="inventory-item__heading">
           <strong class="inventory-item__name">{{ item.name }}</strong>
@@ -144,10 +172,15 @@ function onConfirmRemoval() {
             <template v-if="isConsumable"> ×{{ item.quantity }}</template>
           </span>
         </div>
-        <p v-if="item.description" class="inventory-item__description">
+        <p
+          v-if="item.description"
+          :id="compareEquipment ? descriptionId : undefined"
+          :hidden="compareEquipment && !descriptionOpen"
+          class="inventory-item__description"
+        >
           {{ item.description }}
         </p>
-        <span v-if="showsLevel" class="inventory-item__meta"
+        <span v-if="showsLevel" class="inventory-item__meta inventory-item__requirement"
           >Level {{ item.levelRequired }} required</span
         >
         <ul
@@ -186,7 +219,14 @@ function onConfirmRemoval() {
         >
           <li v-for="(effect, index) in effects" :key="index">{{ effect }}</li>
         </ul>
-        <p v-if="blockReason" class="inventory-item__blocked">
+        <p
+          v-if="blockReason"
+          class="inventory-item__blocked"
+          :class="{
+            'inventory-item__requirement':
+              item.equipBlockReason?.startsWith('Requires level '),
+          }"
+        >
           {{ blockReason }}
         </p>
         <p
@@ -197,8 +237,9 @@ function onConfirmRemoval() {
         </p>
       </div>
 
-      <div class="inventory-item__state">
+      <div v-if="!compareEquipment || item.isReserved" class="inventory-item__state">
         <UiBadge
+          v-if="!compareEquipment"
           :size="BadgeSize.SM"
           :tone="
             item.isReserved
@@ -210,13 +251,15 @@ function onConfirmRemoval() {
           outlined
           >{{ itemStateLabel(item) }}</UiBadge
         >
-        <small v-if="equippedIn" class="inventory-item__slot">{{ equippedIn }}</small>
+        <small v-if="!compareEquipment && equippedIn" class="inventory-item__slot">{{
+          equippedIn
+        }}</small>
         <small v-if="item.isReserved" class="inventory-item__slot"
           >Locked by a trade or a sale</small
         >
       </div>
 
-      <div v-if="actions.length > 0" class="inventory-item__actions">
+      <div v-if="actions.length > 0 || hasItemInfo" class="inventory-item__actions">
         <template v-if="has(InventoryAction.EQUIP)">
           <UiSelect
             v-if="
@@ -279,6 +322,30 @@ function onConfirmRemoval() {
             >Remove</UiButton
           >
         </template>
+        <UiIconButton
+          v-if="hasItemInfo"
+          class="inventory-item__info"
+          label="Item description"
+          :size="IconButtonSize.SM"
+          :aria-expanded="descriptionOpen"
+          :aria-controls="descriptionId"
+          @click="descriptionOpen = !descriptionOpen"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11v5M12 8h.01" />
+          </svg>
+        </UiIconButton>
       </div>
     </section>
     <section
@@ -301,16 +368,6 @@ function onConfirmRemoval() {
           <h4 class="inventory-item__name">{{ current.name }}</h4>
           <p class="inventory-item__meta">
             <span class="inventory-item__rarity">{{ current.rarity }}</span>
-            <template
-              v-if="
-                comparison.slots.length > 1 || (current.equippedSlots?.length ?? 0) > 1
-              "
-            >
-              ·
-              {{
-                current.equippedSlots?.map(({ name }) => slotLabel(name)).join(" + ")
-              }}
-            </template>
           </p>
           <ul
             v-if="current.stats?.length"
@@ -393,7 +450,7 @@ function onConfirmRemoval() {
   }
 
   &--card {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-content: start;
     gap: var(--space-2);
     padding: var(--space-2);
@@ -430,19 +487,37 @@ function onConfirmRemoval() {
   }
 
   &--card &__stats--modifiers {
-    order: -2;
-  }
-
-  &--card &__comparison {
     order: -3;
   }
 
+  &--card &__comparison {
+    order: -2;
+  }
+
+  &--card &__requirement {
+    order: 1;
+  }
+
   &--card &__actions {
-    order: -1;
+    order: 2;
+  }
+
+  &__close {
+    grid-area: 1 / 3;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+  }
+
+  &__info {
+    margin-inline-start: auto;
   }
 
   &--card &__slot-picker {
     min-width: min(100%, 7rem);
+  }
+
+  &--card &__actions:has(&__info) &__slot-picker {
+    flex-basis: 100%;
   }
 
   &--card &__stats {

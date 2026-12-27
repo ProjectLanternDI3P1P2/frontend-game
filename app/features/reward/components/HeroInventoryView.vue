@@ -8,10 +8,6 @@ import { computed, ref, shallowRef, watch } from "vue";
 import DungeonHall from "~/components/DungeonHall.vue";
 import type { HeroSheet } from "~/features/player/types";
 import UiButton from "~/shared/ui/UiButton.vue";
-import UiIconButton, {
-  IconButtonSize,
-  IconButtonVariant,
-} from "~/shared/ui/UiIconButton.vue";
 import UiNotice from "~/shared/ui/UiNotice.vue";
 import { ButtonVariant, NoticeTone } from "~/shared/ui/ui.types";
 import { useHeroInventory } from "../composables/useHeroInventory";
@@ -144,7 +140,11 @@ function selectItem(item: InventoryItem, event: MouseEvent) {
   if (props.fixedEquipment) {
     itemTrigger.value =
       event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null;
-    if (pickedId.value !== item.id) feedback.value = null;
+    if (pickedId.value === item.id) {
+      closeItemDetails();
+      return;
+    }
+    feedback.value = null;
   }
   pickedId.value = item.id;
 }
@@ -220,9 +220,11 @@ watch(
     }
 
     function dismissOutside(event: MouseEvent) {
-      if (event.target instanceof Node && !panel?.contains(event.target)) {
-        dismiss();
-      }
+      const target = event.target;
+      if (!(target instanceof Element) || panel?.contains(target)) return;
+      const tile = target.closest("button[data-inventory-item-id]");
+      if (tile && inventoryPane.value?.contains(tile)) return;
+      dismiss();
     }
 
     function dismissOnEscape(event: KeyboardEvent) {
@@ -446,15 +448,6 @@ function act(item: InventoryItem) {
           :role="fixedEquipment ? 'region' : undefined"
           :aria-label="fixedEquipment ? 'Item details' : undefined"
         >
-          <div v-if="fixedEquipment" class="hero-inventory__detail-toolbar">
-            <UiIconButton
-              label="Close item details"
-              :size="IconButtonSize.SM"
-              :variant="IconButtonVariant.FILLED"
-              @click="closeItemDetails"
-              >×</UiIconButton
-            >
-          </div>
           <InventoryItemDetail
             v-if="picked"
             :key="picked.id"
@@ -470,6 +463,7 @@ function act(item: InventoryItem) {
             @unequip="unequip(picked!)"
             @remove="remove(picked!)"
             @drink="onDrink(picked!)"
+            @close="closeItemDetails"
           />
           <p v-else-if="!fixedEquipment && !isEmpty" class="hero-inventory__status">
             Pick an item to see what it does. A double click equips
@@ -644,7 +638,7 @@ function act(item: InventoryItem) {
   max-block-size: none;
   margin: 0;
   border: 0;
-  padding: 1.5rem 0 0;
+  padding: 0;
   gap: var(--space-2);
   overflow: visible;
   container-type: inline-size;
@@ -657,18 +651,6 @@ function act(item: InventoryItem) {
 
   &:has(.inventory-item-detail--compare) {
     inline-size: min(37rem, calc(100vw - 24px));
-  }
-
-  .hero-inventory__detail-toolbar {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
-    pointer-events: auto;
-
-    :deep(.ui-icon-button) {
-      inline-size: 1.5rem;
-      block-size: 1.5rem;
-    }
   }
 
   :deep(.inventory-item),

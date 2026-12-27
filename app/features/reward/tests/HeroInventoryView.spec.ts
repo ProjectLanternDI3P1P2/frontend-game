@@ -159,8 +159,14 @@ describe("HeroInventoryView", () => {
     expect(api.equipItem).not.toHaveBeenCalled();
     const bag = view.get('[aria-label="Inventory bags"]');
     expect(bag.isVisible()).toBe(true);
+    await bagItem.trigger("click");
+    expect(view.find('[aria-label="Item details"]').exists()).toBe(false);
+    expect(bagItem.attributes("aria-pressed")).toBe("false");
+    await bagItem.trigger("click");
+    expect(view.find('.inventory-item[aria-label="Green Ring"]').exists()).toBe(true);
     await bag.get('button[title="Amber Ring"]').trigger("click");
     expect(view.find('.inventory-item[aria-label="Amber Ring"]').exists()).toBe(true);
+    expect(view.find('.inventory-item[aria-label="Green Ring"]').exists()).toBe(false);
     expect(bag.isVisible()).toBe(true);
     await bagItem.trigger("click");
     const reference = view.get('[aria-label="Currently equipped"]');
@@ -182,9 +188,12 @@ describe("HeroInventoryView", () => {
     await view.get('button[title="Red Ring"]').trigger("click");
     expect(view.find('[aria-label="Currently equipped"]').exists()).toBe(false);
     const details = view.get('[aria-label="Red Ring"].inventory-item');
-    expect(details.findAll("button").map((button) => button.text())).toEqual([
-      "Unequip",
-    ]);
+    expect(
+      details
+        .get(".inventory-item__actions")
+        .findAll("button")
+        .map((button) => button.text()),
+    ).toEqual(["Unequip"]);
   });
 
   it("does not use a potion outside a run, even on a double click", async () => {

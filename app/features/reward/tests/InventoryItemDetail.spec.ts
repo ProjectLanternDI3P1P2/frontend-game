@@ -117,6 +117,37 @@ describe("InventoryItemDetail", () => {
     expect(button(wrapper, "Equip")).toBeUndefined();
   });
 
+  it("shows a compact equipped card in Camp with a description disclosure", async () => {
+    const wrapper = mountRow(
+      {
+        ...sword,
+        description: "A two-edged iron blade.",
+        levelRequired: 5,
+        isEquipped: true,
+        equippedSlots: [{ id: "right", name: "RIGHT_HAND" }],
+      },
+      { compareEquipment: true },
+    );
+    expect(wrapper.find(".inventory-item__state").exists()).toBe(false);
+    expect(wrapper.find('[aria-label="Currently equipped"]').exists()).toBe(false);
+    expect(wrapper.get(".inventory-item__requirement").text()).toBe("Level 5 required");
+    expect(button(wrapper, "Unequip")).toBeDefined();
+
+    const info = wrapper.get('button[aria-label="Item description"]');
+    const description = wrapper.get(".inventory-item__description");
+    expect(description.attributes("id")).toBe(info.attributes("aria-controls"));
+    expect(description.attributes("hidden")).toBeDefined();
+    await info.trigger("click");
+    expect(info.attributes("aria-expanded")).toBe("true");
+    expect(description.attributes("hidden")).toBeUndefined();
+    await info.trigger("click");
+    expect(info.attributes("aria-expanded")).toBe("false");
+    expect(description.attributes("hidden")).toBeDefined();
+
+    await wrapper.get('button[aria-label="Close item details"]').trigger("click");
+    expect(wrapper.emitted("close")).toHaveLength(1);
+  });
+
   it("offers no action on a reserved item", () => {
     const wrapper = mountRow({ ...sword, isReserved: true });
     expect(wrapper.findAll("button")).toHaveLength(0);
