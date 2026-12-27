@@ -22,7 +22,6 @@ import {
 } from "../inventoryRules";
 import { itemIcon } from "../itemLooks";
 import {
-  FeedbackTone,
   InventoryAction,
   InventoryLoadStatus,
   type DrinkPotion,
@@ -258,8 +257,7 @@ const isLocked = (item: InventoryItem) =>
 const effectKey = ref(0);
 
 async function onEquip(item: InventoryItem, slotId: string) {
-  await equip(item, slotId);
-  if (feedback.value?.tone === FeedbackTone.SUCCESS) effectKey.value++;
+  if (await equip(item, slotId)) effectKey.value++;
 }
 
 /** Why this potion cannot be drunk now; null out of a run. */

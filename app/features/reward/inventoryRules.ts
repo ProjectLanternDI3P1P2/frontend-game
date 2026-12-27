@@ -208,20 +208,6 @@ export function isFull(usage: CapacityUsage): boolean {
   return usage.used >= usage.limit;
 }
 
-const SUCCESS_MESSAGES: Record<InventoryAction, (name: string) => string> = {
-  [InventoryAction.EQUIP]: (name) => `${name} is now equipped.`,
-  [InventoryAction.UNEQUIP]: (name) => `${name} is back in the bag.`,
-  [InventoryAction.REMOVE]: (name) => `${name} was removed from the inventory.`,
-  [InventoryAction.DRINK]: (name) => `${name} was drunk.`,
-};
-
-export function successFeedback(
-  action: InventoryAction,
-  itemName: string,
-): InventoryFeedback {
-  return { tone: FeedbackTone.SUCCESS, message: SUCCESS_MESSAGES[action](itemName) };
-}
-
 function problemCode(error: GatewayError): string | undefined {
   const details = error.details as { code?: unknown } | undefined;
   return typeof details?.code === "string" ? details.code : error.code;

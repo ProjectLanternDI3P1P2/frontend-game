@@ -4,7 +4,7 @@
  * (US-INV-05 to 08). Presentation only: it emits intents, the composable talks to the
  * Reward service.
  */
-import { computed, ref, useId, watch } from "vue";
+import { computed, ref, useId, useTemplateRef, watch } from "vue";
 import {
   availableActions,
   defaultSlot,
@@ -92,6 +92,21 @@ watch(
 const confirmingRemoval = ref(false);
 const descriptionOpen = ref(false);
 const descriptionId = useId();
+const itemDetail = useTemplateRef<HTMLDivElement>("itemDetail");
+const itemInfo = useTemplateRef<HTMLDivElement>("itemInfo");
+watch(descriptionOpen, (open, _, onCleanup) => {
+  const detail = itemDetail.value;
+  if (!open || !detail) return;
+
+  function dismissDescription(event: MouseEvent) {
+    if (event.target instanceof Node && !itemInfo.value?.contains(event.target)) {
+      descriptionOpen.value = false;
+    }
+  }
+
+  detail.addEventListener("click", dismissDescription, true);
+  onCleanup(() => detail.removeEventListener("click", dismissDescription, true));
+});
 const hasItemInfo = computed(() =>
   Boolean(props.compareEquipment && props.item.description),
 );
@@ -119,6 +134,7 @@ function onConfirmRemoval() {
 
 <template>
   <div
+    ref="itemDetail"
     class="inventory-item-detail"
     :class="{ 'inventory-item-detail--compare': comparison }"
   >
@@ -320,7 +336,7 @@ function onConfirmRemoval() {
             >Remove</UiButton
           >
         </template>
-        <div v-if="hasItemInfo" class="inventory-item__info">
+        <div v-if="hasItemInfo" ref="itemInfo" class="inventory-item__info">
           <UiIconButton
             label="Item description"
             :size="IconButtonSize.SM"

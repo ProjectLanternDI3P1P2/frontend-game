@@ -102,6 +102,20 @@ describe("useHeroInventory", () => {
     expect(state.status.value).toBe(InventoryLoadStatus.READY);
   });
 
+  it("refreshes silently after equipping, unequipping and removing an item", async () => {
+    const api = apiStub();
+    const state = useHeroInventory("hero", { api, immediate: false });
+    await state.load();
+
+    await expect(state.equip(potion, "slot")).resolves.toBe(true);
+    expect(state.feedback.value).toBeNull();
+    await expect(state.unequip(potion)).resolves.toBe(true);
+    expect(state.feedback.value).toBeNull();
+    await expect(state.remove(potion)).resolves.toBe(true);
+    expect(state.feedback.value).toBeNull();
+    expect(api.getInventory).toHaveBeenCalledTimes(4);
+  });
+
   it("ignores a second action while one is pending (no double submission)", async () => {
     let release!: () => void;
     const equipItem = vi.fn(

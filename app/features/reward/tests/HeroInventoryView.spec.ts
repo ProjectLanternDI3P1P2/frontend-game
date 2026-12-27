@@ -144,6 +144,7 @@ describe("HeroInventoryView", () => {
       id: "green",
       type: "RING",
       name: "Green Ring",
+      description: "A green stone set in silver.",
       compatibleSlots: [first, second],
       stats: [{ stat: "ATTACK", type: "FLAT", value: 6 }],
     });
@@ -172,6 +173,14 @@ describe("HeroInventoryView", () => {
     const reference = view.get('[aria-label="Currently equipped"]');
     expect(reference.text()).toContain("Blue Ring");
     expect(view.get(".inventory-item__change--gain").text()).toBe("Attack +2");
+
+    const info = view.get('button[aria-label="Item description"]');
+    await info.trigger("click");
+    expect(info.attributes("aria-expanded")).toBe("true");
+    await reference.trigger("click");
+    expect(info.attributes("aria-expanded")).toBe("false");
+    expect(bagItem.attributes("aria-pressed")).toBe("true");
+    expect(reference.text()).toContain("Blue Ring");
 
     await view.get("select").setValue(second.id);
     expect(reference.text()).toContain("Red Ring");
