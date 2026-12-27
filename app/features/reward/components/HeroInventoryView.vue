@@ -38,6 +38,8 @@ const props = defineProps<{
   heroId: string;
   /** Who wears the equipment; drawn with the default look while it is unknown. */
   hero?: Pick<HeroSheet, "name" | "classCode" | "appearance"> | null;
+  /** Keep the portrait and worn slots in view while the bag scrolls. */
+  fixedEquipment?: boolean;
   /** Given during a run only: potions can be drunk, and nothing leads out of the page. */
   drink?: DrinkPotion;
   /** Potions of the run whose last drink has no known outcome. */
@@ -174,7 +176,10 @@ function act(item: InventoryItem) {
 </script>
 
 <template>
-  <div class="hero-inventory">
+  <div
+    class="hero-inventory"
+    :class="{ 'hero-inventory--fixed-equipment': fixedEquipment }"
+  >
     <p
       v-if="status === InventoryLoadStatus.LOADING"
       class="hero-inventory__status"
@@ -187,75 +192,82 @@ function act(item: InventoryItem) {
     <UiNotice
       v-else-if="status === InventoryLoadStatus.ERROR"
       :tone="NoticeTone.DANGER"
+      :class="{ 'scroll-pane': fixedEquipment }"
       title="The inventory could not be loaded"
     >
       <p>{{ errorMessage }}</p>
       <UiButton :variant="ButtonVariant.SECONDARY" @click="retry">Try again</UiButton>
     </UiNotice>
 
-    <template v-else>
-      <UiNotice
-        v-if="stale"
-        :tone="NoticeTone.WARNING"
-        title="Inventory could not be refreshed"
-      >
-        <p>These items may be out of date. Refresh before making another change.</p>
-        <UiButton :variant="ButtonVariant.SECONDARY" @click="retry"
-          >Refresh inventory</UiButton
-        >
-      </UiNotice>
-
-      <UiNotice
-        v-for="item in goneUnconfirmed"
-        :key="item.id"
-        :tone="NoticeTone.WARNING"
-        :title="`${item.name} may have been drunk`"
-      >
-        <p>
-          It is no longer in the bag, but we do not know if your hero got its effect.
-          Trying again is safe.
+    <div v-else class="hero-inventory__layout">
+      <section class="hero-inventory__hero" aria-label="Worn equipment">
+        <DungeonHall class="hero-inventory__hall" torches>
+          <slot name="portrait-heading" />
+          <EquippedHero
+            :class-code="hero?.classCode"
+            :appearance="hero?.appearance"
+            :equipped="
+              status === InventoryLoadStatus.READY ||
+              status === InventoryLoadStatus.EMPTY
+                ? equipped
+                : undefined
+            "
+            :label="`${hero?.name ?? 'The hero'}, wearing the equipment below`"
+          >
+            <HeroEffect v-if="effectKey" :key="effectKey" />
+          </EquippedHero>
+        </DungeonHall>
+        <HeroEquipmentSlots
+          class="hero-inventory__worn"
+          :slots="equipment"
+          :selected-id="picked?.id"
+          :pending-item-id="pendingItemId"
+          @select="pickedId = $event.id"
+          @act="act"
+        />
+        <p v-if="drink && !isEmpty" class="hero-inventory__next-fight">
+          Your next fight uses this equipment.
         </p>
-        <UiButton
-          :variant="ButtonVariant.SECONDARY"
-          :busy="pendingItemId === item.id"
-          :disabled="isLocked(item)"
-          @click="onDrink(item)"
-          >Try again</UiButton
+      </section>
+
+      <div class="hero-inventory__contents">
+        <div
+          class="hero-inventory__bags"
+          :class="{ 'scroll-pane': fixedEquipment }"
+          :tabindex="fixedEquipment ? 0 : undefined"
+          :role="fixedEquipment ? 'region' : undefined"
+          :aria-label="fixedEquipment ? 'Inventory bags' : undefined"
         >
-      </UiNotice>
-
-      <div class="hero-inventory__layout">
-        <section class="hero-inventory__hero" aria-label="Worn equipment">
-          <DungeonHall class="hero-inventory__hall" torches>
-            <slot name="portrait-heading" />
-            <EquippedHero
-              :class-code="hero?.classCode"
-              :appearance="hero?.appearance"
-              :equipped="
-                status === InventoryLoadStatus.READY ||
-                status === InventoryLoadStatus.EMPTY
-                  ? equipped
-                  : undefined
-              "
-              :label="`${hero?.name ?? 'The hero'}, wearing the equipment below`"
+          <UiNotice
+            v-if="stale"
+            :tone="NoticeTone.WARNING"
+            title="Inventory could not be refreshed"
+          >
+            <p>These items may be out of date. Refresh before making another change.</p>
+            <UiButton :variant="ButtonVariant.SECONDARY" @click="retry"
+              >Refresh inventory</UiButton
             >
-              <HeroEffect v-if="effectKey" :key="effectKey" />
-            </EquippedHero>
-          </DungeonHall>
-          <HeroEquipmentSlots
-            class="hero-inventory__worn"
-            :slots="equipment"
-            :selected-id="picked?.id"
-            :pending-item-id="pendingItemId"
-            @select="pickedId = $event.id"
-            @act="act"
-          />
-          <p v-if="drink && !isEmpty" class="hero-inventory__next-fight">
-            Your next fight uses this equipment.
-          </p>
-        </section>
+          </UiNotice>
 
-        <div class="hero-inventory__bags">
+          <UiNotice
+            v-for="item in goneUnconfirmed"
+            :key="item.id"
+            :tone="NoticeTone.WARNING"
+            :title="`${item.name} may have been drunk`"
+          >
+            <p>
+              It is no longer in the bag, but we do not know if your hero got its
+              effect. Trying again is safe.
+            </p>
+            <UiButton
+              :variant="ButtonVariant.SECONDARY"
+              :busy="pendingItemId === item.id"
+              :disabled="isLocked(item)"
+              @click="onDrink(item)"
+              >Try again</UiButton
+            >
+          </UiNotice>
+
           <p v-if="isEmpty" class="hero-inventory__status">
             This bag is empty. Loot from chests and enemies will appear here.
           </p>
@@ -298,7 +310,14 @@ function act(item: InventoryItem) {
           </section>
         </div>
 
-        <div v-if="picked || !isEmpty || feedback" class="hero-inventory__detail">
+        <div
+          v-if="picked || (!fixedEquipment && !isEmpty) || feedback"
+          class="hero-inventory__detail"
+          :class="{ 'scroll-pane': fixedEquipment }"
+          :tabindex="fixedEquipment ? 0 : undefined"
+          :role="fixedEquipment ? 'region' : undefined"
+          :aria-label="fixedEquipment ? 'Item details' : undefined"
+        >
           <InventoryItemDetail
             v-if="picked"
             :key="picked.id"
@@ -327,7 +346,7 @@ function act(item: InventoryItem) {
           </p>
         </div>
       </div>
-    </template>
+    </div>
   </div>
 </template>
 
@@ -392,6 +411,10 @@ function act(item: InventoryItem) {
     padding: 0 var(--space-4) var(--space-4);
     color: var(--color-text-muted);
     text-align: center;
+  }
+
+  &__contents {
+    display: contents;
   }
 
   &__bags {
@@ -472,6 +495,130 @@ function act(item: InventoryItem) {
     }
     &--danger {
       color: var(--color-danger);
+    }
+  }
+}
+
+.hero-inventory--fixed-equipment {
+  display: flex;
+  min-block-size: 0;
+  flex-direction: column;
+  container-type: size;
+  gap: var(--space-2);
+
+  .hero-inventory__layout {
+    flex: 1;
+    min-block-size: 0;
+    gap: var(--space-2);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .hero-inventory__hero {
+    align-self: start;
+    min-inline-size: 0;
+  }
+
+  .hero-inventory__contents {
+    display: flex;
+    min-block-size: 0;
+    min-inline-size: 0;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .hero-inventory__bags {
+    flex: 1;
+    padding: var(--space-1);
+  }
+
+  .hero-inventory__detail {
+    flex: none;
+    align-self: stretch;
+    max-block-size: 55%;
+    margin: 0;
+    padding: var(--space-2);
+  }
+
+  @container (width >= 39rem) or ((width >= 24rem) and (height < 15rem)) {
+    .hero-inventory__layout {
+      grid-template: "hero bags" minmax(0, 1fr) / minmax(9rem, 0.9fr) minmax(0, 1.2fr);
+      gap: var(--space-5);
+    }
+
+    .hero-inventory__hero {
+      grid-area: hero;
+    }
+
+    .hero-inventory__contents {
+      grid-area: bags;
+    }
+  }
+
+  @container (width < 39rem) or (height < 15rem) {
+    .hero-inventory__hero {
+      display: grid;
+      grid-template-columns: minmax(4.5rem, 1fr) minmax(0, 2fr);
+      align-items: center;
+    }
+
+    .hero-inventory__hall {
+      align-self: stretch;
+      block-size: clamp(3.5rem, 10dvh, 5rem);
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+      align-items: center;
+      padding-block-end: 0;
+
+      :deep(.equipped-hero),
+      :deep(canvas) {
+        max-block-size: 100%;
+        max-inline-size: 100%;
+      }
+
+      :deep(canvas) {
+        object-fit: contain;
+      }
+
+      :deep(.hero-portrait-heading) {
+        inset-block-start: 0;
+        inset-inline-start: var(--space-1);
+        max-inline-size: calc(100% - 2 * var(--space-1));
+      }
+
+      :deep(.hero-portrait-heading h2) {
+        overflow: hidden;
+        font-size: var(--font-size-sm);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    .hero-inventory__worn {
+      justify-self: center;
+      inline-size: min(100%, 20rem);
+      gap: var(--space-1);
+      padding: var(--space-1);
+
+      :deep(.item-slot__icon) {
+        scale: 0.75;
+      }
+
+      :deep(.hero-equipment-slots__label) {
+        overflow-wrap: anywhere;
+      }
+    }
+  }
+
+  @container (height < 10rem) {
+    .hero-inventory__hall {
+      block-size: clamp(2.5rem, 55cqh, 3.5rem);
+    }
+
+    .hero-inventory__worn :deep(.hero-equipment-slots__label) {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
   }
 }

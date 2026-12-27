@@ -118,7 +118,10 @@ function onHeroRenamed(id: string, name: string) {
 </script>
 
 <template>
-  <div class="camp">
+  <div
+    class="camp"
+    :class="{ 'camp--inventory': tab === 'inventory' && !codeAction && viewedHero }"
+  >
     <h1 class="visually-hidden">Camp</h1>
     <p v-if="loading" aria-live="polite">Loading your heroes…</p>
     <div v-else-if="loadError" class="camp__notice" role="alert">
@@ -211,12 +214,17 @@ function onHeroRenamed(id: string, name: string) {
               >Inventory</NuxtLink
             >
           </nav>
-          <div :key="`${viewedHero.id}:${tab}`" class="camp__hero-view scroll-pane">
+          <div
+            :key="`${viewedHero.id}:${tab}`"
+            class="camp__hero-view"
+            :class="tab === 'inventory' ? 'camp__hero-view--inventory' : 'scroll-pane'"
+          >
             <HeroInventoryView
               v-if="tab === 'inventory'"
               :key="viewedHero.id"
               :hero-id="viewedHero.id"
               :hero="viewedHero"
+              fixed-equipment
             >
               <template #portrait-heading>
                 <HeroPortraitHeading :name="viewedHero.name" />
@@ -468,6 +476,13 @@ function onHeroRenamed(id: string, name: string) {
     padding: var(--space-2);
   }
 
+  &__hero-view--inventory {
+    min-block-size: 0;
+    min-inline-size: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
+  }
+
   &__tabs {
     display: flex;
     flex-wrap: wrap;
@@ -592,6 +607,38 @@ function onHeroRenamed(id: string, name: string) {
   &__notice {
     padding: var(--space-3);
     box-shadow: var(--frame-danger);
+  }
+
+  @media (width < 64rem) and (height <= 42rem) {
+    &--inventory &__roster {
+      grid-template: "heroes create" auto / minmax(0, 1fr) auto;
+      padding: var(--space-1);
+    }
+
+    &--inventory &__roster h2 {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  @media (40rem <= width < 64rem) and (height <= 30rem) {
+    &--inventory &__workspace {
+      grid-template: minmax(0, 1fr) / 10rem minmax(0, 1fr);
+    }
+
+    &--inventory &__roster {
+      max-block-size: none;
+      grid-template: "heroes" minmax(0, 1fr) "create" auto / minmax(0, 1fr);
+    }
+
+    &--inventory &__heroes {
+      grid-auto-flow: row;
+      grid-auto-columns: auto;
+      align-content: start;
+    }
   }
 }
 </style>
