@@ -11,12 +11,13 @@ import HeroEquipmentPreview from "~/features/reward/components/HeroEquipmentPrev
 import DungeonHall from "~/components/DungeonHall.vue";
 import EquippedHero from "~/features/reward/components/EquippedHero.vue";
 import ItemIcon from "~/features/reward/components/ItemIcon.vue";
-import { applyEquipmentStat } from "~/features/reward/inventoryRules";
+import { equipmentStatBreakdown } from "~/features/reward/inventoryRules";
 import { ATTRIBUTE_ICONS } from "~/features/reward/itemLooks";
 import type { InventoryItem } from "~/features/reward/types";
 import HeroDeletionModal from "~/features/player/components/HeroDeletionModal.vue";
 import HeroPortraitHeading from "~/features/player/components/HeroPortraitHeading.vue";
 import HeroRenameModal from "~/features/player/components/HeroRenameModal.vue";
+import HeroStatValue from "~/features/player/components/HeroStatValue.vue";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import { useHeroDeletion } from "~/features/player/composables/useHeroDeletion";
@@ -55,9 +56,10 @@ const equippedStats = computed(() => {
     attack:
       attack === undefined || weapon === undefined
         ? undefined
-        : applyEquipmentStat(attack + weapon, "ATTACK", items),
-    defense: applyEquipmentStat(0, "DEFENSE", items),
-    speed: speed === undefined ? undefined : applyEquipmentStat(speed, "SPEED", items),
+        : equipmentStatBreakdown(attack, "ATTACK", items, weapon),
+    defense: equipmentStatBreakdown(0, "DEFENSE", items),
+    speed:
+      speed === undefined ? undefined : equipmentStatBreakdown(speed, "SPEED", items),
   };
 });
 
@@ -222,15 +224,21 @@ onMounted(load);
               <dt>
                 {{ equippedStats?.attack === undefined ? "Base attack" : "Attack" }}
               </dt>
-              <dd>{{ equippedStats?.attack ?? hero.attack }}</dd>
+              <dd>
+                <HeroStatValue :stat="equippedStats?.attack" :fallback="hero.attack" />
+              </dd>
             </div>
             <div>
               <dt>Defense</dt>
-              <dd>{{ equippedStats?.defense ?? "Unavailable" }}</dd>
+              <dd>
+                <HeroStatValue :stat="equippedStats?.defense" fallback="Unavailable" />
+              </dd>
             </div>
             <div v-if="hero.speed !== undefined">
               <dt>{{ equippedStats ? "Speed" : "Base speed" }}</dt>
-              <dd>{{ equippedStats?.speed ?? hero.speed }}</dd>
+              <dd>
+                <HeroStatValue :stat="equippedStats?.speed" :fallback="hero.speed" />
+              </dd>
             </div>
             <div>
               <dt>Created</dt>
@@ -348,6 +356,10 @@ onMounted(load);
       justify-content: space-between;
       gap: var(--space-3);
     }
+  }
+
+  &__identity dd {
+    text-align: end;
   }
 
   dt {

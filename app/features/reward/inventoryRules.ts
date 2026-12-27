@@ -231,29 +231,61 @@ const STAT_LABELS: Record<string, string> = {
   SPEED: "Speed",
 };
 
+interface EquipmentStatBonus {
+  source: string;
+  value: number;
+}
+
+export interface EquipmentStatBreakdown {
+  total: number;
+  base: number;
+  flat: EquipmentStatBonus[];
+  percent: EquipmentStatBonus[];
+}
+
 /** Same calculation as Combat's EffectiveStatsCalculator, before temporary effects. */
-export function applyEquipmentStat(
+export function equipmentStatBreakdown(
   base: number,
   code: "ATTACK" | "DEFENSE" | "SPEED",
   equipped: readonly InventoryItem[],
-): number {
-  let flat = 0;
-  let percent = 0;
+  weaponBaseDamage = 0,
+): EquipmentStatBreakdown {
+  const flat: EquipmentStatBonus[] = [];
+  const percent: EquipmentStatBonus[] = [];
+  let flatSum = 0;
+  let percentSum = 0;
+  if (weaponBaseDamage > 0) {
+    const weapon = equipped.find((item) =>
+      item.equippedSlots?.some(({ name }) => name === "RIGHT_HAND"),
+    );
+    flat.push({
+      source: weapon ? `Weapon damage from ${weapon.name}` : "Weapon damage",
+      value: weaponBaseDamage,
+    });
+  }
   for (const item of equipped) {
+    let itemFlat = 0;
+    let itemPercent = 0;
     for (const { stat, type, value } of item.stats ?? []) {
       if (stat.toUpperCase() !== code || !Number.isFinite(value)) continue;
       switch (type.toUpperCase()) {
         case "FLAT":
-          flat += value;
+          flatSum += value;
+          itemFlat += value;
           break;
         case "PERCENT":
-          percent += value;
+          percentSum += value;
+          itemPercent += value;
           break;
       }
     }
+    if (itemFlat) flat.push({ source: item.name, value: itemFlat });
+    if (itemPercent) percent.push({ source: item.name, value: itemPercent });
   }
-  const total = (Math.max(0, base + flat) * Math.max(0, 100 + percent)) / 100;
-  return Math.min(2_147_483_647, Math.round(total));
+  const value =
+    (Math.max(0, base + weaponBaseDamage + flatSum) * Math.max(0, 100 + percentSum)) /
+    100;
+  return { total: Math.min(2_147_483_647, Math.round(value)), base, flat, percent };
 }
 
 /** "Attack +6", "Speed −1", "Defense +10%". Unknown stats keep a readable code. */

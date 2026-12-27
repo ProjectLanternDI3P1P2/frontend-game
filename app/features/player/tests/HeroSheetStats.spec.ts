@@ -69,7 +69,9 @@ const identity = (page: Awaited<ReturnType<typeof showSheet>>) =>
   page
     .get(".hero-detail__identity dl")
     .findAll("div")
-    .map((row) => `${row.get("dt").text()}: ${row.get("dd").text()}`);
+    .map(
+      (row) => `${row.get("dt").text()}: ${row.get("dd").text().replace(/\s+/g, " ")}`,
+    );
 
 describe("Hero sheet stats", () => {
   beforeEach(() => {
@@ -122,6 +124,7 @@ describe("Hero sheet stats", () => {
         quantity: 1,
         isEquipped: true,
         isReserved: false,
+        equippedSlots: [{ id: "hand", name: "RIGHT_HAND" }],
         stats: [{ stat: "ATTACK", value: 25, type: "PERCENT" }],
       },
     ];
@@ -134,14 +137,15 @@ describe("Hero sheet stats", () => {
     expect(identity(page)).toEqual([
       "Health: 139 HP",
       "Mana: 84 MP",
-      "Attack: 55",
-      "Defense: 17",
-      "Speed: 23",
+      "Attack: 55 ((28 + 12 + 4) × (100% + 25%))",
+      "Defense: 17 ((0 + 15) × (100% + 10%))",
+      "Speed: 23 ((20 − 2) × (100% + 25%))",
       "Created: 01/12/2026",
     ]);
     expect(page.get(".hero-xp__level").text()).toBe("Level 5");
     expect(page.find("progress").exists()).toBe(false);
     expect(page.get(".hero-detail__panel--class h2").text()).toBe("Mage");
+    expect(page.get('[title="Weapon damage from Steel sword"]').text()).toBe("+ 12");
   });
 
   it("shows base attack while the active weapon damage is unavailable", async () => {
