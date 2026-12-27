@@ -141,11 +141,12 @@ function onHeroRenamed(id: string, name: string) {
                 @click="chooseHero(hero)"
               >
                 <HeroPortraitPlaceholder
+                  class="camp__hero-thumbnail"
                   :class-code="hero.classCode"
                   :appearance="hero.appearance"
                   :equipment="equipped[hero.id]"
                 />
-                <span>
+                <span class="camp__hero-label">
                   <strong>{{ hero.name }}</strong>
                   <small>{{
                     hero.activeSession ? "In session" : `Level ${hero.level}`
@@ -435,15 +436,22 @@ function onHeroRenamed(id: string, name: string) {
   &__hero:hover {
     box-shadow: var(--frame-accent);
   }
-  &__hero span {
+  &__hero-label {
     display: grid;
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  &__hero :deep(.hero-portrait) {
-    flex: 0 0 2.25rem;
-    width: 2.25rem;
-    height: 2.25rem;
+  &__hero-thumbnail {
+    flex: none;
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+
+    :deep(.hero-sprite) {
+      /* Fit the 48×40 armed frame at the same scale as the unarmed frame. */
+      block-size: calc(100% * 40 / 48);
+      inline-size: auto;
+    }
   }
   &__hero-space {
     display: grid;
