@@ -7,18 +7,24 @@
  */
 
 describe("application shell", () => {
-  it("keeps the document fixed and scrolls the hero pane on a small screen", () => {
+  it("keeps the hero identity fixed while the hero details scroll on a small screen", () => {
     cy.viewport(320, 568);
     cy.login();
     cy.createHero({ select: true }).then(({ name }) => {
       cy.visitSignedIn("/players/play");
       cy.contains("h2", name).should("be.visible");
     });
-    cy.get(".camp__hero-view")
-      .scrollTo("bottom")
-      .should(($pane) => {
-        expect($pane[0]!.scrollTop).to.be.greaterThan(0);
+    cy.get(".hero-detail__identity").then(($identity) => {
+      const top = $identity[0]!.getBoundingClientRect().top;
+      cy.get(".hero-detail__panels")
+        .scrollTo("bottom")
+        .should(($pane) => {
+          expect($pane[0]!.scrollTop).to.be.greaterThan(0);
+        });
+      cy.get(".hero-detail__identity").should(($pane) => {
+        expect($pane[0]!.getBoundingClientRect().top).to.equal(top);
       });
+    });
     cy.window().should((win) => {
       expect(win.scrollY).to.equal(0);
       expect(win.document.documentElement.scrollHeight).to.equal(win.innerHeight);

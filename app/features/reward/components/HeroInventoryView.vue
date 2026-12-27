@@ -204,6 +204,7 @@ function act(item: InventoryItem) {
         <DungeonHall class="hero-inventory__hall" torches>
           <slot name="portrait-heading" />
           <EquippedHero
+            :fit="fixedEquipment"
             :class-code="hero?.classCode"
             :appearance="hero?.appearance"
             :equipped="
@@ -393,8 +394,8 @@ function act(item: InventoryItem) {
       align-items: center;
       padding-block-end: 0;
 
-      :deep(.equipped-hero),
-      :deep(canvas) {
+      :deep(.equipped-hero:not(.equipped-hero--fit)),
+      :deep(.equipped-hero:not(.equipped-hero--fit) canvas) {
         max-block-size: 100%;
       }
       :deep(canvas) {
@@ -518,6 +519,10 @@ function act(item: InventoryItem) {
     min-inline-size: 0;
   }
 
+  .hero-inventory__hall {
+    container-type: size;
+  }
+
   .hero-inventory__contents {
     display: flex;
     min-block-size: 0;
@@ -554,6 +559,19 @@ function act(item: InventoryItem) {
     }
   }
 
+  @container (width >= 39rem) and (height >= 15rem) {
+    .hero-inventory__hero {
+      display: grid;
+      block-size: min(100%, 22rem);
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+
+    .hero-inventory__hall {
+      block-size: auto;
+      min-block-size: 0;
+    }
+  }
+
   @container (width < 39rem) or (height < 15rem) {
     .hero-inventory__hero {
       display: grid;
@@ -567,16 +585,6 @@ function act(item: InventoryItem) {
       grid-template: minmax(0, 1fr) / minmax(0, 1fr);
       align-items: center;
       padding-block-end: 0;
-
-      :deep(.equipped-hero),
-      :deep(canvas) {
-        max-block-size: 100%;
-        max-inline-size: 100%;
-      }
-
-      :deep(canvas) {
-        object-fit: contain;
-      }
 
       :deep(.hero-portrait-heading) {
         inset-block-start: 0;
@@ -603,7 +611,10 @@ function act(item: InventoryItem) {
       }
 
       :deep(.hero-equipment-slots__label) {
-        overflow-wrap: anywhere;
+        max-inline-size: 100%;
+        overflow: hidden;
+        font-size: 0.6875rem;
+        text-overflow: ellipsis;
       }
     }
   }

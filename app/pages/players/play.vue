@@ -118,10 +118,7 @@ function onHeroRenamed(id: string, name: string) {
 </script>
 
 <template>
-  <div
-    class="camp"
-    :class="{ 'camp--inventory': tab === 'inventory' && !codeAction && viewedHero }"
-  >
+  <div class="camp" :class="{ 'camp--hero-workspace': !codeAction && viewedHero }">
     <h1 class="visually-hidden">Camp</h1>
     <p v-if="loading" aria-live="polite">Loading your heroes…</p>
     <div v-else-if="loadError" class="camp__notice" role="alert">
@@ -150,7 +147,7 @@ function onHeroRenamed(id: string, name: string) {
                   :equipment="equipped[hero.id]"
                 />
                 <span class="camp__hero-label">
-                  <strong>{{ hero.name }}</strong>
+                  <strong :title="hero.name">{{ hero.name }}</strong>
                   <small>{{
                     hero.activeSession ? "In session" : `Level ${hero.level}`
                   }}</small>
@@ -214,11 +211,7 @@ function onHeroRenamed(id: string, name: string) {
               >Inventory</NuxtLink
             >
           </nav>
-          <div
-            :key="`${viewedHero.id}:${tab}`"
-            class="camp__hero-view"
-            :class="tab === 'inventory' ? 'camp__hero-view--inventory' : 'scroll-pane'"
-          >
+          <div :key="`${viewedHero.id}:${tab}`" class="camp__hero-view">
             <HeroInventoryView
               v-if="tab === 'inventory'"
               :key="viewedHero.id"
@@ -374,7 +367,6 @@ function onHeroRenamed(id: string, name: string) {
 
   &__roster {
     min-block-size: 0;
-    max-block-size: min(7.5rem, 26dvh);
     gap: var(--space-2);
     padding: var(--space-2);
     align-items: center;
@@ -383,7 +375,6 @@ function onHeroRenamed(id: string, name: string) {
     grid-template-rows: auto minmax(0, 1fr);
 
     @include bp.from("lg") {
-      max-block-size: none;
       grid-template-areas: "title" "heroes" "create";
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr) auto;
@@ -447,7 +438,11 @@ function onHeroRenamed(id: string, name: string) {
   &__hero-label {
     display: grid;
     min-width: 0;
-    overflow-wrap: anywhere;
+  }
+  &__hero-label strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   &__hero-thumbnail {
     flex: none;
@@ -471,16 +466,11 @@ function onHeroRenamed(id: string, name: string) {
 
   &__hero-view {
     display: grid;
-    align-content: start;
-    gap: var(--space-3);
-    padding: var(--space-2);
-  }
-
-  &__hero-view--inventory {
     min-block-size: 0;
     min-inline-size: 0;
     grid-template-rows: minmax(0, 1fr);
-    align-content: stretch;
+    overflow: clip;
+    padding: var(--space-2);
   }
 
   &__tabs {
@@ -560,11 +550,6 @@ function onHeroRenamed(id: string, name: string) {
       min-block-size: 2.5rem;
       padding: var(--space-1);
     }
-    &__hero strong {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
     &__departure h2 {
       position: absolute;
       inline-size: 1px;
@@ -610,12 +595,12 @@ function onHeroRenamed(id: string, name: string) {
   }
 
   @media (width < 64rem) and (height <= 42rem) {
-    &--inventory &__roster {
+    &--hero-workspace &__roster {
       grid-template: "heroes create" auto / minmax(0, 1fr) auto;
       padding: var(--space-1);
     }
 
-    &--inventory &__roster h2 {
+    &--hero-workspace &__roster h2 {
       position: absolute;
       inline-size: 1px;
       block-size: 1px;
@@ -625,19 +610,26 @@ function onHeroRenamed(id: string, name: string) {
   }
 
   @media (40rem <= width < 64rem) and (height <= 30rem) {
-    &--inventory &__workspace {
+    &--hero-workspace &__workspace {
       grid-template: minmax(0, 1fr) / 10rem minmax(0, 1fr);
     }
 
-    &--inventory &__roster {
-      max-block-size: none;
+    &--hero-workspace &__roster {
       grid-template: "heroes" minmax(0, 1fr) "create" auto / minmax(0, 1fr);
     }
 
-    &--inventory &__heroes {
+    &--hero-workspace &__heroes {
       grid-auto-flow: row;
       grid-auto-columns: auto;
       align-content: start;
+    }
+
+    &--hero-workspace &__departure h2 {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
   }
 }

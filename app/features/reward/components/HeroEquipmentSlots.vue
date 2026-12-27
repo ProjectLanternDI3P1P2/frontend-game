@@ -28,7 +28,7 @@ const emit = defineEmits<{
         @select="slot.item && emit('select', slot.item)"
         @act="slot.item && emit('act', slot.item)"
       />
-      <span class="hero-equipment-slots__label">
+      <span class="hero-equipment-slots__label" :title="slot.label">
         {{ slot.label }}<span v-if="!slot.item" class="visually-hidden">: empty</span>
       </span>
     </li>
