@@ -173,9 +173,7 @@ function onConfirmRemoval() {
           </span>
         </div>
         <p
-          v-if="item.description"
-          :id="compareEquipment ? descriptionId : undefined"
-          :hidden="compareEquipment && !descriptionOpen"
+          v-if="!compareEquipment && item.description"
           class="inventory-item__description"
         >
           {{ item.description }}
@@ -322,30 +320,37 @@ function onConfirmRemoval() {
             >Remove</UiButton
           >
         </template>
-        <UiIconButton
-          v-if="hasItemInfo"
-          class="inventory-item__info"
-          label="Item description"
-          :size="IconButtonSize.SM"
-          :aria-expanded="descriptionOpen"
-          :aria-controls="descriptionId"
-          @click="descriptionOpen = !descriptionOpen"
-        >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            aria-hidden="true"
-            focusable="false"
+        <div v-if="hasItemInfo" class="inventory-item__info">
+          <UiIconButton
+            label="Item description"
+            :size="IconButtonSize.SM"
+            :aria-expanded="descriptionOpen"
+            :aria-controls="descriptionId"
+            @click="descriptionOpen = !descriptionOpen"
           >
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 11v5M12 8h.01" />
-          </svg>
-        </UiIconButton>
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 11v5M12 8h.01" />
+            </svg>
+          </UiIconButton>
+          <p
+            :id="descriptionId"
+            :hidden="!descriptionOpen"
+            class="inventory-item__description inventory-item__description--bubble"
+          >
+            {{ item.description }}
+          </p>
+        </div>
       </div>
     </section>
     <section
@@ -509,6 +514,7 @@ function onConfirmRemoval() {
   }
 
   &__info {
+    position: relative;
     margin-inline-start: auto;
   }
 
@@ -577,6 +583,31 @@ function onConfirmRemoval() {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
     overflow-wrap: anywhere;
+
+    &--bubble {
+      position: absolute;
+      z-index: 1;
+      inset-block-end: calc(100% + var(--space-2));
+      inset-inline-end: 0;
+      inline-size: max-content;
+      max-inline-size: min(18rem, 85cqi);
+      margin: 0;
+      padding: var(--space-2) var(--space-3);
+      background: var(--color-surface-sunken);
+      box-shadow: var(--frame-strong), var(--shadow-md);
+      color: var(--color-text-primary);
+
+      &::after {
+        position: absolute;
+        inset-block-start: 100%;
+        inset-inline-end: 0.875rem;
+        inline-size: 0.5rem;
+        block-size: 0.375rem;
+        background: var(--color-border-strong);
+        clip-path: polygon(0 0, 100% 0, 50% 100%);
+        content: "";
+      }
+    }
   }
 
   &__stats {
