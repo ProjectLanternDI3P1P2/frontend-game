@@ -170,7 +170,7 @@ function onHeroRenamed(id: string, name: string) {
                 @click="chooseHero(hero)"
               >
                 <HeroPortraitPlaceholder
-                  class="camp__hero-thumbnail"
+                  thumbnail
                   :class-code="hero.classCode"
                   :appearance="hero.appearance"
                   :equipment="equipped[hero.id]"
@@ -482,18 +482,6 @@ function onHeroRenamed(id: string, name: string) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  &__hero-thumbnail {
-    flex: none;
-    inline-size: 2.25rem;
-    block-size: 2.25rem;
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-
-    :deep(.hero-sprite) {
-      /* Fit the 48×40 armed frame at the same scale as the unarmed frame. */
-      block-size: calc(100% * 40 / 48);
-      inline-size: auto;
-    }
   }
   &__hero-space {
     display: grid;

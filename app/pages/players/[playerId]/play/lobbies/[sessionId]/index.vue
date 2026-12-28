@@ -386,6 +386,9 @@ onBeforeUnmount(() => {
                   :key="member.id"
                   :member="member"
                   :owner="member.id === owner?.id"
+                  :you="member.id === me?.id"
+                  :appearance="appearanceOf(member)"
+                  :equipment="equipment[member.id] ?? undefined"
                 />
               </ul>
               <UiButton

@@ -1,8 +1,15 @@
 <script setup lang="ts">
+import HeroPortraitPlaceholder from "~/features/player/components/HeroPortraitPlaceholder.vue";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import type { SessionHero } from "~/features/player/types";
 
-defineProps<{ member: SessionHero; owner: boolean }>();
+defineProps<{
+  member: SessionHero;
+  owner: boolean;
+  you: boolean;
+  appearance: SessionHero["appearance"];
+  equipment?: NonNullable<SessionHero["equipment"]>;
+}>();
 </script>
 
 <template>
@@ -13,7 +20,19 @@ defineProps<{ member: SessionHero; owner: boolean }>();
       'lobby-member--ready': !owner && member.isReady,
     }"
   >
-    <strong>{{ member.name }}</strong>
+    <div class="lobby-member__identity">
+      <HeroPortraitPlaceholder
+        :class-code="member.classCode"
+        :appearance="appearance"
+        :equipment="equipment"
+        thumbnail
+        aria-hidden="true"
+      />
+      <div class="lobby-member__name">
+        <strong :title="member.name">{{ member.name }}</strong>
+        <small v-if="you" class="lobby-member__you">You</small>
+      </div>
+    </div>
     <span class="lobby-member__status" aria-live="polite">
       {{ owner ? "Owner" : member.isReady ? "Ready" : "Not ready" }}
     </span>
@@ -34,14 +53,38 @@ defineProps<{ member: SessionHero; owner: boolean }>();
   min-inline-size: 0;
   flex-wrap: wrap;
   align-content: start;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-1) var(--space-2);
   border: var(--pixel) solid var(--member-border);
   padding: var(--space-2);
   background: var(--color-surface-overlay);
 
-  strong {
-    overflow-wrap: anywhere;
+  &__identity {
+    display: flex;
+    min-inline-size: 0;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__name {
+    display: grid;
+    min-inline-size: 0;
+    justify-items: start;
+
+    strong {
+      max-inline-size: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  &__you {
+    padding-inline: var(--space-1);
+    background: var(--color-surface-sunken);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
+    line-height: 1.2;
   }
 
   &--owner {

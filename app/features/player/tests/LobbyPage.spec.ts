@@ -57,6 +57,7 @@ describe("Lobby page", () => {
 
     const { page, replace, report } = renderLobby();
     await flushPromises();
+    expect(page.get(".lobby-member--owner .lobby-member__you").text()).toBe("You");
     const start = '[data-cy="start-game"]';
     await page.get(start).trigger("click");
     await flushPromises();
@@ -117,6 +118,9 @@ describe("Lobby page", () => {
       page.get(".lobby-member:last-child .lobby-member__status").text();
     expect(page.find('[data-cy="start-game"]').exists()).toBe(false);
     expect(page.get(".lobby-member--owner .lobby-member__status").text()).toBe("Owner");
+    expect(page.find(".lobby-member--owner .lobby-member__you").exists()).toBe(false);
+    expect(page.get(".lobby-member:last-child .lobby-member__you").text()).toBe("You");
+    expect(page.findAll(".lobby-member .hero-portrait--thumbnail")).toHaveLength(2);
     expect(toggle.classes()).toContain("ui-button--lg");
     expect(toggle.text()).toBe("I am ready");
     expect(status()).toBe("Not ready");
