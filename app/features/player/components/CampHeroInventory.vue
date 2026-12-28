@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef, watch } from "vue";
+import { ref, shallowRef, watch } from "vue";
 import HeroInventoryStats from "~/features/reward/components/HeroInventoryStats.vue";
 import HeroInventoryView from "~/features/reward/components/HeroInventoryView.vue";
 import { usePlayerApi } from "../api/playerApi";
@@ -8,6 +8,7 @@ import type { HeroSheet, HeroSummary } from "../types";
 
 const props = defineProps<{ hero: HeroSummary }>();
 const sheet = shallowRef<HeroSheet>();
+const statsExpanded = ref(false);
 const playerApi = usePlayerApi();
 const { progress, refresh } = useHeroProgress();
 
@@ -31,11 +32,13 @@ watch(
   <HeroInventoryView :hero-id="hero.id" :hero="hero">
     <template #stats="{ equipped, weaponBaseDamage }">
       <HeroInventoryStats
+        v-model:expanded="statsExpanded"
         :hero="sheet ?? hero"
         :progress="progress[hero.id]"
         :equipped="equipped"
         :weapon-base-damage="weaponBaseDamage"
         framed
+        mobile-collapsible
       />
     </template>
   </HeroInventoryView>

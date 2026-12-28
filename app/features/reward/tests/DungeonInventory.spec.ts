@@ -71,6 +71,7 @@ beforeEach(() => {
     id: "lyra",
     name: "Lyra",
     level: 7,
+    dungeonLevel: 3,
     maximumHealth: 99,
     maximumMana: 24,
     attack: 20,
@@ -182,6 +183,10 @@ describe("The bag in the dungeon", () => {
     const hero = bag()!.querySelector('[aria-label="Worn equipment"]')!;
     expect(hero.nextElementSibling!.contains(vitals)).toBe(true);
     expect(vitals.textContent).toContain("Level 7");
+    expect(
+      vitals.querySelector(".hero-xp__level .new-game-plus")?.textContent?.trim(),
+    ).toBe("NG+2");
+    expect(vitals.querySelector("button[aria-controls]")).toBeNull();
     expect(vitals.textContent).toContain("340 / 2200 XP");
     expect(vitals.querySelector("progress")!.getAttribute("value")).toBe("340");
     expect(vitals.querySelector("progress")!.getAttribute("max")).toBe("2200");
