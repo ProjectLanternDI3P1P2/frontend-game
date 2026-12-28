@@ -15,24 +15,34 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function renderLobby() {
+  const replace = vi.fn();
+  const report = vi.fn();
+  const globals = {
+    computed,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    watch,
+    definePageMeta: vi.fn(),
+    useRoute: () => ({ params: { playerId: "player", sessionId: "session" } }),
+    useRouter: () => ({ replace, options: { history: { state: {} } } }),
+    useNuxtApp: () => ({ $telemetry: { report } }),
+    useRuntimeConfig: () => ({ public: { apiGatewayUrl: "/" } }),
+  };
+  for (const [name, value] of Object.entries(globals)) vi.stubGlobal(name, value);
+
+  const page = mount(LobbyPage, {
+    global: {
+      components: { UiButton },
+      stubs: { NuxtLink: true, EquippedHero: true, HeroSelectionModal: true },
+    },
+  });
+  return { page, replace, report };
+}
+
 describe("Lobby page", () => {
   it("keeps a start refusal visible after refreshing the lobby and allows a retry", async () => {
-    const replace = vi.fn();
-    const report = vi.fn();
-    const globals = {
-      computed,
-      onBeforeUnmount,
-      onMounted,
-      ref,
-      watch,
-      definePageMeta: vi.fn(),
-      useRoute: () => ({ params: { playerId: "player", sessionId: "session" } }),
-      useRouter: () => ({ replace, options: { history: { state: {} } } }),
-      useNuxtApp: () => ({ $telemetry: { report } }),
-      useRuntimeConfig: () => ({ public: { apiGatewayUrl: "/" } }),
-    };
-    for (const [name, value] of Object.entries(globals)) vi.stubGlobal(name, value);
-
     const lobby = {
       sessionId: "session",
       state: "Lobby",
@@ -45,16 +55,7 @@ describe("Lobby page", () => {
       .mockRejectedValueOnce(new PlayerCommandRejectedError("Please retry."))
       .mockResolvedValueOnce({ ...lobby, state: "Active", dungeonRunId: "run" });
 
-    const page = mount(LobbyPage, {
-      global: {
-        components: { UiButton },
-        stubs: {
-          NuxtLink: true,
-          HeroPortraitPlaceholder: true,
-          HeroSelectionModal: true,
-        },
-      },
-    });
+    const { page, replace, report } = renderLobby();
     await flushPromises();
     const start = '[data-cy="start-game"]';
     await page.get(start).trigger("click");
@@ -77,6 +78,62 @@ describe("Lobby page", () => {
     expect(report).toHaveBeenCalledWith(
       expect.objectContaining({ type: "custom-timing", name: "journey.run-start" }),
     );
+    page.unmount();
+  });
+
+  it("gives a guest the main ready action and updates their card after each toggle", async () => {
+    const owner = {
+      id: "owner-hero",
+      name: "Aldric",
+      classCode: "warrior",
+      isOwner: true,
+      level: 9,
+    } as const;
+    const guest = {
+      id: "hero",
+      name: "Totemige",
+      classCode: "mage",
+      isReady: false,
+      level: 1,
+    } as const;
+    const lobby = {
+      sessionId: "session",
+      state: "Lobby",
+      ownerPlayerId: "owner",
+      members: [owner, guest],
+    } as GameSessionSnapshot;
+    vi.spyOn(PlayerHubClient.prototype, "getSessionSnapshot").mockResolvedValue(lobby);
+    const setReady = vi
+      .spyOn(PlayerHubClient.prototype, "setReady")
+      .mockImplementation(async ({ ready }) => ({
+        ...lobby,
+        members: [owner, { ...guest, isReady: ready }],
+      }));
+
+    const { page } = renderLobby();
+    await flushPromises();
+    const toggle = page.get('[data-cy="lobby-ready"]');
+    const status = () =>
+      page.get(".lobby-member:last-child .lobby-member__status").text();
+    expect(page.find('[data-cy="start-game"]').exists()).toBe(false);
+    expect(page.get(".lobby-member--owner .lobby-member__status").text()).toBe("Owner");
+    expect(toggle.classes()).toContain("ui-button--lg");
+    expect(toggle.text()).toBe("I am ready");
+    expect(status()).toBe("Not ready");
+
+    await toggle.trigger("click");
+    await flushPromises();
+    expect(setReady).toHaveBeenLastCalledWith(expect.objectContaining({ ready: true }));
+    expect(toggle.text()).toBe("I am not ready");
+    expect(status()).toBe("Ready");
+    expect(page.get(".lobby-member--ready strong").text()).toBe("Totemige");
+
+    await toggle.trigger("click");
+    await flushPromises();
+    expect(setReady).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ready: false }),
+    );
+    expect(status()).toBe("Not ready");
     page.unmount();
   });
 });

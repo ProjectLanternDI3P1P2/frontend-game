@@ -11,7 +11,7 @@ import EquippedHero from "~/features/reward/components/EquippedHero.vue";
 import { shallowRef } from "vue";
 import HeroSelectionModal from "~/features/player/components/HeroSelectionModal.vue";
 import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
-import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
+import LobbyMemberCard from "~/features/player/components/LobbyMemberCard.vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import {
   runningDungeonPath,
@@ -53,19 +53,34 @@ const me = computed(
       heroes.value.some((hero) => hero.id === member.id),
     ) ?? null,
 );
-// The owner starts the run; with no owner in the snapshot (older Player), the creator does.
-const isCreator = computed(() =>
-  session.value?.ownerPlayerId ? Boolean(me.value?.isOwner) : Boolean(me.value),
-);
+const owner = computed(() => {
+  const snapshot = session.value;
+  if (!snapshot) return;
+  return (
+    snapshot.members.find((member) => member.isOwner) ??
+    (snapshot.ownerPlayerId
+      ? snapshot.members.find((member) => member.playerId === snapshot.ownerPlayerId)
+      : snapshot.members[0])
+  );
+});
+const isOwner = computed(() => Boolean(me.value && me.value.id === owner.value?.id));
 const maxMembers = computed(() => session.value?.maxMembers ?? 1);
 const everyoneReady = computed(
   () =>
     !session.value?.ownerPlayerId ||
-    session.value.members.every((member) => member.isOwner || member.isReady),
+    session.value.members.every(
+      (member) => member.id === owner.value?.id || member.isReady,
+    ),
 );
 const togglingReady = ref(false);
 async function toggleReady(): Promise<void> {
-  if (!session.value || !me.value || togglingReady.value) return;
+  if (
+    session.value?.state !== "Lobby" ||
+    !me.value ||
+    isOwner.value ||
+    togglingReady.value
+  )
+    return;
   togglingReady.value = true;
   error.value = "";
   try {
@@ -117,7 +132,7 @@ const soloRetry = computed(
   () =>
     router.options.history.state.lanternSoloRetry === true &&
     session.value?.members.length === 1 &&
-    isCreator.value,
+    isOwner.value,
 );
 const lobbyCode = computed(() => session.value?.inviteCode);
 const codeCopied = ref(false);
@@ -224,7 +239,7 @@ async function changeHero(hero: HeroSummary): Promise<void> {
 async function start(): Promise<void> {
   if (
     !session.value ||
-    !isCreator.value ||
+    !isOwner.value ||
     !everyoneReady.value ||
     starting.value ||
     session.value.state !== "Lobby"
@@ -321,10 +336,7 @@ onBeforeUnmount(() => {
       <template v-else-if="session">
         <header class="lobby-page__header">
           <h1 v-if="soloRetry">Solo lobby</h1>
-          <h1 v-else>
-            {{ (session.members.find((m) => m.isOwner) ?? session.members[0])?.name }}’s
-            game
-          </h1>
+          <h1 v-else>{{ (owner ?? session.members[0])?.name }}’s game</h1>
           <div
             v-if="!soloRetry && lobbyCode && session.state === 'Lobby'"
             class="lobby-page__connection"
@@ -369,26 +381,12 @@ onBeforeUnmount(() => {
                 }}
               </h2>
               <ul class="scroll-pane" aria-label="Team">
-                <li v-for="member in session.members" :key="member.id">
-                  <strong>{{ member.name }}</strong>
-                  <span>
-                    <span class="lobby-page__class">{{ member.classCode }}</span> level
-                    {{ member.level }}
-                    <NewGamePlusBadge :dungeon-level="member.dungeonLevel" />
-                  </span>
-                  <span
-                    v-if="
-                      !session.ownerPlayerId && member.id === session.members[0]?.id
-                    "
-                    >Lobby creator</span
-                  >
-                  <span v-else-if="member.isOwner" class="lobby-page__owner"
-                    >Owner</span
-                  >
-                  <span v-else-if="member.isReady" class="lobby-page__ready"
-                    >✓ Ready</span
-                  >
-                </li>
+                <LobbyMemberCard
+                  v-for="member in session.members"
+                  :key="member.id"
+                  :member="member"
+                  :owner="member.id === owner?.id"
+                />
               </ul>
               <UiButton
                 v-if="!soloRetry"
@@ -400,7 +398,7 @@ onBeforeUnmount(() => {
               >
             </div>
           </div>
-          <aside class="lobby-page__actions scroll-pane" aria-label="Start the run">
+          <aside class="lobby-page__actions scroll-pane" aria-label="Lobby actions">
             <div class="lobby-page__passage" aria-hidden="true">
               <CampScenery view="passage" />
             </div>
@@ -432,15 +430,20 @@ onBeforeUnmount(() => {
             <p v-else-if="isPaused">Your hero stays engaged until the game resumes.</p>
             <p v-else>The dungeon run is being prepared.</p>
             <p v-if="error" role="alert">{{ error }}</p>
-            <UiButton v-if="dungeonPath" :to="dungeonPath" :size="ButtonSize.LG"
+            <UiButton
+              v-if="dungeonPath"
+              class="lobby-page__main-action"
+              :to="dungeonPath"
+              :size="ButtonSize.LG"
               >Resume game</UiButton
             >
             <UiButton
-              v-else
+              v-else-if="isOwner"
+              class="lobby-page__main-action"
               :size="ButtonSize.LG"
               :busy="starting"
               data-cy="start-game"
-              :disabled="!isCreator || session.state !== 'Lobby' || !everyoneReady"
+              :disabled="session.state !== 'Lobby' || !everyoneReady"
               @click="start"
               >{{
                 starting
@@ -451,15 +454,14 @@ onBeforeUnmount(() => {
               }}</UiButton
             >
             <UiButton
-              v-if="me && !isCreator && session.state === 'Lobby'"
-              :size="ButtonSize.SM"
+              v-else-if="me && session.state === 'Lobby'"
+              class="lobby-page__main-action"
+              :size="ButtonSize.LG"
               :busy="togglingReady"
+              data-cy="lobby-ready"
               @click="toggleReady"
-              >{{ me?.isReady ? "Not ready" : "I am ready" }}</UiButton
+              >{{ me.isReady ? "I am not ready" : "I am ready" }}</UiButton
             >
-            <p v-if="!isCreator" class="lobby-page__hint">
-              Only the owner can launch this run.
-            </p>
           </aside>
         </section>
       </template>
@@ -638,22 +640,18 @@ onBeforeUnmount(() => {
     ul {
       display: grid;
       grid-area: players;
-      gap: var(--space-1);
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+      align-content: start;
+      gap: var(--space-2);
       margin: 0;
       padding: var(--pixel);
       list-style: none;
-    }
 
-    li {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0 var(--space-3);
-      color: var(--color-text-muted);
-    }
-
-    strong {
-      color: var(--color-text-primary);
-      overflow-wrap: anywhere;
+      @media (max-width: 41rem) {
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: clamp(7.5rem, 46%, 10rem);
+      }
     }
 
     h2 {
@@ -662,16 +660,8 @@ onBeforeUnmount(() => {
     }
   }
 
-  &__class {
-    text-transform: capitalize;
-  }
-
-  &__owner {
-    color: var(--color-text-highlight);
-  }
-
-  &__ready {
-    color: var(--color-success);
+  &__main-action {
+    inline-size: min(calc(100% - 2 * var(--pixel)), 15rem);
   }
 
   &__actions,
@@ -691,7 +681,7 @@ onBeforeUnmount(() => {
   }
 
   &__actions {
-    max-block-size: min(15rem, 28dvh);
+    max-block-size: min(15rem, 34dvh);
     padding: var(--space-3);
     border: var(--pixel) solid transparent;
     background:
