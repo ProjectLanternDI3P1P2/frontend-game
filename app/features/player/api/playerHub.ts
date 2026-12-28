@@ -4,6 +4,13 @@ import {
   signalRHubUrl,
 } from "~/shared/api/signalRHubClient";
 import type { GameSessionSnapshot } from "../types";
+import type { EquipmentLook } from "../equipmentLook";
+
+interface LobbyEquipmentUpdate {
+  sessionId: string;
+  heroId: string;
+  equipment: EquipmentLook[];
+}
 
 type SessionAcknowledgement = {
   accepted: boolean;
@@ -29,10 +36,13 @@ export class PlayerHubClient {
   constructor(
     hubUrl: string,
     onSessionStateChanged: (session: GameSessionSnapshot) => void,
+    onLobbyEquipmentChanged?: (update: LobbyEquipmentUpdate) => void,
   ) {
     this.hub = new SignalRHubClient(hubUrl, {
       SessionStateChanged: ([session]) =>
         onSessionStateChanged(session as GameSessionSnapshot),
+      LobbyEquipmentChanged: ([update]) =>
+        onLobbyEquipmentChanged?.(update as LobbyEquipmentUpdate),
     });
   }
 
@@ -56,6 +66,10 @@ export class PlayerHubClient {
         ...(includeEquipment && { includeEquipment }),
       }),
     );
+  }
+
+  async refreshLobbyEquipment(sessionId: string): Promise<void> {
+    await this.hub.invoke("RefreshLobbyEquipment", { sessionId });
   }
 
   async startSession(command: {

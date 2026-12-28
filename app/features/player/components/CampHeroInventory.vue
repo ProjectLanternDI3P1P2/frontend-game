@@ -12,6 +12,7 @@ const props = defineProps<{ hero: HeroSummary }>();
 const emit = defineEmits<{
   busyChange: [busy: boolean];
   equipmentRead: [items: InventoryItem[] | undefined];
+  equipmentChanged: [];
 }>();
 const sheet = shallowRef<HeroSheet>();
 const statsExpanded = ref(false);
@@ -40,6 +41,7 @@ watch(
     :hero="hero"
     @busy-change="emit('busyChange', $event)"
     @equipment-read="emit('equipmentRead', $event)"
+    @equipment-changed="emit('equipmentChanged')"
   >
     <template #portrait-scenery><CampScenery view="portrait" /></template>
     <template #stats="{ equipped, weaponBaseDamage }">

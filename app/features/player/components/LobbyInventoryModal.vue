@@ -10,6 +10,7 @@ defineProps<{ hero: HeroSummary }>();
 const emit = defineEmits<{
   close: [];
   equipmentRead: [items: InventoryItem[]];
+  equipmentChanged: [];
 }>();
 
 const busy = ref(false);
@@ -38,6 +39,7 @@ function close() {
         :hero="hero"
         @busy-change="busy = $event"
         @equipment-read="(items) => items && emit('equipmentRead', items)"
+        @equipment-changed="emit('equipmentChanged')"
       />
     </div>
   </UiModal>

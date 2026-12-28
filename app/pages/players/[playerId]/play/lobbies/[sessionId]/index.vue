@@ -223,9 +223,23 @@ function updateInventoryEquipment(items: InventoryItem[]) {
   equipment.value = { ...equipment.value, [inventoryHero.value.id]: looks };
 }
 
-function rememberEquipment(snapshot: GameSessionSnapshot): void {
+function publishInventoryEquipment() {
+  const lobby = session.value;
+  if (lobby?.state !== "Lobby" || !inventoryHero.value) return;
+  // The inventory is already saved. A portrait update must not affect its outcome.
+  void hub?.refreshLobbyEquipment(lobby.sessionId).catch(() => undefined);
+}
+
+function rememberEquipment(
+  snapshot: GameSessionSnapshot,
+  previous: typeof equipment.value,
+): void {
+  const latest = equipment.value;
   equipment.value = Object.fromEntries(
-    snapshot.members.map((member) => [member.id, member.equipment]),
+    snapshot.members.map(({ id, equipment: worn }) => [
+      id,
+      latest[id] === previous[id] ? worn : latest[id],
+    ]),
   );
 }
 const memberIds = computed(() =>
@@ -241,12 +255,13 @@ watch(memberIds, async (ids, _, onCleanup) => {
   if (!ids || !hub || ids.split(",").every((id) => Object.hasOwn(equipment.value, id)))
     return;
   let active = true;
+  const previous = equipment.value;
   onCleanup(() => {
     active = false;
   });
   try {
     const snapshot = await hub.getSessionSnapshot(sessionId.value, true);
-    if (active) rememberEquipment(snapshot);
+    if (active) rememberEquipment(snapshot, previous);
   } catch {
     // The party can keep using the lobby when cosmetic data is unavailable.
   }
@@ -316,13 +331,22 @@ async function load(): Promise<void> {
       (snapshot) => {
         session.value = snapshot;
       },
+      (update) => {
+        if (
+          sessionId.value !== update.sessionId ||
+          (session.value && session.value.state !== "Lobby")
+        )
+          return;
+        equipment.value = { ...equipment.value, [update.heroId]: update.equipment };
+      },
     );
     stopReconnect ??= hub.onReconnected(() => void load());
+    const previous = equipment.value;
     const [snapshot, playerHeroes] = await Promise.all([
       hub.getSessionSnapshot(sessionId.value, true),
       usePlayerApi().listHeroes(playerId.value),
     ]);
-    rememberEquipment(snapshot);
+    rememberEquipment(snapshot, previous);
     session.value = snapshot;
     heroes.value = playerHeroes;
   } catch (cause) {
@@ -642,6 +666,7 @@ onBeforeUnmount(() => {
       v-if="inventoryHero"
       :hero="inventoryHero"
       @equipment-read="updateInventoryEquipment"
+      @equipment-changed="publishInventoryEquipment"
       @close="closeInventory"
     />
   </div>

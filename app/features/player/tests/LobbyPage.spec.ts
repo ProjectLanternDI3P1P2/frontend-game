@@ -250,6 +250,9 @@ describe("Lobby page", () => {
       ownerPlayerId: "owner-player",
       members: [owner, mine],
     } as GameSessionSnapshot);
+    const refresh = vi
+      .spyOn(PlayerHubClient.prototype, "refreshLobbyEquipment")
+      .mockResolvedValue(undefined);
 
     const { page } = renderLobby();
     await flushPromises();
@@ -279,6 +282,10 @@ describe("Lobby page", () => {
       { type: "SWORD", name: "Moonblade", rarity: "Rare" },
     ]);
     expect(ownerCard?.props("equipment")).toBeUndefined();
+    expect(refresh).not.toHaveBeenCalled();
+
+    modal.vm.$emit("equipmentChanged");
+    expect(refresh).toHaveBeenCalledExactlyOnceWith("session");
 
     modal.vm.$emit("close");
     await flushPromises();
