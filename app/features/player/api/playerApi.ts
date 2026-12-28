@@ -6,6 +6,7 @@ import type {
   HeroClassOption,
   HeroSheet,
   HeroSummary,
+  LobbyHeroSheet,
 } from "../types";
 import { useGateway } from "~/shared/composables/useGateway";
 import type { GatewayClient } from "~/shared/utils/gateway";
@@ -34,6 +35,12 @@ export function createPlayerApi(client: GatewayClient) {
       return client.get<HeroSheet>(`${heroesPath()}/${encodeURIComponent(heroId)}`, {
         signal,
       });
+    },
+
+    getLobbyHeroSheet(sessionId: string, heroId: string): Promise<LobbyHeroSheet> {
+      return client.get<LobbyHeroSheet>(
+        `player/lobbies/${encodeURIComponent(sessionId)}/heroes/${encodeURIComponent(heroId)}`,
+      );
     },
 
     createHero(

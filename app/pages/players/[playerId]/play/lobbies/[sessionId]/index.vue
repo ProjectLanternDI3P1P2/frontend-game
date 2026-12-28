@@ -10,6 +10,7 @@ import CampScenery from "~/features/player/components/CampScenery.vue";
 import EquippedHero from "~/features/reward/components/EquippedHero.vue";
 import { nextTick, shallowRef, useTemplateRef } from "vue";
 import HeroSelectionModal from "~/features/player/components/HeroSelectionModal.vue";
+import HeroSheetModal from "~/features/player/components/HeroSheetModal.vue";
 import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
 import LobbyMemberCard from "~/features/player/components/LobbyMemberCard.vue";
 import LobbyLeaveModal from "~/features/player/components/LobbyLeaveModal.vue";
@@ -46,6 +47,34 @@ const loading = ref(true);
 const starting = ref(false);
 const selectingHero = ref(false);
 const heroPickerOpen = ref(false);
+const heroPickerButton =
+  useTemplateRef<InstanceType<typeof UiButton>>("heroPickerButton");
+const sheetTarget = ref<{ id: string; name: string; lobbyId?: string }>();
+let sheetTrigger: HTMLElement | null = null;
+
+function openSheet(
+  hero: Pick<HeroSummary, "id" | "name">,
+  event: MouseEvent,
+  lobbyId?: string,
+) {
+  sheetTrigger = event.currentTarget as HTMLElement;
+  sheetTarget.value = { id: hero.id, name: hero.name, lobbyId };
+}
+
+async function closeSheet() {
+  sheetTarget.value = undefined;
+  await nextTick();
+  sheetTrigger?.focus();
+  sheetTrigger = null;
+}
+
+watch(
+  heroPickerOpen,
+  (open) => {
+    if (!open && !sheetTarget.value) heroPickerButton.value?.$el.focus();
+  },
+  { flush: "post" },
+);
 const error = ref("");
 const heroes = ref<HeroSummary[]>([]);
 const heroChoices = computed(() => {
@@ -358,7 +387,10 @@ onBeforeUnmount(() => {
 <template>
   <div class="lobby-frame">
     <CampScenery class="lobby-frame__scenery" view="room" />
-    <div class="lobby-page layout-container" :inert="leaveOpen">
+    <div
+      class="lobby-page layout-container"
+      :inert="leaveOpen || heroPickerOpen || Boolean(sheetTarget)"
+    >
       <UiButton
         ref="backButton"
         class="lobby-page__back"
@@ -454,15 +486,25 @@ onBeforeUnmount(() => {
                   :member="member"
                   :owner="member.id === owner?.id"
                   :you="member.id === me?.id"
+                  :can-view-sheet="session.state === 'Lobby'"
                   :appearance="appearanceOf(member)"
                   :equipment="equipment[member.id] ?? undefined"
+                  @view-sheet="
+                    openSheet(
+                      member,
+                      $event,
+                      member.id === me?.id ? undefined : session.sessionId,
+                    )
+                  "
                 />
               </ul>
               <UiButton
                 v-if="!soloRetry"
+                ref="heroPickerButton"
                 :size="ButtonSize.SM"
                 :variant="ButtonVariant.GHOST"
                 :disabled="!me || session.state !== 'Lobby'"
+                aria-haspopup="dialog"
                 @click="heroPickerOpen = true"
                 >Change hero</UiButton
               >
@@ -550,7 +592,16 @@ onBeforeUnmount(() => {
       :heroes="heroChoices"
       :selected-hero-id="me?.id ?? session?.members[0]?.id ?? null"
       :busy="selectingHero"
+      :suspended="Boolean(sheetTarget)"
       @select="changeHero"
+      @view-sheet="openSheet"
+    />
+    <HeroSheetModal
+      v-if="sheetTarget"
+      :hero-id="sheetTarget.id"
+      :hero-name="sheetTarget.name"
+      :lobby-id="sheetTarget.lobbyId"
+      @close="closeSheet"
     />
   </div>
 </template>

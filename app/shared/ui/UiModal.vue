@@ -21,6 +21,8 @@ const props = withDefaults(
     showCloseButton?: boolean;
     dialogClass?: string;
     bodyClass?: string;
+    /** Keep the dialog's content mounted while a child dialog is open. */
+    suspended?: boolean;
     /** Keep the modal frame and header fixed; a child owns scrolling. */
     scrollBody?: boolean;
   }>(),
@@ -33,6 +35,7 @@ const props = withDefaults(
     showCloseButton: true,
     dialogClass: "",
     bodyClass: "",
+    suspended: false,
     scrollBody: true,
   },
 );
@@ -46,7 +49,13 @@ const close = () => {
   emit("close");
 };
 const onKeydown = (event: KeyboardEvent) => {
-  if (props.modelValue && props.closeOnEscape && event.key === "Escape") close();
+  if (
+    props.modelValue &&
+    !props.suspended &&
+    props.closeOnEscape &&
+    event.key === "Escape"
+  )
+    close();
 };
 
 onMounted(() => window.addEventListener("keydown", onKeydown));
@@ -55,7 +64,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 <template>
   <Teleport to="body">
-    <div v-if="modelValue" class="ui-modal" role="presentation">
+    <div v-if="modelValue" v-show="!suspended" class="ui-modal" role="presentation">
       <button
         v-if="closeOnBackdrop"
         class="ui-modal__backdrop"

@@ -7,15 +7,16 @@ import { InventoryLoadStatus, type InventoryItem } from "../types";
 import UiButton from "~/shared/ui/UiButton.vue";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
 
-const props = defineProps<{ heroId: string }>();
+const props = defineProps<{ heroId?: string; providedEquipment?: InventoryItem[] }>();
 const emit = defineEmits<{
   equipped: [items: InventoryItem[] | undefined, weaponBaseDamage: number | undefined];
 }>();
 const { equipped, weaponBaseDamage, status, errorMessage, retry } = useHeroInventory(
-  () => props.heroId,
+  () => props.heroId ?? "",
+  { immediate: Boolean(props.heroId) },
 );
 const slots = computed(() => {
-  const items = equipped.value ?? [];
+  const items = (props.heroId ? equipped.value : props.providedEquipment) ?? [];
   const known = equipmentSlots(items);
   const shown = new Set(known.map(({ item }) => item?.id));
   return [
@@ -32,8 +33,11 @@ watch([equipped, weaponBaseDamage], ([items, damage]) => {
 
 <template>
   <div class="equipment-preview" aria-live="polite">
-    <p v-if="status === InventoryLoadStatus.LOADING">Loading equipment…</p>
-    <template v-else-if="status === InventoryLoadStatus.ERROR">
+    <p v-if="!heroId && !providedEquipment">Equipment unavailable.</p>
+    <p v-else-if="heroId && status === InventoryLoadStatus.LOADING">
+      Loading equipment…
+    </p>
+    <template v-else-if="heroId && status === InventoryLoadStatus.ERROR">
       <p>{{ errorMessage }}</p>
       <UiButton :size="ButtonSize.SM" :variant="ButtonVariant.SECONDARY" @click="retry"
         >Try again</UiButton

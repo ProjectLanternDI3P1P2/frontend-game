@@ -8,11 +8,13 @@ import HeroRenameModal from "../components/HeroRenameModal.vue";
 import type { HeroSheet } from "../types";
 
 const getHeroSheet = vi.fn();
+const getLobbyHeroSheet = vi.fn();
 const getProgress = vi.fn();
 const state = new Map<string, Ref<unknown>>();
 vi.mock("../api/playerApi", () => ({
   usePlayerApi: () => ({
     getHeroSheet,
+    getLobbyHeroSheet,
     listHeroes: async () => [],
     listHeroClasses: async () => [],
   }),
@@ -36,10 +38,11 @@ async function showSheet(
   hero: HeroSheet,
   equipment?: InventoryItem[],
   weaponBaseDamage?: number,
+  settings?: { lobbyId?: string; readOnly?: boolean },
 ) {
   getHeroSheet.mockResolvedValue(hero);
   const page = mount(HeroSheetView, {
-    props: { playerId: "me", heroId: "lyra" },
+    props: { playerId: "me", heroId: "lyra", ...settings },
     global: {
       stubs: {
         NuxtLink: true,
@@ -94,6 +97,36 @@ describe("Hero sheet stats", () => {
     vi.unstubAllGlobals();
     vi.resetAllMocks();
     state.clear();
+  });
+
+  it("displays a lobby teammate's sheet and worn items without editing controls", async () => {
+    getLobbyHeroSheet.mockResolvedValue({
+      hero: { ...sheet, attack: 28, speed: 20 },
+      equipment: [
+        {
+          id: "ring",
+          type: "RING",
+          name: "Moon ring",
+          rarity: "Rare",
+          equippedSlots: [{ id: "jewelry", name: "JEWELRY_1" }],
+          stats: [{ stat: "SPEED", value: 3, type: "FLAT" }],
+        },
+      ],
+    });
+    const page = await showSheet(sheet, undefined, undefined, {
+      lobbyId: "lobby",
+      readOnly: true,
+    });
+
+    expect(getLobbyHeroSheet).toHaveBeenCalledExactlyOnceWith("lobby", sheet.id);
+    expect(getHeroSheet).not.toHaveBeenCalled();
+    expect(page.find('[aria-label="Rename the hero"]').exists()).toBe(false);
+    expect(page.find(".hero-detail__delete").exists()).toBe(false);
+    expect(identity(page)).toContain("Speed: 23 (20 + 3)");
+    const preview = page.getComponent(HeroEquipmentPreview);
+    expect(preview.props("heroId")).toBeUndefined();
+    expect(preview.props("providedEquipment")?.[0]?.name).toBe("Moon ring");
+    page.unmount();
   });
 
   it("adds weapon damage and equipped modifiers to the hero's combat stats", async () => {

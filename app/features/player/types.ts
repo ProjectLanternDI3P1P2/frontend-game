@@ -7,6 +7,7 @@
 
 import type { EquipmentLook } from "./equipmentLook";
 import type { HeroAppearance, HeroClassCode } from "./heroLook";
+import type { InventoryItem } from "~/features/reward/types";
 
 export type { HeroAppearance } from "./appearance";
 
@@ -129,6 +130,16 @@ export interface HeroSheet {
   speed?: number;
   abilities: HeroAbility[];
   appearance?: HeroAppearance;
+}
+
+export interface LobbyHeroSheet {
+  hero: HeroSheet;
+  equipment:
+    | Pick<
+        InventoryItem,
+        "id" | "type" | "name" | "rarity" | "equippedSlots" | "stats"
+      >[]
+    | null;
 }
 
 /**

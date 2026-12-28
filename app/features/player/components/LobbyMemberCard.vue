@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UiButton, { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
 import HeroPortraitPlaceholder from "~/features/player/components/HeroPortraitPlaceholder.vue";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import type { SessionHero } from "~/features/player/types";
@@ -7,9 +8,11 @@ defineProps<{
   member: SessionHero;
   owner: boolean;
   you: boolean;
+  canViewSheet?: boolean;
   appearance?: SessionHero["appearance"];
   equipment?: NonNullable<SessionHero["equipment"]>;
 }>();
+defineEmits<{ "view-sheet": [event: MouseEvent] }>();
 </script>
 
 <template>
@@ -41,6 +44,16 @@ defineProps<{
       {{ member.level }}
       <NewGamePlusBadge :dungeon-level="member.dungeonLevel" />
     </span>
+    <UiButton
+      v-if="canViewSheet"
+      class="lobby-member__sheet"
+      :size="ButtonSize.SM"
+      :variant="ButtonVariant.GHOST"
+      :aria-label="`View sheet for ${member.name}`"
+      aria-haspopup="dialog"
+      @click="$emit('view-sheet', $event)"
+      >View sheet</UiButton
+    >
   </li>
 </template>
 
@@ -149,13 +162,19 @@ defineProps<{
   }
 
   &__details {
-    inline-size: 100%;
+    flex: 1 1 7rem;
+    min-inline-size: 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
   }
 
   &__class {
     text-transform: capitalize;
+  }
+
+  &__sheet {
+    max-inline-size: 100%;
+    padding-inline: var(--space-2);
   }
 }
 </style>

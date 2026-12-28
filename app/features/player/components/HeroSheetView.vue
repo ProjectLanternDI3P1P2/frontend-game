@@ -30,7 +30,13 @@ import type {
   HeroSummary,
 } from "~/features/player/types";
 
-const props = defineProps<{ playerId: string; heroId: string }>();
+const props = defineProps<{
+  playerId: string;
+  heroId: string;
+  readOnly?: boolean;
+  lobbyId?: string;
+}>();
+const canEdit = computed(() => !props.readOnly && !props.lobbyId);
 const emit = defineEmits<{ deleted: []; renamed: [name: string] }>();
 const playerId = computed(() => props.playerId);
 const heroId = computed(() => props.heroId);
@@ -85,16 +91,37 @@ const formattedCreatedAt = computed(() => {
   }).format(new Date(hero.value.createdAt));
 });
 async function refreshHero() {
-  const [loadedHero, heroes, heroClasses] = await Promise.all([
-    usePlayerApi().getHeroSheet(playerId.value, heroId.value),
-    usePlayerApi().listHeroes(playerId.value),
-    usePlayerApi().listHeroClasses(),
+  const api = usePlayerApi();
+  const { lobbyId } = props;
+  const sheet = lobbyId
+    ? api.getLobbyHeroSheet(lobbyId, heroId.value)
+    : api
+        .getHeroSheet(playerId.value, heroId.value)
+        .then((hero) => ({ hero, equipment: null }));
+  const [{ hero: loadedHero, equipment }, heroes, heroClasses] = await Promise.all([
+    sheet,
+    canEdit.value ? api.listHeroes(playerId.value) : [],
+    api.listHeroClasses(),
   ]);
   hero.value = loadedHero;
   heroSummary.value = heroes.find((item) => item.id === loadedHero.id) ?? null;
   heroCount.value = heroes.length;
   heroClass.value =
     heroClasses.find((item) => item.code === loadedHero.classCode) ?? null;
+  if (lobbyId) {
+    equipped.value = equipment?.map((item) => ({
+      ...item,
+      state: "EQUIPPED",
+      quantity: 1,
+      isEquipped: true,
+      isReserved: false,
+    }));
+    const hasRightHandItem = equipment?.some((item) =>
+      item.equippedSlots?.some((slot) => slot.name === "RIGHT_HAND"),
+    );
+    // Lobby equipment includes modifiers. Weapon damage comes from the owner's inventory.
+    weaponBaseDamage.value = hasRightHandItem === false ? 0 : undefined;
+  }
 }
 
 async function load() {
@@ -150,9 +177,13 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="hero-detail" :inert="renameOpen">
+  <div
+    class="hero-detail"
+    :class="{ 'hero-detail--read-only': !canEdit }"
+    :inert="renameOpen"
+  >
     <HeroRenameModal
-      v-if="hero"
+      v-if="hero && canEdit"
       v-model="renameOpen"
       :player-id="playerId"
       :hero-id="hero.id"
@@ -177,6 +208,7 @@ onMounted(load);
             <CampScenery view="portrait" />
             <HeroPortraitHeading :name="hero.name">
               <UiIconButton
+                v-if="canEdit"
                 ref="renameButton"
                 label="Rename the hero"
                 @click="renameOpen = true"
@@ -188,6 +220,7 @@ onMounted(load);
               :class-code="hero.classCode"
               :appearance="hero.appearance"
               :equipped="equipped"
+              :fit="!canEdit"
               :label="hero.name + ' portrait'"
             />
           </DungeonHall>
@@ -213,6 +246,7 @@ onMounted(load);
             </div>
           </HeroCombatStats>
           <UiButton
+            v-if="canEdit"
             class="hero-detail__delete"
             :size="ButtonSize.SM"
             :variant="ButtonVariant.GHOST"
@@ -255,7 +289,8 @@ onMounted(load);
             <h2>Equipment</h2>
             <HeroEquipmentPreview
               :key="heroId"
-              :hero-id="heroId"
+              :hero-id="lobbyId ? undefined : heroId"
+              :provided-equipment="lobbyId ? equipped : undefined"
               @equipped="onEquipmentRead"
             />
           </section>
@@ -263,6 +298,7 @@ onMounted(load);
       </div>
 
       <HeroDeletionModal
+        v-if="canEdit"
         v-model="deletionOpen"
         :step="deletionStep"
         :hero-name="hero.name"
@@ -294,6 +330,13 @@ onMounted(load);
     }
   }
 
+  @media (min-width: 46rem) {
+    &--read-only &__grid {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr);
+      align-items: start;
+    }
+  }
+
   &__identity {
     position: relative;
     display: grid;
@@ -311,6 +354,10 @@ onMounted(load);
   &__portrait {
     block-size: clamp(6.5rem, 27dvh, 17rem);
     padding-block-end: clamp(0rem, 2dvh, 2rem);
+  }
+
+  &--read-only &__portrait {
+    container-type: size;
   }
 
   &__stats {
