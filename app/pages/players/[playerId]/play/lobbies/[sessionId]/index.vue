@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
+import UiButton, { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
 import {
   PlayerHubClient,
   PlayerHubError,
@@ -8,10 +8,11 @@ import {
 import ActiveSessionNotice from "~/features/player/components/ActiveSessionNotice.vue";
 import CampScenery from "~/features/player/components/CampScenery.vue";
 import EquippedHero from "~/features/reward/components/EquippedHero.vue";
-import { shallowRef } from "vue";
+import { nextTick, shallowRef, useTemplateRef } from "vue";
 import HeroSelectionModal from "~/features/player/components/HeroSelectionModal.vue";
 import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
 import LobbyMemberCard from "~/features/player/components/LobbyMemberCard.vue";
+import LobbyLeaveModal from "~/features/player/components/LobbyLeaveModal.vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import {
   runningDungeonPath,
@@ -73,6 +74,54 @@ const everyoneReady = computed(
     ),
 );
 const togglingReady = ref(false);
+const backButton = useTemplateRef<InstanceType<typeof UiButton>>("backButton");
+const leaveOpen = ref(false);
+const leaving = ref(false);
+const leaveError = ref("");
+let leaveCommandId: string | undefined;
+const lobbyBusy = computed(
+  () => starting.value || selectingHero.value || togglingReady.value || leaving.value,
+);
+const canLeaveLobby = computed(() => session.value?.state === "Lobby" && !!me.value);
+
+function requestBackToCamp() {
+  if (loading.value || lobbyBusy.value) return;
+  if (!canLeaveLobby.value) return backToCamp();
+  leaveError.value = "";
+  leaveOpen.value = true;
+}
+
+async function closeLeave() {
+  if (leaving.value) return;
+  leaveOpen.value = false;
+  await nextTick();
+  backButton.value?.$el.focus();
+}
+
+async function leaveLobby() {
+  if (!session.value || !canLeaveLobby.value || lobbyBusy.value) return;
+  leaving.value = true;
+  leaveError.value = "";
+  try {
+    const updated = await hub!.leaveLobby({
+      commandId: (leaveCommandId ??= createIdempotencyKey()),
+      sessionId: session.value.sessionId,
+    });
+    leaveOpen.value = false;
+    session.value = updated;
+    await backToCamp();
+  } catch (cause) {
+    leaveError.value =
+      cause instanceof PlayerHubError ? cause.message : "Unable to leave the lobby.";
+  } finally {
+    leaving.value = false;
+  }
+}
+
+watch([canLeaveLobby, leaving], ([canLeave, pending]) => {
+  if (!canLeave && !pending && leaveOpen.value) void closeLeave();
+});
+
 async function toggleReady(): Promise<void> {
   if (
     session.value?.state !== "Lobby" ||
@@ -294,12 +343,15 @@ onBeforeUnmount(() => {
 <template>
   <div class="lobby-frame">
     <CampScenery class="lobby-frame__scenery" view="room" />
-    <div class="lobby-page layout-container">
+    <div class="lobby-page layout-container" :inert="leaveOpen">
       <UiButton
+        ref="backButton"
         class="lobby-page__back"
         :size="ButtonSize.SM"
         :variant="ButtonVariant.GHOST"
-        @click="backToCamp"
+        :disabled="loading || lobbyBusy"
+        :aria-haspopup="canLeaveLobby ? 'dialog' : undefined"
+        @click="requestBackToCamp"
         >← Back to Camp</UiButton
       >
       <ActiveSessionNotice
@@ -469,6 +521,15 @@ onBeforeUnmount(() => {
         </section>
       </template>
     </div>
+    <LobbyLeaveModal
+      v-if="leaveOpen"
+      :owner="isOwner"
+      :closing="isOwner && session?.members.length === 1"
+      :busy="leaving"
+      :error="leaveError"
+      @close="closeLeave"
+      @confirm="leaveLobby"
+    />
     <HeroSelectionModal
       v-model="heroPickerOpen"
       :heroes="heroes"

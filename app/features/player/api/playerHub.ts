@@ -93,6 +93,15 @@ export class PlayerHubClient {
     );
   }
 
+  async leaveLobby(command: {
+    commandId: string;
+    sessionId: string;
+  }): Promise<GameSessionSnapshot> {
+    return this.accept(
+      await this.hub.invoke<SessionAcknowledgement>("LeaveLobby", command),
+    );
+  }
+
   async setReady(command: {
     commandId: string;
     sessionId: string;

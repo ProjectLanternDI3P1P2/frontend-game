@@ -59,15 +59,23 @@ describe("lobby", () => {
     cy.contains("Owner").should("be.visible");
   });
 
-  it("US-PLAYER-11 / CA2 — returns to Camp without starting the waiting lobby", () => {
+  it("closes an empty lobby and frees the hero after the owner confirms", () => {
     cy.createHero({ select: true });
     cy.visitSignedIn("/players/play");
     cy.getByCy("create-lobby").should("be.enabled").click();
     cy.getByCy("start-game").should("be.visible");
     cy.contains("button", "Back to Camp").click();
-    cy.contains("h2", "My heroes").should("be.visible");
-    cy.contains("button", "Return to lobby").click();
+    cy.get('dialog[aria-label="Close this lobby?"]').within(() => {
+      cy.contains("Leaving will close the lobby.").should("be.visible");
+      cy.contains("button", "Stay in lobby").click();
+    });
     cy.getByCy("start-game").should("be.visible");
+    cy.contains("button", "Back to Camp").click();
+    cy.get('dialog[aria-label="Close this lobby?"]')
+      .contains("button", "Close lobby")
+      .click();
+    cy.contains("h2", "My heroes").should("be.visible");
+    cy.getByCy("create-lobby").should("be.enabled");
     cy.getByCy("dungeon-view").should("not.exist");
   });
 
@@ -80,6 +88,9 @@ describe("lobby", () => {
     cy.getByCy("start-game").should("be.visible");
     cy.location("search").should("eq", "");
     cy.contains("button", "Back to Camp").click();
+    cy.get('dialog[aria-label="Close this lobby?"]')
+      .contains("button", "Close lobby")
+      .click();
     cy.location("search").should("include", "tab=inventory");
     cy.get("#dungeon-seed").should("have.value", "0KX4-M2T9-QZ7PA");
     cy.get('input[name="replay-mode"][value="party"]').should("be.checked");

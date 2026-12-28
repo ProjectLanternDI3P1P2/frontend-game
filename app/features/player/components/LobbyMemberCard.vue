@@ -7,7 +7,7 @@ defineProps<{
   member: SessionHero;
   owner: boolean;
   you: boolean;
-  appearance: SessionHero["appearance"];
+  appearance?: SessionHero["appearance"];
   equipment?: NonNullable<SessionHero["equipment"]>;
 }>();
 </script>

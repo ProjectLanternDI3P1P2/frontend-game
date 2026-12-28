@@ -35,7 +35,16 @@ function renderLobby() {
   const page = mount(LobbyPage, {
     global: {
       components: { UiButton },
-      stubs: { NuxtLink: true, EquippedHero: true, HeroSelectionModal: true },
+      stubs: {
+        NuxtLink: true,
+        EquippedHero: true,
+        HeroSelectionModal: true,
+        UiModal: {
+          props: ["title"],
+          template:
+            '<section role="dialog" :aria-label="title"><slot /><footer><slot name="footer" /></footer></section>',
+        },
+      },
     },
   });
   return { page, replace, report };
@@ -140,4 +149,81 @@ describe("Lobby page", () => {
     expect(status()).toBe("Not ready");
     page.unmount();
   });
+
+  it.each([
+    { owner: false, last: false, message: "stay open", confirmation: "Leave lobby" },
+    {
+      owner: true,
+      last: false,
+      message: "become the owner",
+      confirmation: "Leave lobby",
+    },
+    {
+      owner: true,
+      last: true,
+      message: "close the lobby",
+      confirmation: "Close lobby",
+    },
+  ])(
+    "confirms departure for owner=$owner and last=$last",
+    async ({ owner, last, message, confirmation }) => {
+      const mine = {
+        id: "hero",
+        name: "Rune",
+        classCode: "mage",
+        level: 1,
+        isOwner: owner,
+      } as const;
+      const other = { ...mine, id: "other", name: "Aldric", isOwner: !owner };
+      const lobby = {
+        sessionId: "session",
+        state: "Lobby",
+        ownerPlayerId: owner ? "player" : "other-player",
+        members: last ? [mine] : [mine, other],
+      } as GameSessionSnapshot;
+      vi.spyOn(PlayerHubClient.prototype, "getSessionSnapshot").mockResolvedValue(
+        lobby,
+      );
+      const leave = vi
+        .spyOn(PlayerHubClient.prototype, "leaveLobby")
+        .mockRejectedValueOnce(new PlayerCommandRejectedError("Please retry."))
+        .mockResolvedValueOnce({
+          ...lobby,
+          state: last ? "Abandoned" : "Lobby",
+          members: last ? [] : [{ ...other, isOwner: true }],
+        });
+
+      const { page, replace } = renderLobby();
+      await flushPromises();
+      const back = page.get(".lobby-page__back");
+      await back.trigger("click");
+      const dialog = page.get('[role="dialog"]');
+      expect(dialog.text()).toContain(message);
+      expect(leave).not.toHaveBeenCalled();
+      expect(replace).not.toHaveBeenCalled();
+
+      await dialog.get("button:first-child").trigger("click");
+      expect(page.find('[role="dialog"]').exists()).toBe(false);
+      expect(leave).not.toHaveBeenCalled();
+      await back.trigger("click");
+
+      const confirm = page.get('[role="dialog"] button:last-child');
+      expect(confirm.text()).toBe(confirmation);
+      await confirm.trigger("click");
+      await flushPromises();
+      expect(page.get('[role="alert"]').text()).toBe("Please retry.");
+      expect(replace).not.toHaveBeenCalled();
+
+      await confirm.trigger("click");
+      await flushPromises();
+      expect(leave).toHaveBeenCalledTimes(2);
+      expect(leave.mock.calls[0]).toEqual(leave.mock.calls[1]);
+      expect(leave).toHaveBeenLastCalledWith({
+        commandId: expect.any(String),
+        sessionId: "session",
+      });
+      expect(replace).toHaveBeenCalledExactlyOnceWith("/players/play");
+      page.unmount();
+    },
+  );
 });
