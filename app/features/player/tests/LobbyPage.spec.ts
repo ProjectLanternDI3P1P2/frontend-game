@@ -5,6 +5,8 @@ import LobbyPage from "~/pages/players/[playerId]/play/lobbies/[sessionId]/index
 import UiButton from "~/shared/ui/UiButton.vue";
 import { PlayerCommandRejectedError, PlayerHubClient } from "../api/playerHub";
 import HeroSelectionModal from "../components/HeroSelectionModal.vue";
+import LobbyInventoryModal from "../components/LobbyInventoryModal.vue";
+import LobbyMemberCard from "../components/LobbyMemberCard.vue";
 import type { GameSessionSnapshot, HeroSummary } from "../types";
 
 const { listHeroes, selectHero } = vi.hoisted(() => ({
@@ -49,6 +51,7 @@ function renderLobby() {
         NuxtLink: true,
         EquippedHero: true,
         HeroSelectionModal: true,
+        LobbyInventoryModal: true,
         UiModal: {
           props: ["title"],
           template:
@@ -234,6 +237,53 @@ describe("Lobby page", () => {
       expect.objectContaining({ heroId: current.id }),
     );
     expect(picker.props("selectedHeroId")).toBe(current.id);
+    page.unmount();
+  });
+
+  it("opens the current player's inventory and applies the equipment read to their card", async () => {
+    const mine = { id: "hero", name: "Rune", classCode: "mage", level: 1 } as const;
+    const owner = { ...mine, id: "owner", name: "Aldric", isOwner: true };
+    listHeroes.mockResolvedValue([mine]);
+    vi.spyOn(PlayerHubClient.prototype, "getSessionSnapshot").mockResolvedValue({
+      sessionId: "session",
+      state: "Lobby",
+      ownerPlayerId: "owner-player",
+      members: [owner, mine],
+    } as GameSessionSnapshot);
+
+    const { page } = renderLobby();
+    await flushPromises();
+    const [ownerCard, myCard] = page.findAllComponents(LobbyMemberCard);
+    const inventoryAction = (card: typeof myCard) =>
+      card?.findAll("button").find((button) => button.text() === "Inventory");
+    expect(inventoryAction(ownerCard)).toBeUndefined();
+    await inventoryAction(myCard)!.trigger("click");
+
+    const modal = page.getComponent(LobbyInventoryModal);
+    expect(modal.props("hero").id).toBe(mine.id);
+    expect(page.get(".lobby-page").attributes("inert")).toBeDefined();
+    modal.vm.$emit("equipmentRead", [
+      {
+        id: "blade",
+        type: "SWORD",
+        name: "Moonblade",
+        rarity: "Rare",
+        quantity: 1,
+        state: "EQUIPPED",
+        isEquipped: true,
+        isReserved: false,
+      },
+    ]);
+    await flushPromises();
+    expect(myCard?.props("equipment")).toEqual([
+      { type: "SWORD", name: "Moonblade", rarity: "Rare" },
+    ]);
+    expect(ownerCard?.props("equipment")).toBeUndefined();
+
+    modal.vm.$emit("close");
+    await flushPromises();
+    expect(page.findComponent(LobbyInventoryModal).exists()).toBe(false);
+    expect(page.get(".lobby-page").attributes("inert")).toBeUndefined();
     page.unmount();
   });
 

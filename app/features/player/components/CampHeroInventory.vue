@@ -2,12 +2,17 @@
 import { ref, shallowRef, watch } from "vue";
 import HeroInventoryStats from "~/features/reward/components/HeroInventoryStats.vue";
 import HeroInventoryView from "~/features/reward/components/HeroInventoryView.vue";
+import type { InventoryItem } from "~/features/reward/types";
 import { usePlayerApi } from "../api/playerApi";
 import { useHeroProgress } from "../composables/useHeroProgress";
 import type { HeroSheet, HeroSummary } from "../types";
 import CampScenery from "./CampScenery.vue";
 
 const props = defineProps<{ hero: HeroSummary }>();
+const emit = defineEmits<{
+  busyChange: [busy: boolean];
+  equipmentRead: [items: InventoryItem[] | undefined];
+}>();
 const sheet = shallowRef<HeroSheet>();
 const statsExpanded = ref(false);
 const playerApi = usePlayerApi();
@@ -30,7 +35,12 @@ watch(
 </script>
 
 <template>
-  <HeroInventoryView :hero-id="hero.id" :hero="hero">
+  <HeroInventoryView
+    :hero-id="hero.id"
+    :hero="hero"
+    @busy-change="emit('busyChange', $event)"
+    @equipment-read="emit('equipmentRead', $event)"
+  >
     <template #portrait-scenery><CampScenery view="portrait" /></template>
     <template #stats="{ equipped, weaponBaseDamage }">
       <HeroInventoryStats

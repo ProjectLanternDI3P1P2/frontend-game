@@ -8,11 +8,13 @@ import {
 import ActiveSessionNotice from "~/features/player/components/ActiveSessionNotice.vue";
 import CampScenery from "~/features/player/components/CampScenery.vue";
 import EquippedHero from "~/features/reward/components/EquippedHero.vue";
+import type { InventoryItem } from "~/features/reward/types";
 import { nextTick, shallowRef, useTemplateRef } from "vue";
 import HeroSelectionModal from "~/features/player/components/HeroSelectionModal.vue";
 import HeroSheetModal from "~/features/player/components/HeroSheetModal.vue";
 import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
 import LobbyMemberCard from "~/features/player/components/LobbyMemberCard.vue";
+import LobbyInventoryModal from "~/features/player/components/LobbyInventoryModal.vue";
 import LobbyLeaveModal from "~/features/player/components/LobbyLeaveModal.vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import {
@@ -127,6 +129,30 @@ const lobbyBusy = computed(
   () => starting.value || selectingHero.value || togglingReady.value || leaving.value,
 );
 const canLeaveLobby = computed(() => session.value?.state === "Lobby" && !!me.value);
+const inventoryHeroId = ref<string>();
+const inventoryHero = computed(() =>
+  canLeaveLobby.value && inventoryHeroId.value === me.value?.id
+    ? heroes.value.find(({ id }) => id === inventoryHeroId.value)
+    : undefined,
+);
+let inventoryTrigger: HTMLElement | null = null;
+
+function openInventory(event: MouseEvent) {
+  if (!canLeaveLobby.value || lobbyBusy.value) return;
+  inventoryTrigger = event.currentTarget as HTMLElement;
+  inventoryHeroId.value = me.value?.id;
+}
+
+async function closeInventory() {
+  inventoryHeroId.value = undefined;
+  await nextTick();
+  inventoryTrigger?.focus();
+  inventoryTrigger = null;
+}
+
+watch(inventoryHero, (hero) => {
+  if (!hero && inventoryHeroId.value) void closeInventory();
+});
 
 function requestBackToCamp() {
   if (loading.value || lobbyBusy.value) return;
@@ -190,6 +216,13 @@ async function toggleReady(): Promise<void> {
   }
 }
 const equipment = shallowRef<Record<string, SessionHero["equipment"]>>({});
+
+function updateInventoryEquipment(items: InventoryItem[]) {
+  if (!inventoryHero.value) return;
+  const looks = items.map(({ type, name, rarity }) => ({ type, name, rarity }));
+  equipment.value = { ...equipment.value, [inventoryHero.value.id]: looks };
+}
+
 function rememberEquipment(snapshot: GameSessionSnapshot): void {
   equipment.value = Object.fromEntries(
     snapshot.members.map((member) => [member.id, member.equipment]),
@@ -389,7 +422,7 @@ onBeforeUnmount(() => {
     <CampScenery class="lobby-frame__scenery" view="room" />
     <div
       class="lobby-page layout-container"
-      :inert="leaveOpen || heroPickerOpen || Boolean(sheetTarget)"
+      :inert="leaveOpen || heroPickerOpen || Boolean(sheetTarget || inventoryHero)"
     >
       <UiButton
         ref="backButton"
@@ -487,6 +520,7 @@ onBeforeUnmount(() => {
                   :owner="member.id === owner?.id"
                   :you="member.id === me?.id"
                   :can-view-sheet="session.state === 'Lobby'"
+                  :can-open-inventory="session.state === 'Lobby' && !lobbyBusy"
                   :appearance="appearanceOf(member)"
                   :equipment="equipment[member.id] ?? undefined"
                   @view-sheet="
@@ -496,6 +530,7 @@ onBeforeUnmount(() => {
                       member.id === me?.id ? undefined : session.sessionId,
                     )
                   "
+                  @open-inventory="openInventory"
                 />
               </ul>
               <UiButton
@@ -602,6 +637,12 @@ onBeforeUnmount(() => {
       :hero-name="sheetTarget.name"
       :lobby-id="sheetTarget.lobbyId"
       @close="closeSheet"
+    />
+    <LobbyInventoryModal
+      v-if="inventoryHero"
+      :hero="inventoryHero"
+      @equipment-read="updateInventoryEquipment"
+      @close="closeInventory"
     />
   </div>
 </template>

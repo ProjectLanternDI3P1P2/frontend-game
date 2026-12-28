@@ -41,6 +41,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+  busyChange: [busy: boolean];
   equipmentChanged: [];
   equipmentRead: [
     items: InventoryItem[] | undefined,
@@ -63,6 +64,8 @@ const {
   remove,
   drink: drinkWith,
 } = useHeroInventory(() => props.heroId);
+
+watch(pendingItemId, (item) => emit("busyChange", item !== null));
 
 const items = computed(() => inventory.value?.items ?? []);
 const consumables = computed(() => inventory.value?.consumables ?? []);

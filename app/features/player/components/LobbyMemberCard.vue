@@ -9,10 +9,14 @@ defineProps<{
   owner: boolean;
   you: boolean;
   canViewSheet?: boolean;
+  canOpenInventory?: boolean;
   appearance?: SessionHero["appearance"];
   equipment?: NonNullable<SessionHero["equipment"]>;
 }>();
-defineEmits<{ "view-sheet": [event: MouseEvent] }>();
+defineEmits<{
+  "view-sheet": [event: MouseEvent];
+  "open-inventory": [event: MouseEvent];
+}>();
 </script>
 
 <template>
@@ -46,13 +50,22 @@ defineEmits<{ "view-sheet": [event: MouseEvent] }>();
     </span>
     <UiButton
       v-if="canViewSheet"
-      class="lobby-member__sheet"
+      class="lobby-member__action"
       :size="ButtonSize.SM"
       :variant="ButtonVariant.GHOST"
       :aria-label="`View sheet for ${member.name}`"
       aria-haspopup="dialog"
       @click="$emit('view-sheet', $event)"
       >View sheet</UiButton
+    >
+    <UiButton
+      v-if="you && canOpenInventory"
+      class="lobby-member__action"
+      :size="ButtonSize.SM"
+      :variant="ButtonVariant.GHOST"
+      aria-haspopup="dialog"
+      @click="$emit('open-inventory', $event)"
+      >Inventory</UiButton
     >
   </li>
 </template>
@@ -172,7 +185,7 @@ defineEmits<{ "view-sheet": [event: MouseEvent] }>();
     text-transform: capitalize;
   }
 
-  &__sheet {
+  &__action {
     max-inline-size: 100%;
     padding-inline: var(--space-2);
   }
