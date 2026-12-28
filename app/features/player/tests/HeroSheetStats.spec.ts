@@ -135,15 +135,24 @@ describe("Hero sheet stats", () => {
     );
 
     expect(identity(page)).toEqual([
-      "Health: 139 HP",
-      "Mana: 84 MP",
       "Attack: 55 ((28 + 12 + 4) × (100% + 25%))",
       "Defense: 17 ((0 + 15) × (100% + 10%))",
       "Speed: 23 ((20 − 2) × (100% + 25%))",
       "Created: 01/12/2026",
     ]);
     expect(page.get(".hero-xp__level").text()).toBe("Level 5");
-    expect(page.find("progress").exists()).toBe(false);
+    expect(page.find(".hero-xp progress").exists()).toBe(false);
+    const gauges = page.get(".hero-gauges");
+    expect(gauges.findAll(".hero-gauges__label").map((label) => label.text())).toEqual([
+      "HP 139 / 139",
+      "MP 84 / 84",
+    ]);
+    expect(
+      gauges.findAll("progress").map(({ element }) => [element.value, element.max]),
+    ).toEqual([
+      [139, 139],
+      [84, 84],
+    ]);
     expect(page.get(".hero-detail__panel--class h2").text()).toBe("Mage");
     const weapon = page.get('[title="Weapon damage from Steel sword"]');
     expect(weapon.text()).toBe("+ 12");
@@ -163,11 +172,9 @@ describe("Hero sheet stats", () => {
   it("shows nothing of the stats Player does not send", async () => {
     const page = await showSheet(sheet, []);
 
-    expect(identity(page)).toEqual([
-      "Health: 139 HP",
-      "Defense: 0",
-      "Created: 01/12/2026",
-    ]);
+    expect(identity(page)).toEqual(["Defense: 0", "Created: 01/12/2026"]);
+    expect(page.get(".hero-gauges__label").text()).toBe("HP 139 / 139");
+    expect(page.findAll(".hero-gauges__label")).toHaveLength(1);
   });
 
   it("shows the Player level and NG+ with XP when the levels differ", async () => {
@@ -179,16 +186,12 @@ describe("Hero sheet stats", () => {
     expect(page.get(".hero-xp__level > span").text()).toBe("Level 5");
     expect(page.get(".hero-xp__level .new-game-plus").text()).toBe("NG+2");
     expect(page.get(".hero-xp__points").text()).toBe("340 / 2200 XP");
-    expect(page.get("progress").attributes()).toMatchObject({
+    expect(page.get(".hero-xp progress").attributes()).toMatchObject({
       value: "340",
       max: "2200",
     });
     expect(page.get(".hero-detail__identity").text()).not.toContain("XP level");
-    expect(identity(page)).toEqual([
-      "Health: 139 HP",
-      "Defense: Unavailable",
-      "Created: 01/12/2026",
-    ]);
+    expect(identity(page)).toEqual(["Defense: Unavailable", "Created: 01/12/2026"]);
   });
 
   it("refreshes the identity after a rename within Camp", async () => {

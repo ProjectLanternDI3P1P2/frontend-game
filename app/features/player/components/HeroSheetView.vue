@@ -18,6 +18,7 @@ import HeroDeletionModal from "~/features/player/components/HeroDeletionModal.vu
 import HeroPortraitHeading from "~/features/player/components/HeroPortraitHeading.vue";
 import HeroRenameModal from "~/features/player/components/HeroRenameModal.vue";
 import HeroStatValue from "~/features/player/components/HeroStatValue.vue";
+import HeroVitalGauges from "~/features/player/components/HeroVitalGauges.vue";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import { useHeroDeletion } from "~/features/player/composables/useHeroDeletion";
@@ -211,15 +212,11 @@ onMounted(load);
               <NewGamePlusBadge :dungeon-level="hero.dungeonLevel" />
             </template>
           </HeroXpBar>
+          <HeroVitalGauges
+            :maximum-health="hero.maximumHealth"
+            :maximum-mana="hero.maximumMana"
+          />
           <dl>
-            <div>
-              <dt>Health</dt>
-              <dd>{{ hero.maximumHealth }} HP</dd>
-            </div>
-            <div v-if="hero.maximumMana !== undefined">
-              <dt>Mana</dt>
-              <dd>{{ hero.maximumMana }} MP</dd>
-            </div>
             <div v-if="hero.attack !== undefined">
               <dt>
                 {{ equippedStats?.attack === undefined ? "Base attack" : "Attack" }}
