@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ActiveSessionNotice from "~/features/player/components/ActiveSessionNotice.vue";
-import HeroPortraitHeading from "~/features/player/components/HeroPortraitHeading.vue";
+import CampHeroInventory from "~/features/player/components/CampHeroInventory.vue";
 import HeroPortraitPlaceholder from "~/features/player/components/HeroPortraitPlaceholder.vue";
 import HeroSheetView from "~/features/player/components/HeroSheetView.vue";
 import PlayCodeForm from "~/features/player/components/PlayCodeForm.vue";
@@ -10,7 +10,6 @@ import {
 } from "~/features/player/composables/usePlayPreparation";
 import { PLAY_PATH } from "~/features/player/lobbyClosure";
 import { HERO_ROSTER_CAPACITY, type HeroSummary } from "~/features/player/types";
-import HeroInventoryView from "~/features/reward/components/HeroInventoryView.vue";
 import { useHeroEquipment } from "~/features/reward/composables/useHeroEquipment";
 import { useToast } from "~/shared/composables/useToast";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
@@ -219,16 +218,11 @@ function onHeroRenamed(id: string, name: string) {
             class="camp__hero-view"
             :class="tab === 'inventory' ? 'camp__hero-view--inventory' : 'scroll-pane'"
           >
-            <HeroInventoryView
+            <CampHeroInventory
               v-if="tab === 'inventory'"
               :key="viewedHero.id"
-              :hero-id="viewedHero.id"
               :hero="viewedHero"
-            >
-              <template #portrait-heading>
-                <HeroPortraitHeading :name="viewedHero.name" />
-              </template>
-            </HeroInventoryView>
+            />
             <HeroSheetView
               v-else
               :key="viewedHero.id"

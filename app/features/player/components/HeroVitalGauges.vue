@@ -55,7 +55,7 @@ const gauges = computed(() => {
         ><UiPixelIcon class="hero-gauges__icon" :name="icon" />{{ label }} {{ value }} /
         {{ max }}</span
       >
-      <UiProgressBar aria-hidden="true" :value="value" :max="max" :tone="tone" />
+      <UiProgressBar aria-hidden="true" :value="value" :max="max" :tone="tone" framed />
     </div>
   </div>
 </template>
@@ -98,18 +98,6 @@ const gauges = computed(() => {
 
   &__gauge--drop &__icon {
     color: var(--color-arcane);
-  }
-
-  :deep(progress) {
-    height: calc(3 * var(--pixel));
-    margin: var(--pixel);
-    inline-size: calc(100% - 2 * var(--pixel));
-    background-color: var(--color-surface-sunken);
-    box-shadow: var(--frame-subtle);
-  }
-
-  :deep(progress::-webkit-progress-bar) {
-    background-color: var(--color-surface-sunken);
   }
 }
 </style>

@@ -21,6 +21,7 @@ defineProps<{
       <UiProgressBar
         class="hero-xp__bar"
         aria-hidden="true"
+        framed
         :value="progress.xpIntoLevel"
         :max="progress.xpForNextLevel"
       />
@@ -63,12 +64,9 @@ defineProps<{
   }
 
   &--compact &__bar {
+    --progress-track-height: var(--space-2);
     flex: 1 1 var(--space-6);
     order: 0;
-  }
-
-  &--compact :deep(progress) {
-    height: var(--space-2);
   }
 }
 </style>

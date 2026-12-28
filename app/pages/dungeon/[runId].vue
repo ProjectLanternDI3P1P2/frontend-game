@@ -644,11 +644,7 @@ async function copyShareLink() {
         :gauges="ownGauges"
         @close="closeInventory"
         @equipment-changed="explorer.loadHeroAppearance"
-      >
-        <template #gauges
-          ><HeroGauges :hero="ownHero" :hero-sheet="heroSheet"
-        /></template>
-      </HeroInventoryModal>
+      />
       <ChestLootModal
         v-if="chestLoot"
         :interaction="chestLoot"

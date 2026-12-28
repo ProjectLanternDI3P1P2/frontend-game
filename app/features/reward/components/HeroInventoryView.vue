@@ -4,7 +4,7 @@
  * the bag as a grid of squares, and the item picked in it.
  * Data and actions come through `useHeroInventory`, which goes through `api/`.
  */
-import { computed, nextTick, ref, shallowRef, useId, watch } from "vue";
+import { computed, nextTick, ref, shallowRef, useId, useSlots, watch } from "vue";
 import DungeonHall from "~/components/DungeonHall.vue";
 import HeroPortraitHeading from "~/features/player/components/HeroPortraitHeading.vue";
 import type { HeroSheet } from "~/features/player/types";
@@ -134,6 +134,24 @@ const inventoryPane = ref<HTMLElement | null>(null);
 const bagsPane = ref<HTMLElement | null>(null);
 const detailPane = ref<HTMLElement | null>(null);
 const itemTrigger = shallowRef<HTMLButtonElement | null>(null);
+const slots = useSlots();
+const statsInBag = ref(false);
+watch(
+  inventoryPane,
+  (pane, _, onCleanup) => {
+    if (!pane || !slots.stats) return;
+    // Keep the bag reachable when the portrait and all stats cannot fit in a short pane.
+    const placeStats = () => {
+      const minimumHeight = pane.clientWidth < 624 ? 360 : 304;
+      statsInBag.value = pane.clientHeight < minimumHeight;
+    };
+    placeStats();
+    const observer = new ResizeObserver(placeStats);
+    observer.observe(pane);
+    onCleanup(() => observer.disconnect());
+  },
+  { flush: "post" },
+);
 const choosingJewelrySlot = ref(false);
 const jewelryPromptId = useId();
 const jewelrySlots = computed(() =>
@@ -401,6 +419,12 @@ function quickDrink(item: InventoryItem) {
             Your next fight uses this equipment.
           </p>
         </section>
+        <slot
+          v-if="!statsInBag"
+          name="stats"
+          :equipped="equippedItems"
+          :weapon-base-damage="weaponBaseDamage"
+        />
         <slot name="hero-footer" />
       </div>
 
@@ -412,6 +436,12 @@ function quickDrink(item: InventoryItem) {
         role="region"
         aria-label="Inventory bags"
       >
+        <slot
+          v-if="statsInBag"
+          name="stats"
+          :equipped="equippedItems"
+          :weapon-base-damage="weaponBaseDamage"
+        />
         <p
           v-if="!picked && feedback"
           class="hero-inventory__feedback"

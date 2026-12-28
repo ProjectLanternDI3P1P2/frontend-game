@@ -4,13 +4,12 @@
  * scrolling bag, in the header on compact screens and beneath the hero on desktop.
  */
 import { onBeforeUnmount, onMounted, ref } from "vue";
-import HeroCombatStats from "~/features/player/components/HeroCombatStats.vue";
-import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import type { HeroProgress, HeroSheet } from "~/features/player/types";
 import { useDialogFocus } from "~/shared/composables/useDialogFocus";
 import UiModal from "~/shared/ui/UiModal.vue";
 import type { HeroGaugeLevels } from "../inventoryRules";
 import type { DrinkPotion, InventoryItem } from "../types";
+import HeroInventoryStats from "./HeroInventoryStats.vue";
 import HeroInventoryView from "./HeroInventoryView.vue";
 
 defineProps<{
@@ -63,21 +62,16 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
     <template #header>
       <div v-show="!heroFooter" class="hero-inventory-modal__header-vitals">
         <Teleport :to="heroFooter ?? 'body'" :disabled="!heroFooter">
-          <div class="hero-inventory-modal__vitals">
-            <HeroXpBar v-if="hero" :progress="progress">
-              <template #level>
-                <span class="hero-inventory-modal__level">Level {{ hero.level }}</span>
-              </template>
-            </HeroXpBar>
-            <slot name="gauges" />
-            <HeroCombatStats
-              v-if="hero"
-              class="hero-inventory-modal__stats"
-              :hero="hero"
-              :equipped="equipped"
-              :weapon-base-damage="weaponBaseDamage"
-            />
-          </div>
+          <HeroInventoryStats
+            v-if="hero"
+            class="hero-inventory-modal__vitals"
+            :hero="hero"
+            :progress="progress"
+            :gauges="gauges"
+            :equipped="equipped"
+            :weapon-base-damage="weaponBaseDamage"
+            :framed="Boolean(heroFooter)"
+          />
         </Teleport>
       </div>
     </template>
@@ -124,36 +118,6 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
   }
 }
 
-.hero-inventory-modal__vitals {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.hero-inventory-modal__level {
-  font-family: var(--font-family-display);
-  font-size: var(--font-size-sm);
-  white-space: nowrap;
-}
-
-.hero-inventory-modal__stats {
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-tight);
-}
-
-.hero-inventory-modal__hero-footer {
-  padding: var(--space-3);
-  background: var(--color-surface-raised);
-  box-shadow: var(--frame-strong);
-
-  .hero-inventory-modal__vitals {
-    gap: var(--space-3);
-  }
-
-  .hero-inventory-modal__level {
-    font-size: var(--font-size-lg);
-  }
-}
-
 @media (max-width: 480px), (max-height: 400px) {
   :global(.hero-inventory-dialog .hero-inventory-dialog-body) {
     padding-block: var(--space-2);
@@ -175,7 +139,7 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
     }
   }
 
-  .hero-inventory-modal__stats {
+  .hero-inventory-modal__vitals :deep(.hero-inventory-stats__combat) {
     grid-column: 1 / -1;
   }
 }
