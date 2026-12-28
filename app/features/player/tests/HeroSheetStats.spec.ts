@@ -66,6 +66,7 @@ describe("Hero sheet stats", () => {
       computed,
       onMounted,
       ref,
+      useHead: vi.fn(),
       definePageMeta: vi.fn(),
       navigateTo: vi.fn(),
       useRoute: () => ({ params: { playerId: "me", heroId: "lyra" } }),

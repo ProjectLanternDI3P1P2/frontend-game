@@ -7,10 +7,12 @@ definePageMeta({
   title: "Access the game",
   layout: "auth",
 });
+// A visitor without a session lands here from the indexed entry, whose title it keeps.
 
 const route = useRoute();
 const config = useRuntimeConfig();
 const { login, register } = useAuth();
+const howToPlayUrl = `${config.public.publicSiteUrl.replace(/\/$/, "")}/how-to-play`;
 
 function redirectUri() {
   const url = new URL(
@@ -22,5 +24,13 @@ function redirectUri() {
 </script>
 
 <template>
-  <UiAuthScreen @login="login(redirectUri())" @register="register(redirectUri())" />
+  <UiAuthScreen @login="login(redirectUri())" @register="register(redirectUri())">
+    <template #status>
+      <p>
+        Project Lantern is a turn-based dungeon crawler in your browser, alone or in
+        online co-op for up to four players.
+        <NuxtLink :to="howToPlayUrl" external>How to play</NuxtLink>
+      </p>
+    </template>
+  </UiAuthScreen>
 </template>

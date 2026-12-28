@@ -6,6 +6,7 @@ import { usePlayerApi } from "~/features/player/api/playerApi";
 import type { HeroSheet } from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
+useHead({ title: "Hero created" });
 
 const route = useRoute();
 const router = useRouter();

@@ -11,6 +11,7 @@ import { findSelectedHeroId } from "~/features/player/utils/selectedHero";
 import { HERO_ROSTER_CAPACITY, type HeroSummary } from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
+useHead({ title: "My heroes" });
 
 const MAX_HEROES = HERO_ROSTER_CAPACITY;
 const EMPTY_STATE_PORTRAITS = [

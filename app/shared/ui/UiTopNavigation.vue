@@ -38,7 +38,10 @@ const links = computed(() => {
     path,
   });
 
-  const items = [publicLink("Leaderboard", "/leaderboard")];
+  const items = [
+    publicLink("How to play", "/how-to-play"),
+    publicLink("Leaderboard", "/leaderboard"),
+  ];
   if (props.signedIn) {
     items.push(
       gameLink("Heroes", "/players/me/heroes"),

@@ -20,6 +20,7 @@ import type {
 } from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
+useHead({ title: "Create a hero" });
 
 const MAX_HEROES = HERO_ROSTER_CAPACITY;
 
