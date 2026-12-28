@@ -110,7 +110,10 @@ const ownHero = computed(() =>
     : undefined,
 );
 /** Read by the gauges; the bag draws the hero from it. */
-const heroSheet = ref<HeroSheet | null>(null);
+const loadedHeroSheet = ref<HeroSheet | null>(null);
+const heroSheet = computed(() =>
+  loadedHeroSheet.value?.id === ownHero.value?.heroId ? loadedHeroSheet.value : null,
+);
 /** What the gauges show, read the same way: the bag blocks a potion that would do nothing. */
 const ownGauges = computed(() => {
   if (!ownHero.value || !heroSheet.value) return null;
@@ -508,7 +511,7 @@ async function copyShareLink() {
             v-if="ownHero"
             :key="ownHero.heroId"
             :hero="ownHero"
-            @sheet="heroSheet = $event"
+            @sheet="loadedHeroSheet = $event"
           />
         </template>
       </DungeonHud>
@@ -634,7 +637,9 @@ async function copyShareLink() {
         @close="closeInventory"
         @equipment-changed="explorer.loadHeroAppearance"
       >
-        <template #gauges><HeroGauges :hero="ownHero" /></template>
+        <template #gauges
+          ><HeroGauges :hero="ownHero" :hero-sheet="heroSheet"
+        /></template>
       </HeroInventoryModal>
       <ChestLootModal
         v-if="chestLoot"

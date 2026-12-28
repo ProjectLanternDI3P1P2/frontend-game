@@ -2,7 +2,7 @@
 /**
  * Health and mana the player's hero has left in the run. The text says it all: the bars are
  * decorative. Shows nothing until the hero sheet gives the maximums, nor when it cannot be
- * read: the run goes on without gauges. One instance per hero: the sheet is read once.
+ * read: the run goes on without gauges. Callers with the sheet can supply it directly.
  */
 import { onBeforeMount } from "vue";
 import type { HpTone } from "~/features/combat/combatRules";
@@ -13,7 +13,7 @@ import UiPixelIcon from "~/shared/ui/UiPixelIcon.vue";
 import UiProgressBar, { ProgressTone } from "~/shared/ui/UiProgressBar.vue";
 import type { DungeonHeroState } from "../types";
 
-const props = defineProps<{ hero: DungeonHeroState }>();
+const props = defineProps<{ hero: DungeonHeroState; heroSheet?: HeroSheet | null }>();
 const emit = defineEmits<{
   /** The sheet just read: the page also draws the hero from it. */
   sheet: [sheet: HeroSheet];
@@ -25,13 +25,14 @@ const HP_TONES: Record<HpTone, ProgressTone> = {
   low: ProgressTone.DANGER,
 };
 
-const sheet = ref<HeroSheet>();
+const loadedSheet = ref<HeroSheet>();
 const playerApi = usePlayerApi();
 // Not a top-level await: the component would suspend, and hold the page with it.
 onBeforeMount(async () => {
+  if (props.heroSheet !== undefined) return;
   try {
     const answer = await playerApi.getHeroSheet("me", props.hero.heroId);
-    sheet.value = answer;
+    loadedSheet.value = answer;
     emit("sheet", answer);
   } catch {
     // No sheet, no gauges: the run goes on without them.
@@ -39,8 +40,9 @@ onBeforeMount(async () => {
 });
 
 const gauges = computed(() => {
-  const maxHp = sheet.value?.maximumHealth ?? 0;
-  const maxMana = sheet.value?.maximumMana ?? 0;
+  const sheet = props.heroSheet ?? loadedSheet.value;
+  const maxHp = sheet?.maximumHealth ?? 0;
+  const maxMana = sheet?.maximumMana ?? 0;
   const hp = Math.min(props.hero.currentHp ?? maxHp, maxHp);
   const mana = Math.min(props.hero.currentMana ?? maxMana, maxMana);
   return [

@@ -365,39 +365,42 @@ function quickDrink(item: InventoryItem) {
       :aria-label="choosingJewelrySlot ? 'Choose a jewelry slot' : undefined"
       :aria-describedby="choosingJewelrySlot ? jewelryPromptId : undefined"
     >
-      <section class="hero-inventory__hero" aria-label="Worn equipment">
-        <DungeonHall class="hero-inventory__hall" torches>
-          <slot name="portrait-heading">
-            <HeroPortraitHeading v-if="hero" :name="hero.name" />
-          </slot>
-          <EquippedHero
-            fit
-            :class-code="hero?.classCode"
-            :appearance="hero?.appearance"
-            :equipped="
-              status === InventoryLoadStatus.READY ||
-              status === InventoryLoadStatus.EMPTY
-                ? equipped
-                : undefined
-            "
-            :label="`${hero?.name ?? 'The hero'}, wearing the equipment below`"
-          >
-            <HeroEffect v-if="effectKey" :key="effectKey" />
-          </EquippedHero>
-        </DungeonHall>
-        <HeroEquipmentSlots
-          class="hero-inventory__worn"
-          :slots="equipment"
-          :selected-id="picked?.id"
-          :pending-item-id="pendingItemId"
-          :target-slots="jewelryTargets"
-          @select="selectItem"
-          @choose="equipJewelry"
-        />
-        <p v-if="drink && !isEmpty" class="hero-inventory__next-fight">
-          Your next fight uses this equipment.
-        </p>
-      </section>
+      <div class="hero-inventory__hero-column">
+        <section class="hero-inventory__hero" aria-label="Worn equipment">
+          <DungeonHall class="hero-inventory__hall" torches>
+            <slot name="portrait-heading">
+              <HeroPortraitHeading v-if="hero" :name="hero.name" />
+            </slot>
+            <EquippedHero
+              fit
+              :class-code="hero?.classCode"
+              :appearance="hero?.appearance"
+              :equipped="
+                status === InventoryLoadStatus.READY ||
+                status === InventoryLoadStatus.EMPTY
+                  ? equipped
+                  : undefined
+              "
+              :label="`${hero?.name ?? 'The hero'}, wearing the equipment below`"
+            >
+              <HeroEffect v-if="effectKey" :key="effectKey" />
+            </EquippedHero>
+          </DungeonHall>
+          <HeroEquipmentSlots
+            class="hero-inventory__worn"
+            :slots="equipment"
+            :selected-id="picked?.id"
+            :pending-item-id="pendingItemId"
+            :target-slots="jewelryTargets"
+            @select="selectItem"
+            @choose="equipJewelry"
+          />
+          <p v-if="drink && !isEmpty" class="hero-inventory__next-fight">
+            Your next fight uses this equipment.
+          </p>
+        </section>
+        <slot name="hero-footer" />
+      </div>
 
       <div
         ref="bagsPane"
@@ -558,9 +561,16 @@ function quickDrink(item: InventoryItem) {
     gap: var(--space-2);
   }
 
-  &__hero {
+  &__hero-column {
     grid-area: hero;
-    align-self: start;
+    display: flex;
+    min-block-size: 0;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  &__hero {
+    min-block-size: 0;
     min-inline-size: 0;
     background: var(--color-surface-raised);
     box-shadow: var(--frame-strong);

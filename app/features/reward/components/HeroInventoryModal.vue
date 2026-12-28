@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * The bag of the player's hero during a run, over the dungeon. The page slots the hero's
- * gauges in the header, which does not scroll: they stay in sight while the player drinks.
+ * The bag of the player's hero during a run. Keep the hero's vitals outside the
+ * scrolling bag, in the header on compact screens and beneath the hero on desktop.
  */
-import { ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import type { HeroSheet } from "~/features/player/types";
 import { useDialogFocus } from "~/shared/composables/useDialogFocus";
 import UiButton, { ButtonSize } from "~/shared/ui/UiButton.vue";
@@ -22,7 +22,21 @@ defineProps<{
 const emit = defineEmits<{ close: []; equipmentChanged: [] }>();
 
 const content = ref<HTMLElement | null>(null);
+const heroFooter = ref<HTMLElement | null>(null);
+const wideInventory = ref(false);
 useDialogFocus(content);
+
+let desktop: MediaQueryList | undefined;
+function updateLayout() {
+  wideInventory.value = desktop?.matches ?? false;
+}
+
+onMounted(() => {
+  desktop = window.matchMedia("(min-width: 48rem) and (min-height: 34rem)");
+  updateLayout();
+  desktop.addEventListener("change", updateLayout);
+});
+onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
 </script>
 
 <template>
@@ -34,7 +48,16 @@ useDialogFocus(content);
     @close="emit('close')"
   >
     <template #header>
-      <div class="hero-inventory-modal__gauges"><slot name="gauges" /></div>
+      <div v-show="!heroFooter" class="hero-inventory-modal__header-vitals">
+        <Teleport :to="heroFooter ?? 'body'" :disabled="!heroFooter">
+          <div class="hero-inventory-modal__vitals">
+            <p v-if="hero?.level != null" class="hero-inventory-modal__level">
+              Level {{ hero.level }}
+            </p>
+            <slot name="gauges" />
+          </div>
+        </Teleport>
+      </div>
     </template>
     <div ref="content" class="hero-inventory-modal">
       <HeroInventoryView
@@ -44,7 +67,15 @@ useDialogFocus(content);
         :unconfirmed-drinks="unconfirmedDrinks"
         :gauges="gauges"
         @equipment-changed="emit('equipmentChanged')"
-      />
+      >
+        <template #hero-footer>
+          <div
+            v-if="wideInventory"
+            ref="heroFooter"
+            class="hero-inventory-modal__hero-footer"
+          />
+        </template>
+      </HeroInventoryView>
     </div>
     <template #footer>
       <UiButton :size="ButtonSize.SM" @click="emit('close')">Back to dungeon</UiButton>
@@ -73,13 +104,44 @@ useDialogFocus(content);
   }
 }
 
-// On a phone the gauges take their own line, under the title and the close button.
+.hero-inventory-modal__vitals {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+
+  :deep(.hero-gauges) {
+    flex: 1;
+    min-inline-size: 0;
+  }
+}
+
+.hero-inventory-modal__level {
+  font-family: var(--font-family-display);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.hero-inventory-modal__hero-footer {
+  padding: var(--space-3);
+  background: var(--color-surface-raised);
+  box-shadow: var(--frame-strong);
+
+  .hero-inventory-modal__vitals {
+    display: grid;
+  }
+
+  .hero-inventory-modal__level {
+    font-size: var(--font-size-lg);
+  }
+}
+
+// On a phone, keep the vitals under the title and the close button.
 @media (max-width: 480px) {
   :global(.hero-inventory-dialog .ui-modal__header) {
     flex-wrap: wrap;
   }
 
-  .hero-inventory-modal__gauges {
+  .hero-inventory-modal__header-vitals {
     order: 1;
     inline-size: 100%;
   }

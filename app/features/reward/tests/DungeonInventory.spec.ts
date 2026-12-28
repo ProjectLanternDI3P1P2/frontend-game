@@ -12,6 +12,8 @@ const move = vi.fn();
 const drinkPotion = vi.fn();
 const getInventory = vi.fn();
 const equipItem = vi.fn();
+const getHeroSheet = vi.fn();
+const desktopQuery = Object.assign(new EventTarget(), { matches: false });
 const movementBlocked = ref(false);
 const lyra = { heroId: "lyra", currentHp: 57, currentMana: null };
 const run = ref();
@@ -35,9 +37,7 @@ vi.mock("../api/marketplaceApi", () => ({
   useMarketplaceApi: () => ({ listActiveListings: vi.fn().mockResolvedValue([]) }),
 }));
 vi.mock("~/features/player/api/playerApi", () => ({
-  usePlayerApi: () => ({
-    getHeroSheet: async () => ({ id: "lyra", name: "Lyra", maximumHealth: 99 }),
-  }),
+  usePlayerApi: () => ({ getHeroSheet }),
 }));
 vi.mock("~/features/dungeon/audio/useDungeonAudio", () => ({
   useDungeonAudio: () => ({ startAmbience: vi.fn(), stopAmbience: vi.fn() }),
@@ -66,6 +66,14 @@ vi.mock("~/features/dungeon/composables/useDungeonExplorer", () => ({
 }));
 
 beforeEach(() => {
+  desktopQuery.matches = false;
+  getHeroSheet.mockResolvedValue({
+    id: "lyra",
+    name: "Lyra",
+    level: 7,
+    maximumHealth: 99,
+    maximumMana: 24,
+  });
   movementBlocked.value = false;
   run.value = {
     status: "active",
@@ -89,6 +97,7 @@ beforeEach(() => {
     useRouter: () => ({ options: { history: { state: {} } } }),
     useHead: vi.fn(),
     useRoute: () => ({ params: { runId: "run-1" }, query: {} }),
+    matchMedia: () => desktopQuery,
   }))
     vi.stubGlobal(name, value);
 });
@@ -144,9 +153,32 @@ describe("The bag in the dungeon", () => {
 
     expect(getInventory).toHaveBeenCalledWith("lyra", expect.any(AbortSignal));
     expect(bag()!.querySelector("header")!.textContent).toContain("HP 57 / 99");
+    expect(bag()!.querySelector("header")!.textContent).toContain("Level 7");
     expect(bag()!.textContent).toContain("Your next fight uses this equipment.");
     expect(bag()!.querySelector("a, nuxt-link-stub")).toBeNull();
     expect(page.get(".dungeon-page").attributes("inert")).toBeDefined();
+    page.unmount();
+  });
+
+  it("moves the same level and gauges below the hero on desktop", async () => {
+    desktopQuery.matches = true;
+    const { page, board } = await startDungeon();
+    await board.trigger("keydown", { code: "KeyI" });
+    await flushPromises();
+
+    const vitals = bag()!.querySelector(".hero-inventory-modal__vitals")!;
+    const hero = bag()!.querySelector('[aria-label="Worn equipment"]')!;
+    expect(hero.nextElementSibling!.contains(vitals)).toBe(true);
+    expect(vitals.textContent).toContain("Level 7");
+    expect(vitals.textContent).toContain("HP 57 / 99");
+    expect(vitals.textContent).toContain("MP 24 / 24");
+    expect(getHeroSheet).toHaveBeenCalledTimes(1);
+
+    desktopQuery.matches = false;
+    desktopQuery.dispatchEvent(new Event("change"));
+    await flushPromises();
+    expect(bag()!.querySelector("header")!.contains(vitals)).toBe(true);
+    expect(getHeroSheet).toHaveBeenCalledTimes(1);
     page.unmount();
   });
 
