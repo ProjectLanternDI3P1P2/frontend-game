@@ -4,7 +4,7 @@ import CampHeroInventory from "~/features/player/components/CampHeroInventory.vu
 import CampScenery from "~/features/player/components/CampScenery.vue";
 import HeroPortraitPlaceholder from "~/features/player/components/HeroPortraitPlaceholder.vue";
 import HeroSheetView from "~/features/player/components/HeroSheetView.vue";
-import PlayCodeForm from "~/features/player/components/PlayCodeForm.vue";
+import PlayCodeModal from "~/features/player/components/PlayCodeModal.vue";
 import {
   sessionAction,
   usePlayPreparation,
@@ -57,8 +57,8 @@ const viewedHero = computed(() => {
   return id ? heroes.value.find((hero) => hero.id === id) : heroes.value[0];
 });
 const roster = useTemplateRef<HTMLElement>("roster");
-const codePanel = useTemplateRef<HTMLElement>("codePanel");
 const { info, remove } = useToast();
+let codeTrigger: HTMLElement | null = null;
 let sessionToastId: string | undefined;
 
 watch(
@@ -74,14 +74,14 @@ watch(
 function campLocation(
   hero: string | undefined,
   view = tab.value,
-  mode: "join" | "replay" | null | undefined = codeAction.value,
+  mode?: "join" | "replay",
 ) {
   return router.resolve({
     path: PLAY_PATH,
     query: {
       hero,
       tab: view === "inventory" ? view : undefined,
-      mode: mode ?? undefined,
+      mode,
     },
   });
 }
@@ -99,12 +99,36 @@ async function chooseHero(hero: HeroSummary) {
     : undefined;
 }
 
-async function showCode(mode: "join" | "replay" | null) {
+function showCode(mode: "join" | "replay", event: MouseEvent) {
   resetFeedback();
-  await router.replace(campLocation(requestedHeroId.value, tab.value, mode).fullPath);
-  await nextTick();
-  if (mode) codePanel.value?.querySelector("input")?.focus();
+  codeTrigger = event.currentTarget as HTMLElement;
+  return router.push(campLocation(requestedHeroId.value, tab.value, mode).fullPath);
 }
+
+function closeCode() {
+  if (busy.value) return;
+  const camp = campLocation(requestedHeroId.value);
+  const previous = router.options.history.state.back;
+  if (typeof previous === "string" && router.resolve(previous).name === camp.name) {
+    const origin = router.resolve(previous);
+    if (!origin.query.mode && !origin.query.seed) {
+      router.back();
+      return;
+    }
+  }
+  return router.replace(camp.fullPath);
+}
+
+watch(
+  codeAction,
+  (mode) => {
+    if (mode) return;
+    if (!activeSessionId.value) resetFeedback();
+    codeTrigger?.focus();
+    codeTrigger = null;
+  },
+  { flush: "post" },
+);
 
 async function afterDeletion() {
   await load();
@@ -120,7 +144,8 @@ function onHeroRenamed(id: string, name: string) {
 <template>
   <div
     class="camp layout-container"
-    :class="{ 'camp--inventory': tab === 'inventory' && !codeAction && viewedHero }"
+    :class="{ 'camp--inventory': tab === 'inventory' && viewedHero }"
+    :inert="Boolean(codeAction) && !loading && !loadError"
   >
     <CampScenery class="camp__scenery" view="room" />
     <h1 class="visually-hidden">Camp</h1>
@@ -169,37 +194,7 @@ function onHeroRenamed(id: string, name: string) {
           >
         </section>
         <section
-          v-if="codeAction"
-          ref="codePanel"
-          class="camp__code"
-          aria-labelledby="camp-code-title"
-        >
-          <div class="camp__departure-bar">
-            <h3 id="camp-code-title">
-              {{ codeAction === "join" ? "Join a lobby" : "Replay a dungeon" }}
-            </h3>
-            <UiButton
-              :size="ButtonSize.SM"
-              :variant="ButtonVariant.GHOST"
-              :disabled="busy"
-              @click="showCode(null)"
-              >Close</UiButton
-            >
-          </div>
-          <div class="camp__form scroll-pane">
-            <PlayCodeForm
-              v-model:invite="inviteCode"
-              v-model:seed="replaySeed"
-              v-model:replay-mode="replayMode"
-              :kind="codeAction"
-              :busy="pendingMode === codeAction"
-              :enabled="canDepart(viewedHero)"
-              @submit="depart(codeAction, viewedHero)"
-            />
-          </div>
-        </section>
-        <section
-          v-else-if="viewedHero"
+          v-if="viewedHero"
           class="camp__hero-space"
           aria-label="Selected hero workspace"
         >
@@ -252,7 +247,10 @@ function onHeroRenamed(id: string, name: string) {
         class="camp__departure"
         aria-labelledby="camp-departure-title"
       >
-        <div v-if="message || activeSessionId" class="camp__feedback scroll-pane">
+        <div
+          v-if="!codeAction && (message || activeSessionId)"
+          class="camp__feedback scroll-pane"
+        >
           <ActiveSessionNotice
             v-if="activeSessionId"
             :resuming="resuming"
@@ -308,7 +306,8 @@ function onHeroRenamed(id: string, name: string) {
                 :variant="ButtonVariant.GHOST"
                 :disabled="busy"
                 aria-label="Join a lobby"
-                @click="showCode('join')"
+                aria-haspopup="dialog"
+                @click="showCode('join', $event)"
               >
                 <span class="camp__action-label">Join a lobby</span>
                 <span class="camp__action-short" aria-hidden="true">Join</span>
@@ -318,7 +317,8 @@ function onHeroRenamed(id: string, name: string) {
                 :variant="ButtonVariant.GHOST"
                 :disabled="busy"
                 aria-label="Replay a dungeon"
-                @click="showCode('replay')"
+                aria-haspopup="dialog"
+                @click="showCode('replay', $event)"
               >
                 <span class="camp__action-label">Replay a dungeon</span>
                 <span class="camp__action-short" aria-hidden="true">Replay</span>
@@ -327,6 +327,29 @@ function onHeroRenamed(id: string, name: string) {
           </div>
         </div>
       </section>
+      <PlayCodeModal
+        v-if="codeAction"
+        :key="codeAction"
+        v-model:invite="inviteCode"
+        v-model:seed="replaySeed"
+        v-model:replay-mode="replayMode"
+        :kind="codeAction"
+        :busy="busy"
+        :enabled="canDepart(viewedHero)"
+        @submit="depart(codeAction, viewedHero)"
+        @close="closeCode"
+      >
+        <template #feedback>
+          <ActiveSessionNotice
+            v-if="activeSessionId"
+            :resuming="resuming"
+            :error="resumeError"
+            @resume="resume"
+            @dismiss="clear"
+          />
+          <p v-if="message" class="camp__notice" role="alert">{{ message }}</p>
+        </template>
+      </PlayCodeModal>
     </template>
   </div>
 </template>
@@ -558,20 +581,6 @@ function onHeroRenamed(id: string, name: string) {
 
   &__action-short {
     display: none;
-  }
-
-  &__code {
-    display: grid;
-    min-block-size: 0;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: var(--space-3);
-    padding: var(--space-3);
-    background: var(--color-surface-raised);
-    box-shadow: var(--frame-strong);
-  }
-
-  &__form {
-    padding: var(--space-2);
   }
 
   &__feedback {

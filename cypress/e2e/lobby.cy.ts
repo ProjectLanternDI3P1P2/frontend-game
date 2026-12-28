@@ -17,11 +17,28 @@ describe("lobby", () => {
     cy.getByCy("create-lobby").should("be.enabled");
   });
 
+  it("keeps the hero workspace mounted while the join dialog is open", () => {
+    cy.createHero({ select: true });
+    cy.visitSignedIn("/players/play?tab=inventory");
+    cy.get(".camp__hero-view").then(($workspace) => {
+      cy.get('button[aria-label="Join a lobby"]').click();
+      cy.get('dialog[aria-label="Join a lobby"]').should("be.visible");
+      cy.focused().should("have.id", "invite-code");
+      cy.get(".camp__hero-view").should(($current) => {
+        expect($current[0]).to.equal($workspace[0]);
+      });
+      cy.go("back");
+      cy.get('dialog[aria-label="Join a lobby"]').should("not.exist");
+      cy.location("search").should("include", "tab=inventory");
+      cy.focused().should("have.attr", "aria-label", "Join a lobby");
+    });
+  });
+
   it("NO-US / seed — blocks the lobby on a replay seed that cannot exist", () => {
     cy.createHero({ select: true });
     cy.visitSignedIn("/players/play?mode=replay");
     cy.get("#dungeon-seed").type("z");
-    cy.get("#dungeon-seed-hint").should("contain", "A seed starts with");
+    cy.get("#dungeon-seed-description").should("contain", "A seed starts with");
     cy.getByCy("replay-dungeon").should("be.disabled");
   });
 
@@ -29,7 +46,7 @@ describe("lobby", () => {
     cy.createHero({ select: true });
     cy.visitSignedIn("/players/play?mode=replay");
     cy.get("#dungeon-seed").type("0KX4");
-    cy.get("#dungeon-seed-hint").should("contain", "9 more characters.");
+    cy.get("#dungeon-seed-description").should("contain", "9 more characters.");
   });
 
   it("US-PLAYER-11 / CA2 — opens a lobby owned by the selected hero", () => {
@@ -58,7 +75,7 @@ describe("lobby", () => {
     cy.createHero({ select: true });
     cy.visitSignedIn("/players/play?mode=replay&tab=inventory");
     cy.get("#dungeon-seed").type("0KX4-M2T9-QZ7PA");
-    cy.get('input[name="replay-mode"][value="party"]').check();
+    cy.contains("label", "Multiplayer").click();
     cy.getByCy("replay-dungeon").click();
     cy.getByCy("start-game").should("be.visible");
     cy.location("search").should("eq", "");

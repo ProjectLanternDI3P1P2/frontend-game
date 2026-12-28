@@ -6,7 +6,7 @@ import {
   playerHubUrl,
 } from "~/features/player/api/playerHub";
 import ActiveSessionNotice from "~/features/player/components/ActiveSessionNotice.vue";
-import DungeonHall from "~/components/DungeonHall.vue";
+import CampScenery from "~/features/player/components/CampScenery.vue";
 import EquippedHero from "~/features/reward/components/EquippedHero.vue";
 import { shallowRef } from "vue";
 import HeroSelectionModal from "~/features/player/components/HeroSelectionModal.vue";
@@ -30,7 +30,7 @@ import {
 } from "~/features/player/lobbyClosure";
 import { createIdempotencyKey } from "~/shared/utils/idempotency";
 
-definePageMeta({ layout: "default" });
+definePageMeta({ layout: "default", fullBleed: true });
 const route = useRoute();
 const router = useRouter();
 const { backToCamp } = useCampNavigation();
@@ -278,7 +278,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="lobby-frame">
-    <div class="lobby-page">
+    <CampScenery class="lobby-frame__scenery" view="room" />
+    <div class="lobby-page layout-container">
       <UiButton
         class="lobby-page__back"
         :size="ButtonSize.SM"
@@ -334,15 +335,17 @@ onBeforeUnmount(() => {
             <UiButton
               :size="ButtonSize.SM"
               :variant="ButtonVariant.GHOST"
+              :aria-label="codeCopied ? 'Code copied' : 'Copy lobby code'"
               @click="copyLobbyCode"
-              >{{ codeCopied ? "Code copied" : "Copy invite code" }}</UiButton
+              >{{ codeCopied ? "Code copied" : "Copy code" }}</UiButton
             >
             <span v-if="copyError" role="alert">{{ copyError }}</span>
           </div>
         </header>
         <section class="lobby-page__layout">
           <div class="lobby-page__roster">
-            <DungeonHall class="lobby-page__hall" torches>
+            <div class="lobby-page__hall">
+              <CampScenery view="portrait" />
               <div class="lobby-page__party">
                 <EquippedHero
                   v-for="member in session.members"
@@ -352,10 +355,11 @@ onBeforeUnmount(() => {
                   :equipped="equipment[member.id] ?? undefined"
                   :scale="5"
                   animated
+                  fit
                   :label="`${member.name} portrait`"
                 />
               </div>
-            </DungeonHall>
+            </div>
             <div class="lobby-page__members">
               <h2>
                 {{
@@ -378,8 +382,12 @@ onBeforeUnmount(() => {
                     "
                     >Lobby creator</span
                   >
-                  <span v-else-if="member.isOwner">👑 Owner</span>
-                  <span v-else-if="member.isReady">✓ Ready</span>
+                  <span v-else-if="member.isOwner" class="lobby-page__owner"
+                    >Owner</span
+                  >
+                  <span v-else-if="member.isReady" class="lobby-page__ready"
+                    >✓ Ready</span
+                  >
                 </li>
               </ul>
               <UiButton
@@ -393,6 +401,9 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <aside class="lobby-page__actions scroll-pane" aria-label="Start the run">
+            <div class="lobby-page__passage" aria-hidden="true">
+              <CampScenery view="passage" />
+            </div>
             <h2>
               {{
                 session.state === "Lobby"
@@ -465,10 +476,16 @@ onBeforeUnmount(() => {
 
 <style scoped lang="scss">
 .lobby-frame {
+  position: relative;
   display: grid;
   min-block-size: 0;
   min-inline-size: 0;
   grid-template-rows: minmax(0, 1fr);
+  isolation: isolate;
+
+  &__scenery {
+    z-index: -1;
+  }
 }
 
 .lobby-page {
@@ -477,23 +494,26 @@ onBeforeUnmount(() => {
   min-inline-size: 0;
   flex-direction: column;
   gap: clamp(var(--space-2), 1.5dvh, var(--space-4));
-  padding: var(--pixel);
+  padding-block: clamp(var(--space-2), 2dvh, var(--space-5));
 
   &__back {
     align-self: flex-start;
-    color: var(--color-text-muted);
+    background: var(--color-surface-raised);
   }
 
   &__header {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-2) var(--space-5);
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface-raised);
+    box-shadow: var(--frame-strong);
 
     h1 {
       min-width: 0;
-      font-size: var(--font-size-2xl);
+      font-size: clamp(var(--font-size-xl), 5vw, var(--font-size-2xl));
       overflow-wrap: anywhere;
     }
   }
@@ -506,10 +526,27 @@ onBeforeUnmount(() => {
     color: var(--color-text-muted);
 
     strong {
+      display: inline-block;
+      margin-inline-start: var(--space-1);
+      padding: var(--space-1) var(--space-2);
+      background: var(--color-surface-sunken);
+      box-shadow: var(--frame-subtle);
       color: var(--color-text-highlight);
       font-family: var(--font-family-display);
       font-size: var(--font-size-lg);
       font-weight: var(--font-weight-regular);
+    }
+
+    @media (max-width: 41rem) {
+      font-size: var(--font-size-sm);
+
+      strong {
+        font-size: var(--font-size-md);
+      }
+
+      :deep(.ui-button) {
+        padding-inline: var(--space-2);
+      }
     }
   }
 
@@ -539,36 +576,47 @@ onBeforeUnmount(() => {
     max-block-size: 100%;
     grid-template-rows: minmax(0, 1fr) minmax(0, auto);
     background: var(--color-surface-raised);
-    box-shadow: var(--frame-subtle);
+    box-shadow: var(--frame-strong);
   }
 
   &__hall {
+    position: relative;
+    display: grid;
     block-size: clamp(5rem, 28dvh, 17rem);
     max-block-size: 100%;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-    padding-block-end: clamp(0rem, 2.5dvh, 2rem);
+    justify-items: center;
+    container-type: size;
+    overflow: clip;
+    border-block-end: 1px solid var(--color-border-strong);
   }
 
   &__party {
+    position: relative;
     display: grid;
     inline-size: max-content;
     max-inline-size: 100%;
     block-size: 100%;
     min-block-size: 0;
+    grid-template-rows: minmax(0, 1fr);
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     align-items: end;
     justify-items: center;
+    padding-block-end: min(var(--space-5), 10cqh);
 
     :deep(.equipped-hero) {
+      display: grid;
+      min-block-size: 0;
       min-inline-size: 0;
       max-block-size: 100%;
-      inline-size: 100%;
+      max-inline-size: 100%;
+      justify-items: center;
     }
 
     :deep(canvas) {
-      max-block-size: 100%;
-      object-fit: contain;
+      max-inline-size: 100%;
+      max-block-size: calc(100cqh - min(var(--space-5), 10cqh));
     }
   }
 
@@ -618,6 +666,14 @@ onBeforeUnmount(() => {
     text-transform: capitalize;
   }
 
+  &__owner {
+    color: var(--color-text-highlight);
+  }
+
+  &__ready {
+    color: var(--color-success);
+  }
+
   &__actions,
   &__closed {
     display: grid;
@@ -636,7 +692,12 @@ onBeforeUnmount(() => {
 
   &__actions {
     max-block-size: min(15rem, 28dvh);
-    padding: var(--pixel);
+    padding: var(--space-3);
+    border: var(--pixel) solid transparent;
+    background:
+      linear-gradient(135deg, rgb(71 38 29 / 62%), transparent 68%),
+      var(--color-surface-raised);
+    box-shadow: var(--frame-strong);
 
     @include bp.from("md") {
       max-block-size: 100%;
@@ -644,6 +705,18 @@ onBeforeUnmount(() => {
 
     @media (min-width: 36rem) and (max-height: 32rem) {
       max-block-size: 100%;
+    }
+  }
+
+  &__passage {
+    position: relative;
+    display: none;
+    inline-size: 100%;
+    block-size: 6rem;
+    box-shadow: var(--frame-subtle);
+
+    @media (min-width: 64rem) and (min-height: 42rem) {
+      display: block;
     }
   }
 
@@ -662,6 +735,10 @@ onBeforeUnmount(() => {
   }
 
   &__notice {
+    align-self: flex-start;
+    padding: var(--space-3);
+    background: var(--color-surface-raised);
+    box-shadow: var(--frame-subtle);
     color: var(--color-text-muted);
   }
 }

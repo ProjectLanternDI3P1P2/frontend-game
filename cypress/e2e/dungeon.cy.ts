@@ -11,7 +11,7 @@ describe("dungeon seed", () => {
     cy.visitSignedIn("/players/play");
     cy.contains("button", "Replay a dungeon").click();
     cy.get("#dungeon-seed").type("0kx4m2t9qz7pa").should("have.value", SEED);
-    cy.get("#dungeon-seed-hint").should("contain", "Ready to replay.");
+    cy.get("#dungeon-seed-description").should("contain", "Ready to replay.");
     cy.getByCy("replay-dungeon").should("be.enabled");
   });
 
