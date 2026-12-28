@@ -3,8 +3,6 @@ defineProps<{
   fullBleed?: boolean;
   holdContent?: boolean;
   scrollContent?: boolean;
-  version: string;
-  commit: string;
 }>();
 </script>
 
@@ -34,14 +32,6 @@ defineProps<{
         Checking session…
       </p>
     </main>
-
-    <footer class="site-shell__footer">
-      <div class="layout-container site-shell__credits">
-        <p>Redwood Games — Project Lantern</p>
-        <NuxtLink to="/demo">UI kit</NuxtLink>
-        <p class="site-shell__build">Build {{ version }} ({{ commit }})</p>
-      </div>
-    </footer>
   </div>
 </template>
 
@@ -49,7 +39,7 @@ defineProps<{
 .site-shell {
   display: grid;
   block-size: 100%;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
 
   &__main {
     display: grid;
@@ -79,42 +69,6 @@ defineProps<{
     margin: 0;
     color: var(--color-text-muted);
     text-align: center;
-  }
-
-  &__footer {
-    padding-block: var(--space-1);
-    border-block-start: var(--pixel) solid var(--color-border-subtle);
-    background-color: var(--color-surface-sunken);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-  }
-
-  &__credits {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-5);
-
-    a {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: 2.125rem;
-    }
-  }
-
-  &__build {
-    margin-inline-start: auto;
-    font-family: var(--font-family-mono);
-    font-size: var(--font-size-xs);
-  }
-}
-
-@media (max-width: 39rem), (max-height: 38rem) {
-  .site-shell__build {
-    display: none;
-  }
-  .site-shell__credits {
-    gap: 0 var(--space-3);
   }
 }
 </style>

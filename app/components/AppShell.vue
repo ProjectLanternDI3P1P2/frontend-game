@@ -44,8 +44,6 @@ async function changeSession() {
     :full-bleed="fullBleed"
     :hold-content="holdContent"
     :scroll-content="scrollContent"
-    :version="config.public.appVersion"
-    :commit="config.public.commitSha"
   >
     <template #navigation>
       <UiTopNavigation
