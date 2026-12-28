@@ -69,12 +69,11 @@ async function mountView(
     drink?: DrinkPotion;
     unconfirmedDrinks?: InventoryItem[];
     hero?: { name: string; classCode: "mage" };
-    fixedEquipment?: boolean;
   } = {},
 ) {
   const view = mount(HeroInventoryView, {
     props: { heroId: "hero", ...run },
-    global: { stubs: { NuxtLink: true, HeroSprite: true, Teleport: true } },
+    global: { stubs: { NuxtLink: true, HeroSprite: true } },
   });
   await flushPromises();
   return view;
@@ -118,7 +117,7 @@ describe("HeroInventoryView", () => {
     );
   });
 
-  it("compares both jewelry slots before equipping a ring in Camp", async () => {
+  it("compares both jewelry slots before equipping a ring", async () => {
     const first = { id: "jewel-one", name: "JEWELRY_1" };
     const second = { id: "jewel-two", name: "JEWELRY_2" };
     const blueRing = item({
@@ -153,7 +152,7 @@ describe("HeroInventoryView", () => {
       ...inventory,
       items: [blueRing, redRing, greenRing, amberRing],
     });
-    const view = await mountView({ fixedEquipment: true });
+    const view = await mountView();
     const bagItem = view.get('button[title="Green Ring"]');
     await bagItem.trigger("click");
     await bagItem.trigger("dblclick");
@@ -343,9 +342,16 @@ describe("HeroInventoryView", () => {
     expect(api.equipItem).not.toHaveBeenCalled();
   });
 
-  it("equips on a double click, in the slot the item fits", async () => {
+  it("equips in the compatible slot after the player uses Equip", async () => {
     const view = await mountView();
-    await view.get('button[title="Gold Sword"]').trigger("dblclick");
+    const sword = view.get('button[title="Gold Sword"]');
+    await sword.trigger("dblclick");
+    expect(api.equipItem).not.toHaveBeenCalled();
+    await sword.trigger("click");
+    await view
+      .findAll("button")
+      .find((button) => button.text() === "Equip")!
+      .trigger("click");
     await flushPromises();
 
     expect(api.equipItem).toHaveBeenCalledWith("hero", "spare", "right");

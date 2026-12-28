@@ -13,7 +13,6 @@ defineProps<{
 
 const emit = defineEmits<{
   select: [item: InventoryItem, event: MouseEvent];
-  act: [item: InventoryItem];
   choose: [slotKey: string];
 }>();
 </script>
@@ -39,7 +38,6 @@ const emit = defineEmits<{
         :busy="slot.item?.id === pendingItemId"
         :read-only="readOnly || Boolean(targetSlots)"
         @select="slot.item && emit('select', slot.item, $event)"
-        @act="slot.item && emit('act', slot.item)"
       />
       <span class="hero-equipment-slots__label" :title="slot.label">
         {{ slot.label }}<span v-if="!slot.item" class="visually-hidden">: empty</span>

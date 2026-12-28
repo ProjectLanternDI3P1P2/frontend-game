@@ -10,7 +10,6 @@ import {
   defaultSlot,
   effectLabel,
   equipmentComparison,
-  itemStateLabel,
   rarityTone,
   slotLabel,
   statLabel,
@@ -20,20 +19,17 @@ import { itemIcon } from "../itemLooks";
 import EquipmentBonusChanges from "./EquipmentBonusChanges.vue";
 import ItemIcon from "./ItemIcon.vue";
 import { InventoryAction, type InventoryItem, type InventorySlot } from "../types";
-import UiBadge from "~/shared/ui/UiBadge.vue";
 import UiButton from "~/shared/ui/UiButton.vue";
 import UiIconButton, { IconButtonSize } from "~/shared/ui/UiIconButton.vue";
 import UiSelect from "~/shared/ui/UiSelect.vue";
-import { BadgeSize, BadgeTone, ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
+import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
 
 const props = defineProps<{
   item: InventoryItem;
   isConsumable: boolean;
   /** Every item of the hero, to propose a free slot first. */
   allItems: readonly InventoryItem[];
-  /** Show the Camp item card and compare it with the equipment it would replace. */
-  compareEquipment?: boolean;
-  /** Camp jewelry destinations, in display order. */
+  /** Compatible jewelry destinations, in display order. */
   jewelrySlots?: readonly InventorySlot[];
   /** This item's action is in flight. */
   busy: boolean;
@@ -77,9 +73,8 @@ const slotOptions = computed(() =>
   })),
 );
 const selectedSlotId = ref<string | undefined>(
-  (props.compareEquipment && props.item.isEquipped
-    ? props.item.equippedSlots?.[0]?.id
-    : undefined) ?? defaultSlot(props.item, props.allItems)?.id,
+  (props.item.isEquipped ? props.item.equippedSlots?.[0]?.id : undefined) ??
+    defaultSlot(props.item, props.allItems)?.id,
 );
 watch(
   () => [props.item, props.allItems] as const,
@@ -111,18 +106,11 @@ watch(descriptionOpen, (open, _, onCleanup) => {
   detail.addEventListener("click", dismissDescription, true);
   onCleanup(() => detail.removeEventListener("click", dismissDescription, true));
 });
-const hasItemInfo = computed(() =>
-  Boolean(props.compareEquipment && props.item.description),
-);
 const disabled = computed(() => props.busy || props.locked);
-
-const equippedIn = computed(() =>
-  (props.item.equippedSlots ?? []).map((slot) => slotLabel(slot.name)).join(" + "),
-);
 
 const picksJewelrySlot = computed(() => Boolean(props.jewelrySlots?.length));
 const comparisons = computed(() => {
-  if (!props.compareEquipment || !has(InventoryAction.EQUIP)) return [];
+  if (!has(InventoryAction.EQUIP)) return [];
   const slotIds = props.jewelrySlots?.length
     ? props.jewelrySlots.map(({ id }) => id)
     : [selectedSlotId.value];
@@ -155,12 +143,11 @@ function onConfirmRemoval() {
     :class="{ 'inventory-item-detail--compare': comparisons.length }"
   >
     <section
-      class="inventory-item"
+      class="inventory-item inventory-item--card"
       :aria-label="item.name"
       :class="[
         `inventory-item--${rarityTone(item.rarity)}`,
         {
-          'inventory-item--card': compareEquipment,
           'inventory-item--busy': busy,
           'inventory-item--blocked': blockReason,
         },
@@ -168,14 +155,9 @@ function onConfirmRemoval() {
       :aria-busy="busy"
     >
       <div class="inventory-item__art">
-        <ItemIcon
-          class="inventory-item__icon"
-          :icon="itemIcon(item)"
-          :scale="compareEquipment ? 2 : 3"
-        />
+        <ItemIcon class="inventory-item__icon" :icon="itemIcon(item)" :scale="2" />
       </div>
       <UiIconButton
-        v-if="compareEquipment"
         class="inventory-item__close"
         label="Close item details"
         :size="IconButtonSize.SM"
@@ -204,12 +186,6 @@ function onConfirmRemoval() {
             <template v-if="isConsumable"> ×{{ item.quantity }}</template>
           </span>
         </div>
-        <p
-          v-if="!compareEquipment && item.description"
-          class="inventory-item__description"
-        >
-          {{ item.description }}
-        </p>
         <span v-if="showsLevel" class="inventory-item__meta inventory-item__requirement"
           >Level {{ item.levelRequired }} required</span
         >
@@ -252,29 +228,17 @@ function onConfirmRemoval() {
         </p>
       </div>
 
-      <div v-if="!compareEquipment || item.isReserved" class="inventory-item__state">
-        <UiBadge
-          v-if="!compareEquipment"
-          :size="BadgeSize.SM"
-          :tone="
-            item.isReserved
-              ? BadgeTone.ARCANE
-              : item.isEquipped
-                ? BadgeTone.SUCCESS
-                : BadgeTone.NEUTRAL
-          "
-          outlined
-          >{{ itemStateLabel(item) }}</UiBadge
-        >
-        <small v-if="!compareEquipment && equippedIn" class="inventory-item__slot">{{
-          equippedIn
-        }}</small>
-        <small v-if="item.isReserved" class="inventory-item__slot"
-          >Locked by a trade or a sale</small
-        >
-      </div>
+      <small
+        v-if="item.isReserved"
+        class="inventory-item__reservation inventory-item__meta"
+      >
+        Locked by a trade or a sale
+      </small>
 
-      <div v-if="actions.length > 0 || hasItemInfo" class="inventory-item__actions">
+      <div
+        v-if="actions.length > 0 || item.description"
+        class="inventory-item__actions"
+      >
         <template v-if="has(InventoryAction.EQUIP)">
           <UiSelect
             v-if="
@@ -285,7 +249,7 @@ function onConfirmRemoval() {
             v-model="selectedSlotId"
             class="inventory-item__slot-picker"
             :options="slotOptions"
-            :label="compareEquipment ? 'Equipment slot' : `Slot for ${item.name}`"
+            label="Equipment slot"
             :disabled="disabled"
           />
           <UiButton
@@ -339,7 +303,7 @@ function onConfirmRemoval() {
             >Remove</UiButton
           >
         </template>
-        <div v-if="hasItemInfo" ref="itemInfo" class="inventory-item__info">
+        <div v-if="item.description" ref="itemInfo" class="inventory-item__info">
           <UiIconButton
             label="Item description"
             :size="IconButtonSize.SM"
@@ -579,8 +543,7 @@ function onConfirmRemoval() {
     overflow-wrap: anywhere;
   }
 
-  &__meta,
-  &__slot {
+  &__meta {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
   }
@@ -651,12 +614,8 @@ function onConfirmRemoval() {
     opacity: 0.5;
   }
 
-  &__state {
-    display: flex;
-    flex-wrap: wrap;
+  &__reservation {
     grid-column: 1 / -1;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
   }
 
   &__actions {

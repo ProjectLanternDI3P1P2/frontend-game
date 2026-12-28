@@ -62,11 +62,15 @@ useDialogFocus(content);
 }
 
 .hero-inventory-modal {
+  display: flex;
+  flex: 1;
   min-block-size: 0;
-  padding: var(--space-2); // The stone frames are shadows: scrolling would clip them.
-  overflow-y: auto;
+  padding: var(--space-2);
   color: var(--color-text-primary);
-  overscroll-behavior: contain;
+
+  > .hero-inventory {
+    flex: 1;
+  }
 }
 
 // On a phone the gauges take their own line, under the title and the close button.

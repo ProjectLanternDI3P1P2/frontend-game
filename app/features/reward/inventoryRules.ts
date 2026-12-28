@@ -36,13 +36,6 @@ export function rarityTone(rarity: string): ItemRarity {
   return RARITY_TONES[rarity.trim().toLowerCase()] ?? ItemRarity.COMMON;
 }
 
-/** Human label for an item state, derived from the explicit flags first. */
-export function itemStateLabel(item: InventoryItem): string {
-  if (item.isReserved) return "Reserved";
-  if (item.isEquipped) return "Equipped";
-  return "In bag";
-}
-
 /** Turns `RIGHT_HAND` or `JEWELRY_1` into `Right hand` / `Jewelry 1`. */
 export function slotLabel(slotName: string): string {
   const words = slotName.toLowerCase().split("_").filter(Boolean);

@@ -224,7 +224,6 @@ function onHeroRenamed(id: string, name: string) {
               :key="viewedHero.id"
               :hero-id="viewedHero.id"
               :hero="viewedHero"
-              fixed-equipment
             >
               <template #portrait-heading>
                 <HeroPortraitHeading :name="viewedHero.name" />

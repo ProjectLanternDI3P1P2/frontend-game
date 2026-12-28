@@ -11,6 +11,7 @@ import { FeedbackTone, type InventoryFeedback } from "../types";
 const move = vi.fn();
 const drinkPotion = vi.fn();
 const getInventory = vi.fn();
+const equipItem = vi.fn();
 const movementBlocked = ref(false);
 const lyra = { heroId: "lyra", currentHp: 57, currentMana: null };
 const run = ref();
@@ -27,7 +28,9 @@ const potion = {
   effects: [{ effect: "RESTORE_HP", valueType: "FLAT", value: 25, durationTurns: 0 }],
 };
 
-vi.mock("../api/inventoryApi", () => ({ useInventoryApi: () => ({ getInventory }) }));
+vi.mock("../api/inventoryApi", () => ({
+  useInventoryApi: () => ({ getInventory, equipItem }),
+}));
 vi.mock("../api/marketplaceApi", () => ({
   useMarketplaceApi: () => ({ listActiveListings: vi.fn().mockResolvedValue([]) }),
 }));
@@ -56,6 +59,7 @@ vi.mock("~/features/dungeon/composables/useDungeonExplorer", () => ({
     movementBlocked,
     start: vi.fn(),
     dispose: vi.fn(),
+    loadHeroAppearance: vi.fn(),
     drinkPotion,
     move,
   }),
@@ -121,6 +125,17 @@ const bagButton = (label: string) =>
     (button) => button.textContent.trim() === label,
   )!;
 
+function selectBagItem(name: string) {
+  const scroller = bag()!.querySelector('[aria-label="Inventory bags"]')!;
+  const tile = scroller.querySelector<HTMLButtonElement>(`button[title="${name}"]`)!;
+  vi.spyOn(scroller, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(200, 80, 200, 200),
+  );
+  vi.spyOn(tile, "getBoundingClientRect").mockReturnValue(new DOMRect(210, 90, 50, 50));
+  tile.click();
+  return tile;
+}
+
 describe("The bag in the dungeon", () => {
   it("opens on the button with the bag and the gauges of the own hero", async () => {
     const { page } = await startDungeon();
@@ -162,6 +177,62 @@ describe("The bag in the dungeon", () => {
     page.unmount();
   });
 
+  it("uses the shared jewelry comparison and slot picker inside the inventory dialog", async () => {
+    const first = { id: "jewelry-1", name: "JEWELRY_1" };
+    const second = { id: "jewelry-2", name: "JEWELRY_2" };
+    const ring = {
+      ...potion,
+      id: "ring",
+      name: "Silver ring",
+      type: "RING",
+      quantity: 1,
+      effects: [],
+      stats: [{ stat: "ATTACK", type: "FLAT", value: 4 }],
+      compatibleSlots: [first, second],
+    };
+    getInventory.mockResolvedValue({
+      heroId: "lyra",
+      items: [ring],
+      consumables: [potion],
+    });
+    const { page, board } = await startDungeon();
+    await board.trigger("keydown", { code: "KeyI" });
+    await flushPromises();
+    const tile = selectBagItem("Silver ring");
+    await nextTick();
+
+    const details = bag()!.querySelector('[aria-label="Item details"]')!;
+    const comparisons = details.querySelectorAll(
+      '[aria-label="Currently equipped"] section',
+    );
+    expect([...comparisons].map((card) => card.getAttribute("aria-label"))).toEqual([
+      "Jewelry 1",
+      "Jewelry 2",
+    ]);
+
+    details.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await nextTick();
+    expect(bag()).not.toBeNull();
+    expect(bag()!.querySelector('[aria-label="Item details"]')).toBeNull();
+
+    tile.click();
+    await nextTick();
+    bagButton("Equip").click();
+    await nextTick();
+    expect(equipItem).not.toHaveBeenCalled();
+    bag()!
+      .querySelector<HTMLButtonElement>('[data-equipment-slot="JEWELRY_2"]')!
+      .click();
+    await flushPromises();
+
+    expect(equipItem).toHaveBeenCalledExactlyOnceWith("lyra", "ring", second.id);
+    expect(bag()!.querySelector('[aria-label="Choose a jewelry slot"]')).toBeNull();
+    expect(bag()!.querySelector("header")!.textContent).toContain("HP 57 / 99");
+    page.unmount();
+  });
+
   it.each([
     ["no hero is selected", null, {}],
     ["the hero is not in the run", "other", {}],
@@ -183,7 +254,7 @@ describe("The bag in the dungeon", () => {
     const { page, board } = await startDungeon();
     await board.trigger("keydown", { code: "KeyI" });
     await flushPromises();
-    bag()!.querySelector<HTMLElement>('button[title="Health potion"]')!.click();
+    selectBagItem("Health potion");
     await nextTick();
     bagButton("Drink").click();
     expect(drinkPotion).toHaveBeenCalledExactlyOnceWith("lyra", potion);
@@ -211,7 +282,7 @@ describe("The bag in the dungeon", () => {
     const { page, board } = await startDungeon();
     await board.trigger("keydown", { code: "KeyI" });
     await flushPromises();
-    bag()!.querySelector<HTMLElement>('button[title="Health potion"]')!.click();
+    selectBagItem("Health potion");
     await nextTick();
     bagButton("Drink").click();
     await flushPromises();

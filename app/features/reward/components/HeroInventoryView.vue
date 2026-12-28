@@ -6,6 +6,7 @@
  */
 import { computed, nextTick, ref, shallowRef, useId, watch } from "vue";
 import DungeonHall from "~/components/DungeonHall.vue";
+import HeroPortraitHeading from "~/features/player/components/HeroPortraitHeading.vue";
 import type { HeroSheet } from "~/features/player/types";
 import UiButton from "~/shared/ui/UiButton.vue";
 import UiNotice from "~/shared/ui/UiNotice.vue";
@@ -13,20 +14,14 @@ import { ButtonSize, ButtonVariant, NoticeTone } from "~/shared/ui/ui.types";
 import { useHeroInventory } from "../composables/useHeroInventory";
 import { equipmentSlots } from "../equipmentSlots";
 import {
-  availableActions,
-  defaultSlot,
   drinkBlockReason,
   flaskCharges,
   isFull,
+  worksOutOfFight,
   type HeroGaugeLevels,
 } from "../inventoryRules";
 import { itemIcon } from "../itemLooks";
-import {
-  InventoryAction,
-  InventoryLoadStatus,
-  type DrinkPotion,
-  type InventoryItem,
-} from "../types";
+import { InventoryLoadStatus, type DrinkPotion, type InventoryItem } from "../types";
 import EquippedHero from "./EquippedHero.vue";
 import HeroEquipmentSlots from "./HeroEquipmentSlots.vue";
 import HeroEffect from "./HeroEffect.vue";
@@ -37,8 +32,6 @@ const props = defineProps<{
   heroId: string;
   /** Who wears the equipment; drawn with the default look while it is unknown. */
   hero?: Pick<HeroSheet, "name" | "classCode" | "appearance"> | null;
-  /** Keep the portrait and worn slots in view while the bag scrolls. */
-  fixedEquipment?: boolean;
   /** Given during a run only: potions can be drunk, and nothing leads out of the page. */
   drink?: DrinkPotion;
   /** Potions of the run whose last drink has no known outcome. */
@@ -146,15 +139,13 @@ const jewelryTargets = computed(() =>
 );
 
 function selectItem(item: InventoryItem, event: MouseEvent) {
-  if (props.fixedEquipment) {
-    itemTrigger.value =
-      event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null;
-    if (pickedId.value === item.id) {
-      closeItemDetails();
-      return;
-    }
-    feedback.value = null;
+  itemTrigger.value =
+    event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null;
+  if (pickedId.value === item.id) {
+    closeItemDetails();
+    return;
   }
+  feedback.value = null;
   pickedId.value = item.id;
 }
 
@@ -177,7 +168,7 @@ function closeItemDetails() {
 watch(
   [picked, itemTrigger, detailPane],
   ([item, , panel], _, onCleanup) => {
-    if (!props.fixedEquipment || !item || !panel?.isConnected) return;
+    if (!item || !panel?.isConnected) return;
     const tile = selectedTile();
     if (!tile) return;
     const bag = bagsPane.value;
@@ -237,7 +228,9 @@ watch(
     }
 
     function dismissOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") closeItemDetails();
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      closeItemDetails();
     }
 
     place();
@@ -330,26 +323,21 @@ const goneUnconfirmed = computed(() =>
   ),
 );
 
-/** Double click: the obvious thing to do with the item, never its removal. */
-function act(item: InventoryItem) {
-  if (pendingItemId.value || stale.value) return;
-  const actions = availableActions(
-    item,
-    isConsumable(item),
-    Boolean(props.drink) && !drinkBlock(item),
-  );
-  const slot = defaultSlot(item, allItems.value);
-  if (actions.includes(InventoryAction.DRINK)) onDrink(item);
-  else if (actions.includes(InventoryAction.UNEQUIP)) void unequip(item);
-  else if (actions.includes(InventoryAction.EQUIP) && slot) void onEquip(item, slot.id);
+function quickDrink(item: InventoryItem) {
+  if (
+    props.drink &&
+    isConsumable(item) &&
+    !item.isReserved &&
+    worksOutOfFight(item) &&
+    !drinkBlock(item)
+  ) {
+    onDrink(item);
+  }
 }
 </script>
 
 <template>
-  <div
-    class="hero-inventory"
-    :class="{ 'hero-inventory--fixed-equipment': fixedEquipment }"
-  >
+  <div class="hero-inventory">
     <p
       v-if="status === InventoryLoadStatus.LOADING"
       class="hero-inventory__status"
@@ -362,7 +350,7 @@ function act(item: InventoryItem) {
     <UiNotice
       v-else-if="status === InventoryLoadStatus.ERROR"
       :tone="NoticeTone.DANGER"
-      :class="{ 'scroll-pane': fixedEquipment }"
+      class="scroll-pane"
       title="The inventory could not be loaded"
     >
       <p>{{ errorMessage }}</p>
@@ -379,9 +367,11 @@ function act(item: InventoryItem) {
     >
       <section class="hero-inventory__hero" aria-label="Worn equipment">
         <DungeonHall class="hero-inventory__hall" torches>
-          <slot name="portrait-heading" />
+          <slot name="portrait-heading">
+            <HeroPortraitHeading v-if="hero" :name="hero.name" />
+          </slot>
           <EquippedHero
-            :fit="fixedEquipment"
+            fit
             :class-code="hero?.classCode"
             :appearance="hero?.appearance"
             :equipped="
@@ -402,7 +392,6 @@ function act(item: InventoryItem) {
           :pending-item-id="pendingItemId"
           :target-slots="jewelryTargets"
           @select="selectItem"
-          @act="!fixedEquipment && act($event)"
           @choose="equipJewelry"
         />
         <p v-if="drink && !isEmpty" class="hero-inventory__next-fight">
@@ -412,15 +401,14 @@ function act(item: InventoryItem) {
 
       <div
         ref="bagsPane"
-        class="hero-inventory__bags"
-        :class="{ 'scroll-pane': fixedEquipment }"
+        class="hero-inventory__bags scroll-pane"
         :inert="choosingJewelrySlot"
-        :tabindex="fixedEquipment ? 0 : undefined"
-        :role="fixedEquipment ? 'region' : undefined"
-        :aria-label="fixedEquipment ? 'Inventory bags' : undefined"
+        tabindex="0"
+        role="region"
+        aria-label="Inventory bags"
       >
         <p
-          v-if="fixedEquipment && !picked && feedback"
+          v-if="!picked && feedback"
           class="hero-inventory__feedback"
           :class="`hero-inventory__feedback--${feedback.tone}`"
           aria-live="polite"
@@ -486,7 +474,7 @@ function act(item: InventoryItem) {
                 :block-reason="drinkBlock(item)"
                 :max-quantity="flaskCharges(item, hero?.classCode)"
                 @select="selectItem(item, $event)"
-                @act="!fixedEquipment && act(item)"
+                @act="quickDrink(item)"
               />
             </li>
             <li v-for="item in bag.worn" :key="item.id" aria-hidden="true">
@@ -511,106 +499,75 @@ function act(item: InventoryItem) {
         </div>
       </div>
 
-      <Teleport to="body" :disabled="!fixedEquipment">
-        <div
-          v-if="
-            !choosingJewelrySlot &&
-            (picked || (!fixedEquipment && (!isEmpty || feedback)))
-          "
-          ref="detailPane"
-          class="hero-inventory__detail"
-          :class="{ 'hero-inventory__detail--floating': fixedEquipment }"
-          :popover="fixedEquipment ? 'manual' : undefined"
-          :role="fixedEquipment ? 'region' : undefined"
-          :aria-label="fixedEquipment ? 'Item details' : undefined"
+      <div
+        v-if="picked && !choosingJewelrySlot"
+        ref="detailPane"
+        class="hero-inventory__detail"
+        popover="manual"
+        role="region"
+        aria-label="Item details"
+      >
+        <InventoryItemDetail
+          :key="picked.id"
+          :item="picked"
+          :is-consumable="isConsumable(picked)"
+          :all-items="allItems"
+          :jewelry-slots="jewelrySlots"
+          :busy="pendingItemId === picked.id"
+          :locked="isLocked(picked)"
+          :in-run="Boolean(drink)"
+          :drink-block-reason="drinkBlock(picked)"
+          @equip="(slotId) => onEquip(picked!, slotId)"
+          @pick-slot="openJewelryPicker"
+          @unequip="unequip(picked!)"
+          @remove="remove(picked!)"
+          @drink="onDrink(picked!)"
+          @close="closeItemDetails"
+        />
+        <p
+          class="hero-inventory__feedback"
+          :class="feedback && `hero-inventory__feedback--${feedback.tone}`"
+          aria-live="polite"
         >
-          <InventoryItemDetail
-            v-if="picked"
-            :key="picked.id"
-            :item="picked"
-            :is-consumable="isConsumable(picked)"
-            :all-items="allItems"
-            :compare-equipment="fixedEquipment"
-            :jewelry-slots="fixedEquipment ? jewelrySlots : undefined"
-            :busy="pendingItemId === picked.id"
-            :locked="isLocked(picked)"
-            :in-run="Boolean(drink)"
-            :drink-block-reason="drinkBlock(picked)"
-            @equip="(slotId) => onEquip(picked!, slotId)"
-            @pick-slot="openJewelryPicker"
-            @unequip="unequip(picked!)"
-            @remove="remove(picked!)"
-            @drink="onDrink(picked!)"
-            @close="closeItemDetails"
-          />
-          <p v-else-if="!fixedEquipment && !isEmpty" class="hero-inventory__status">
-            Pick an item to see what it does. A double click equips
-            {{ drink ? "or drinks it" : "it" }}.
-          </p>
-          <p
-            class="hero-inventory__feedback"
-            :class="feedback && `hero-inventory__feedback--${feedback.tone}`"
-            aria-live="polite"
-          >
-            {{ feedback?.message }}
-          </p>
-        </div>
-      </Teleport>
+          {{ feedback?.message }}
+        </p>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped lang="scss">
 .hero-inventory {
-  display: grid;
+  display: flex;
+  min-block-size: 0;
   min-inline-size: 0;
-  container-type: inline-size;
-  gap: var(--space-5);
+  flex-direction: column;
+  container-type: size;
+  gap: var(--space-2);
 
   &__status {
     color: var(--color-text-muted);
   }
 
   &__layout {
+    position: relative;
     display: grid;
-    gap: var(--space-5);
-
-    @container (min-width: 39rem) {
-      grid-template: "hero bags" auto "detail bags" 1fr / minmax(12rem, 0.9fr) minmax(
-          0,
-          1.2fr
-        );
-      gap: var(--space-5) var(--space-6);
-    }
+    flex: 1;
+    min-block-size: 0;
+    grid-template: "hero" auto "bags" minmax(0, 1fr) / minmax(0, 1fr);
+    gap: var(--space-2);
   }
 
   &__hero {
+    grid-area: hero;
+    align-self: start;
+    min-inline-size: 0;
     background: var(--color-surface-raised);
     box-shadow: var(--frame-strong);
-
-    @container (min-width: 39rem) {
-      grid-area: hero;
-    }
   }
 
   &__hall {
-    block-size: clamp(6.5rem, 26dvh, 16rem);
-    padding-block-end: clamp(0rem, 2dvh, 2rem);
-
-    @container (max-width: 38rem) {
-      block-size: clamp(4.5rem, 16dvh, 8rem);
-      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-      align-items: center;
-      padding-block-end: 0;
-
-      :deep(.equipped-hero:not(.equipped-hero--fit)),
-      :deep(.equipped-hero:not(.equipped-hero--fit) canvas) {
-        max-block-size: 100%;
-      }
-      :deep(canvas) {
-        object-fit: contain;
-      }
-    }
+    container-type: size;
   }
 
   &__worn {
@@ -618,19 +575,19 @@ function act(item: InventoryItem) {
   }
 
   &__next-fight {
-    padding: 0 var(--space-4) var(--space-4);
+    grid-column: 1 / -1;
+    padding: 0 var(--space-2) var(--space-2);
     color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
     text-align: center;
   }
 
   &__bags {
     display: grid;
+    grid-area: bags;
     align-content: start;
     gap: var(--space-5);
-
-    @container (min-width: 39rem) {
-      grid-area: bags;
-    }
+    padding: var(--space-1);
   }
 
   &__bag-header {
@@ -672,22 +629,6 @@ function act(item: InventoryItem) {
     list-style: none;
   }
 
-  &__detail {
-    display: grid;
-    align-content: start;
-    gap: var(--space-3);
-    margin: var(--pixel);
-    padding: var(--space-4);
-    background: var(--color-surface-raised);
-    box-shadow: var(--frame-subtle);
-
-    @container (min-width: 39rem) {
-      grid-area: detail;
-      align-self: start;
-      margin: 0;
-    }
-  }
-
   &__feedback {
     &:empty {
       display: none;
@@ -705,12 +646,14 @@ function act(item: InventoryItem) {
   }
 }
 
-.hero-inventory__detail--floating {
+.hero-inventory__detail {
   position: fixed;
   z-index: var(--z-overlay);
   inset: auto;
   inset-block-start: var(--item-details-top, 12px);
   inset-inline-start: var(--item-details-left, 12px);
+  display: grid;
+  align-content: start;
   inline-size: min(23rem, calc(100vw - 24px));
   max-inline-size: none;
   max-block-size: none;
@@ -752,36 +695,7 @@ function act(item: InventoryItem) {
   }
 }
 
-.hero-inventory--fixed-equipment {
-  display: flex;
-  min-block-size: 0;
-  flex-direction: column;
-  container-type: size;
-  gap: var(--space-2);
-
-  .hero-inventory__layout {
-    position: relative;
-    flex: 1;
-    min-block-size: 0;
-    gap: var(--space-2);
-    grid-template: "hero" auto "bags" minmax(0, 1fr) / minmax(0, 1fr);
-  }
-
-  .hero-inventory__hero {
-    grid-area: hero;
-    align-self: start;
-    min-inline-size: 0;
-  }
-
-  .hero-inventory__hall {
-    container-type: size;
-  }
-
-  .hero-inventory__bags {
-    grid-area: bags;
-    padding: var(--space-1);
-  }
-
+.hero-inventory {
   .hero-inventory__jewelry-picker {
     position: absolute;
     z-index: 1;
@@ -829,7 +743,7 @@ function act(item: InventoryItem) {
     .hero-inventory__hero {
       display: grid;
       block-size: min(100%, 22rem);
-      grid-template-rows: minmax(0, 1fr) auto;
+      grid-template-rows: minmax(0, 1fr) auto auto;
     }
 
     .hero-inventory__hall {
@@ -850,7 +764,6 @@ function act(item: InventoryItem) {
       block-size: clamp(3.5rem, 10dvh, 5rem);
       grid-template: minmax(0, 1fr) / minmax(0, 1fr);
       align-items: center;
-      padding-block-end: 0;
 
       :deep(.hero-portrait-heading) {
         inset-block-start: 0;
