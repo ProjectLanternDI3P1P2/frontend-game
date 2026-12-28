@@ -104,3 +104,45 @@ it("rejoins only after the replacement socket completes its handshake", async ()
   await vi.advanceTimersByTimeAsync(10000);
   expect(createSocket).toHaveBeenCalledTimes(2);
 });
+
+it("gives up on a command that the hub never confirms", async () => {
+  vi.useFakeTimers();
+  const socket = new TestWebSocket();
+  const createSocket = vi.fn(function () {
+    return socket;
+  });
+  vi.stubGlobal("WebSocket", Object.assign(createSocket, { OPEN: TestWebSocket.OPEN }));
+  vi.stubGlobal("fetch", async () => Response.json({ connectionToken: "connection" }));
+  const client = new SignalRHubClient(
+    "https://api.lantern.test/hubs/dungeons",
+    {},
+    () => null,
+  );
+  const move = client.invoke("MoveHero");
+  const refused = expect(move).rejects.toThrow("took too long to confirm");
+  await vi.advanceTimersByTimeAsync(0);
+  socket.open();
+  socket.receive("{}\u001e");
+  await vi.advanceTimersByTimeAsync(30_000);
+  await refused;
+  await client.disconnect();
+});
+
+it("gives up on a connection whose handshake never ends", async () => {
+  vi.useFakeTimers();
+  const socket = new TestWebSocket();
+  const createSocket = vi.fn(function () {
+    return socket;
+  });
+  vi.stubGlobal("WebSocket", Object.assign(createSocket, { OPEN: TestWebSocket.OPEN }));
+  vi.stubGlobal("fetch", async () => Response.json({ connectionToken: "connection" }));
+  const client = new SignalRHubClient(
+    "https://api.lantern.test/hubs/dungeons",
+    {},
+    () => null,
+  );
+  const refused = expect(client.invoke("MoveHero")).rejects.toThrow("took too long");
+  await vi.advanceTimersByTimeAsync(30_000);
+  await refused;
+  expect(vi.getTimerCount()).toBe(0);
+});

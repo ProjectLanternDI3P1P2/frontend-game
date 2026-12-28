@@ -19,10 +19,12 @@ properties are ignored. Browser errors and server exceptions have different
 | `properties` | Safe route and browser event type, name, value, rating, version as applicable |
 | `exception`  | Server errors only: `type`, sanitized `message`, optional sanitized `stack`   |
 
-Routes are restricted to known first segments and collapsed to that segment
-when deeper paths might contain user data. Browser event names, ratings, values,
-and versions have allowlists or bounds. No token, cookie, personal identifier,
-raw payload, client message, or client stack is logged.
+Routes are restricted to known first segments and collapsed to that segment when
+deeper paths might contain user data. A page under a new first segment must be added
+to `allowedRouteRoots`: its signals are refused with their whole batch otherwise.
+Browser event names, ratings, values, and versions have allowlists or bounds. No
+token, cookie, personal identifier, raw payload, client message, or client stack is
+logged.
 
 No `NUXT_PUBLIC_TELEMETRY_ENDPOINT` variable is needed: telemetry is enabled
 by the code's same-origin route. Ops should keep the existing ingress forwarding

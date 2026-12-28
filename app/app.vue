@@ -19,4 +19,5 @@ useHead({
     <NuxtPage />
   </NuxtLayout>
   <UiToastContainer />
+  <UiConnectionNotice />
 </template>
