@@ -130,7 +130,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
   z-index: var(--z-content);
   display: flex;
   flex-direction: column;
-  width: min(100%, 34rem);
+  width: min(100%, var(--ui-modal-width, 34rem));
   max-height: min(42rem, 100%);
   min-block-size: 0;
   overflow: hidden;

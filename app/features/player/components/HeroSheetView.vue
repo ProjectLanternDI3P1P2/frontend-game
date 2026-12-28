@@ -28,6 +28,7 @@ import type {
   HeroClassOption,
   HeroSheet,
   HeroSummary,
+  LobbyHeroSheet,
 } from "~/features/player/types";
 
 const props = defineProps<{
@@ -93,16 +94,17 @@ const formattedCreatedAt = computed(() => {
 async function refreshHero() {
   const api = usePlayerApi();
   const { lobbyId } = props;
-  const sheet = lobbyId
+  const sheet: Promise<LobbyHeroSheet> = lobbyId
     ? api.getLobbyHeroSheet(lobbyId, heroId.value)
     : api
         .getHeroSheet(playerId.value, heroId.value)
         .then((hero) => ({ hero, equipment: null }));
-  const [{ hero: loadedHero, equipment }, heroes, heroClasses] = await Promise.all([
-    sheet,
-    canEdit.value ? api.listHeroes(playerId.value) : [],
-    api.listHeroClasses(),
-  ]);
+  const [{ hero: loadedHero, equipment, activeWeaponBaseDamage }, heroes, heroClasses] =
+    await Promise.all([
+      sheet,
+      canEdit.value ? api.listHeroes(playerId.value) : [],
+      api.listHeroClasses(),
+    ]);
   hero.value = loadedHero;
   heroSummary.value = heroes.find((item) => item.id === loadedHero.id) ?? null;
   heroCount.value = heroes.length;
@@ -119,8 +121,8 @@ async function refreshHero() {
     const hasRightHandItem = equipment?.some((item) =>
       item.equippedSlots?.some((slot) => slot.name === "RIGHT_HAND"),
     );
-    // Lobby equipment includes modifiers. Weapon damage comes from the owner's inventory.
-    weaponBaseDamage.value = hasRightHandItem === false ? 0 : undefined;
+    weaponBaseDamage.value =
+      activeWeaponBaseDamage ?? (hasRightHandItem === false ? 0 : undefined);
   }
 }
 

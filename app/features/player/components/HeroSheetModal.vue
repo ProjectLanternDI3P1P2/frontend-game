@@ -16,6 +16,7 @@ useDialogFocus(content);
     :model-value="true"
     :label="`${heroName}’s hero sheet`"
     :size="ModalSize.LG"
+    dialog-class="hero-sheet-modal__dialog"
     @close="$emit('close')"
   >
     <template #header><h2 class="hero-sheet-modal__title">Hero sheet</h2></template>
@@ -26,6 +27,10 @@ useDialogFocus(content);
 </template>
 
 <style scoped lang="scss">
+:global(.hero-sheet-modal__dialog) {
+  --ui-modal-width: 42rem;
+}
+
 .hero-sheet-modal__title {
   font-size: var(--font-size-xl);
 }

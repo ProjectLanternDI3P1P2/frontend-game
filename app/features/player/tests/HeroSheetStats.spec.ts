@@ -102,6 +102,7 @@ describe("Hero sheet stats", () => {
   it("displays a lobby teammate's sheet and worn items without editing controls", async () => {
     getLobbyHeroSheet.mockResolvedValue({
       hero: { ...sheet, attack: 28, speed: 20 },
+      activeWeaponBaseDamage: 12,
       equipment: [
         {
           id: "ring",
@@ -110,6 +111,17 @@ describe("Hero sheet stats", () => {
           rarity: "Rare",
           equippedSlots: [{ id: "jewelry", name: "JEWELRY_1" }],
           stats: [{ stat: "SPEED", value: 3, type: "FLAT" }],
+        },
+        {
+          id: "sword",
+          type: "TWO_HANDED_SWORD",
+          name: "Moonblade",
+          rarity: "Rare",
+          equippedSlots: [
+            { id: "right", name: "RIGHT_HAND" },
+            { id: "left", name: "LEFT_HAND" },
+          ],
+          stats: [{ stat: "ATTACK", value: 4, type: "FLAT" }],
         },
       ],
     });
@@ -123,6 +135,7 @@ describe("Hero sheet stats", () => {
     expect(page.find('[aria-label="Rename the hero"]').exists()).toBe(false);
     expect(page.find(".hero-detail__delete").exists()).toBe(false);
     expect(identity(page)).toContain("Speed: 23 (20 + 3)");
+    expect(identity(page)).toContain("Attack: 44 (28 + 12 + 4)");
     const preview = page.getComponent(HeroEquipmentPreview);
     expect(preview.props("heroId")).toBeUndefined();
     expect(preview.props("providedEquipment")?.[0]?.name).toBe("Moon ring");

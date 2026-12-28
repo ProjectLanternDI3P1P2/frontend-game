@@ -134,6 +134,7 @@ export interface HeroSheet {
 
 export interface LobbyHeroSheet {
   hero: HeroSheet;
+  activeWeaponBaseDamage?: number | null;
   equipment:
     | Pick<
         InventoryItem,
