@@ -61,6 +61,7 @@ describe("SelectedHeroXp", () => {
     expect(wrapper.get(".selected-hero-xp__name").text()).toBe("lyra");
     expect(wrapper.get(".hero-xp__level").text()).toBe("Level 9");
     expect(wrapper.text()).toContain("340 / 2200 XP");
+    expect(wrapper.emitted("progress")).toEqual([[xp()[0]]]);
   });
 
   it("leaves in-run inventory access to the dungeon HUD", async () => {

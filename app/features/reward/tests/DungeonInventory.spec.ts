@@ -160,9 +160,19 @@ describe("The bag in the dungeon", () => {
     page.unmount();
   });
 
-  it("moves the same level and gauges below the hero on desktop", async () => {
+  it("shows level, HUD progress and gauges together below the hero on desktop", async () => {
     desktopQuery.matches = true;
     const { page, board } = await startDungeon();
+    const hud = page.getComponent(SelectedHeroXp);
+    const progress = {
+      heroId: "lyra",
+      level: 2,
+      xpIntoLevel: 340,
+      xpForNextLevel: 2200,
+      lastCombatId: null,
+      lastCombatXp: null,
+    };
+    hud.vm.$emit("progress", progress);
     await board.trigger("keydown", { code: "KeyI" });
     await flushPromises();
 
@@ -170,15 +180,27 @@ describe("The bag in the dungeon", () => {
     const hero = bag()!.querySelector('[aria-label="Worn equipment"]')!;
     expect(hero.nextElementSibling!.contains(vitals)).toBe(true);
     expect(vitals.textContent).toContain("Level 7");
+    expect(vitals.textContent).toContain("340 / 2200 XP");
+    expect(vitals.querySelector("progress")!.getAttribute("value")).toBe("340");
+    expect(vitals.querySelector("progress")!.getAttribute("max")).toBe("2200");
     expect(vitals.textContent).toContain("HP 57 / 99");
     expect(vitals.textContent).toContain("MP 24 / 24");
+    expect(bag()!.textContent).not.toContain("Back to dungeon");
     expect(getHeroSheet).toHaveBeenCalledTimes(1);
 
     desktopQuery.matches = false;
     desktopQuery.dispatchEvent(new Event("change"));
     await flushPromises();
     expect(bag()!.querySelector("header")!.contains(vitals)).toBe(true);
+    hud.vm.$emit("progress", { ...progress, xpIntoLevel: 420 });
+    await nextTick();
+    expect(vitals.textContent).toContain("420 / 2200 XP");
     expect(getHeroSheet).toHaveBeenCalledTimes(1);
+    bag()!
+      .querySelector<HTMLButtonElement>('header button[aria-label="Close dialog"]')!
+      .click();
+    await nextTick();
+    expect(bag()).toBeNull();
     page.unmount();
   });
 

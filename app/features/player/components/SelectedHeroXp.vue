@@ -4,7 +4,7 @@
  */
 import { usePlayerApi } from "../api/playerApi";
 import { useHeroProgress } from "../composables/useHeroProgress";
-import type { HeroSummary } from "../types";
+import type { HeroProgress, HeroSummary } from "../types";
 import { findSelectedHeroId } from "../utils/selectedHero";
 import HeroXpBar from "./HeroXpBar.vue";
 
@@ -23,6 +23,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   /** Whose XP it is, known before the XP and even without it; null: no hero selected. */
   selected: [heroId: string | null];
+  progress: [progress: HeroProgress | undefined];
 }>();
 
 const route = useRoute();
@@ -36,6 +37,7 @@ const hero = computed(() => {
   return heroes.find((candidate) => candidate.id === id);
 });
 const xp = computed(() => (hero.value ? progress.value[hero.value.id] : undefined));
+watch(xp, (value) => emit("progress", value));
 
 watch(
   () => route.path,

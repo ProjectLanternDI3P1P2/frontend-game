@@ -4,9 +4,9 @@
  * scrolling bag, in the header on compact screens and beneath the hero on desktop.
  */
 import { onBeforeUnmount, onMounted, ref } from "vue";
-import type { HeroSheet } from "~/features/player/types";
+import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
+import type { HeroProgress, HeroSheet } from "~/features/player/types";
 import { useDialogFocus } from "~/shared/composables/useDialogFocus";
-import UiButton, { ButtonSize } from "~/shared/ui/UiButton.vue";
 import UiModal from "~/shared/ui/UiModal.vue";
 import type { HeroGaugeLevels } from "../inventoryRules";
 import type { DrinkPotion, InventoryItem } from "../types";
@@ -15,6 +15,7 @@ import HeroInventoryView from "./HeroInventoryView.vue";
 defineProps<{
   heroId: string;
   hero: HeroSheet | null;
+  progress?: HeroProgress;
   drink: DrinkPotion;
   unconfirmedDrinks: InventoryItem[];
   gauges: HeroGaugeLevels | null;
@@ -51,9 +52,11 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
       <div v-show="!heroFooter" class="hero-inventory-modal__header-vitals">
         <Teleport :to="heroFooter ?? 'body'" :disabled="!heroFooter">
           <div class="hero-inventory-modal__vitals">
-            <p v-if="hero?.level != null" class="hero-inventory-modal__level">
-              Level {{ hero.level }}
-            </p>
+            <HeroXpBar v-if="hero" :progress="progress">
+              <template #level>
+                <span class="hero-inventory-modal__level">Level {{ hero.level }}</span>
+              </template>
+            </HeroXpBar>
             <slot name="gauges" />
           </div>
         </Teleport>
@@ -77,9 +80,6 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
         </template>
       </HeroInventoryView>
     </div>
-    <template #footer>
-      <UiButton :size="ButtonSize.SM" @click="emit('close')">Back to dungeon</UiButton>
-    </template>
   </UiModal>
 </template>
 
@@ -105,14 +105,8 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
 }
 
 .hero-inventory-modal__vitals {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-
-  :deep(.hero-gauges) {
-    flex: 1;
-    min-inline-size: 0;
-  }
+  display: grid;
+  gap: var(--space-2);
 }
 
 .hero-inventory-modal__level {
@@ -127,7 +121,7 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
   box-shadow: var(--frame-strong);
 
   .hero-inventory-modal__vitals {
-    display: grid;
+    gap: var(--space-3);
   }
 
   .hero-inventory-modal__level {

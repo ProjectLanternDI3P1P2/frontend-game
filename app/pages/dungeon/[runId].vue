@@ -18,7 +18,7 @@ import { SANDBOX_SEED } from "~/features/dungeon/seed";
 import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
 import { PLAY_PATH } from "~/features/player/lobbyClosure";
 import type { Direction, EnemyKindName, Position } from "~/features/dungeon/types";
-import type { HeroSheet } from "~/features/player/types";
+import type { HeroProgress, HeroSheet } from "~/features/player/types";
 import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
 import { PlayerHubClient, playerHubUrl } from "~/features/player/api/playerHub";
 import ChestLootModal from "~/features/reward/components/ChestLootModal.vue";
@@ -113,6 +113,10 @@ const ownHero = computed(() =>
 const loadedHeroSheet = ref<HeroSheet | null>(null);
 const heroSheet = computed(() =>
   loadedHeroSheet.value?.id === ownHero.value?.heroId ? loadedHeroSheet.value : null,
+);
+const hudProgress = ref<HeroProgress>();
+const inventoryProgress = computed(() =>
+  hudProgress.value?.heroId === ownHero.value?.heroId ? hudProgress.value : undefined,
 );
 /** What the gauges show, read the same way: the bag blocks a potion that would do nothing. */
 const ownGauges = computed(() => {
@@ -508,6 +512,7 @@ async function copyShareLink() {
             :hero-id="ownHero?.heroId"
             :hero-sheet="heroSheet"
             @selected="selectedHeroId = $event"
+            @progress="hudProgress = $event"
           />
           <HeroGauges
             v-if="ownHero"
@@ -633,6 +638,7 @@ async function copyShareLink() {
         v-if="inventoryOpen && ownHero"
         :hero-id="ownHero.heroId"
         :hero="heroSheet"
+        :progress="inventoryProgress"
         :drink="drinkPotion"
         :unconfirmed-drinks="unconfirmedDrinks"
         :gauges="ownGauges"
