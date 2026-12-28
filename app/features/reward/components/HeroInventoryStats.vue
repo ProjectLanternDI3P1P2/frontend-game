@@ -39,8 +39,9 @@ const detailsId = useId();
       <template #level>
         <span class="hero-inventory-stats__level">Level {{ hero.level }}</span>
         <NewGamePlusBadge :dungeon-level="hero.dungeonLevel" />
+      </template>
+      <template v-if="mobileCollapsible" #heading-action>
         <UiIconButton
-          v-if="mobileCollapsible"
           class="hero-inventory-stats__toggle"
           :label="expanded ? 'Hide hero stats' : 'Show hero stats'"
           :size="IconButtonSize.SM"
@@ -123,8 +124,31 @@ const detailsId = useId();
   }
 
   @container (width < 39rem) {
+    &--mobile-collapsible :deep(.hero-xp) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    &--mobile-collapsible :deep(.hero-xp__level) {
+      grid-area: 1 / 1;
+    }
+
     &--mobile-collapsible &__toggle {
-      display: inline-grid;
+      z-index: 1;
+      display: flex;
+      width: auto;
+      height: auto;
+      min-block-size: 2.25rem;
+      grid-area: 1 / 1 / 2 / -1;
+      align-self: stretch;
+      align-items: center;
+      justify-content: flex-end;
+      padding-inline: var(--space-1);
+
+      &:hover:not(:disabled) {
+        background-color: transparent;
+        color: var(--color-text-highlight);
+      }
     }
 
     &--mobile-collapsible &__level {
@@ -132,7 +156,13 @@ const detailsId = useId();
     }
 
     &--mobile-collapsible :deep(.hero-xp__points) {
+      grid-area: 1 / 2;
+      margin-inline-end: calc(16px + var(--space-3));
       font-size: var(--font-size-xs);
+    }
+
+    &--mobile-collapsible :deep(.hero-xp__bar) {
+      grid-area: 2 / 1 / 3 / -1;
     }
 
     &--mobile-collapsed &__details {

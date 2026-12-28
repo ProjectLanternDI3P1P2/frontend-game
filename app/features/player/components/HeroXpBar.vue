@@ -29,6 +29,7 @@ defineProps<{
         {{ progress.xpIntoLevel }} / {{ progress.xpForNextLevel }} XP
       </span>
     </template>
+    <slot name="heading-action" />
   </div>
 </template>
 
