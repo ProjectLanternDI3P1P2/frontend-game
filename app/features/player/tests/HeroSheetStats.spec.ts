@@ -3,16 +3,18 @@ import { computed, onMounted, ref, type Ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import HeroSheetPage from "~/pages/players/[playerId]/heroes/[heroId]/index.vue";
 import HeroRenameModal from "../components/HeroRenameModal.vue";
+import { clearHeroes } from "../composables/useHeroes";
 import type { HeroSheet } from "../types";
 
 const getHeroSheet = vi.fn();
+const listHeroes = vi.fn();
 const selectHero = vi.fn();
 const state = new Map<string, Ref<unknown>>();
 vi.mock("../api/playerApi", () => ({
   usePlayerApi: () => ({
     getHeroSheet,
     selectHero,
-    listHeroes: async () => [],
+    listHeroes,
     listHeroClasses: async () => [],
   }),
 }));
@@ -62,6 +64,8 @@ const identity = (page: Awaited<ReturnType<typeof showSheet>>) =>
 
 describe("Hero sheet stats", () => {
   beforeEach(() => {
+    clearHeroes();
+    listHeroes.mockResolvedValue([]);
     for (const [name, value] of Object.entries({
       computed,
       onMounted,
@@ -122,6 +126,7 @@ describe("Hero sheet stats", () => {
     expect(page.get("h1").text()).toBe("Maëlle");
     expect(getHeroSheet).toHaveBeenCalledTimes(2);
     expect(state.get("toasts")!.value).toMatchObject([{ title: "Hero renamed" }]);
-    expect(state.get("lantern.heroes.version")!.value).toBe(1);
+    // The header shows the same list: the rename reads it again.
+    expect(listHeroes).toHaveBeenCalledTimes(2);
   });
 });

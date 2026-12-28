@@ -70,6 +70,15 @@ describe("heroes", () => {
     );
   });
 
+  it("NO-US / shared state — shows in the header the hero chosen on the home page", () => {
+    cy.createHero({ select: true });
+    cy.createHero().then(({ name }) => {
+      cy.visitSignedIn("/home");
+      cy.get('[aria-label="Your heroes"]').contains("button", name).click();
+      cy.get(".selected-hero-xp__name").should("have.text", name);
+    });
+  });
+
   it("US-PLAYER-10 / CA1 — deletes a hero once its name is typed", () => {
     cy.createHero().then(({ id, name }) => {
       cy.visitSignedIn(`/players/me/heroes/${id}`);

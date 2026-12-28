@@ -14,7 +14,7 @@ import {
 import { useCombatSounds } from "~/features/combat/combatSounds";
 import { useCombat } from "~/features/combat/composables/useCombat";
 import { useMotionPreference } from "~/features/combat/composables/useMotionPreference";
-import { usePlayerApi } from "~/features/player/api/playerApi";
+import { useHeroes } from "~/features/player/composables/useHeroes";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
 import { onBeforeUnmount } from "vue";
@@ -28,6 +28,7 @@ useHead({ title: "Fight" });
 const route = useRoute();
 /** Null until Player answers: the only hero of a fight is then taken for the player's own. */
 const ownHeroIds = ref<string[] | null>(null);
+const { heroes, load: loadHeroes } = useHeroes();
 const combat = useCombat(
   String(route.params.fightId),
   (id) => ownHeroIds.value?.includes(id) ?? heroIds.value.length === 1,
@@ -88,7 +89,8 @@ watch(status, (value) => {
 
 async function loadOwners() {
   try {
-    ownHeroIds.value = (await usePlayerApi().listHeroes()).map((hero) => hero.id);
+    await loadHeroes();
+    ownHeroIds.value = heroes.value.map((hero) => hero.id);
   } catch {
     if (heroIds.value.length > 1)
       errorMessage.value = "Could not identify your hero. Reload to try again.";

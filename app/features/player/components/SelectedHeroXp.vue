@@ -1,12 +1,11 @@
 <script setup lang="ts">
 /**
- * Name, XP and inventory link of the hero selected in the roster, read again on each page
- * change and when the hero sheet renames or (de)selects a hero. Shows nothing without a
- * selected hero, or when one of the two requests fails.
+ * Name, XP and inventory link of the hero selected in the shared roster (`useHeroes`): a
+ * hero renamed or selected on any screen changes here too. Read again on each page change.
+ * Shows nothing without a selected hero, or when one of the two requests fails.
  */
-import { usePlayerApi } from "../api/playerApi";
+import { useHeroes } from "../composables/useHeroes";
 import { useHeroProgress } from "../composables/useHeroProgress";
-import type { HeroSummary } from "../types";
 import { findSelectedHeroId } from "../utils/selectedHero";
 import HeroXpBar from "./HeroXpBar.vue";
 
@@ -26,29 +25,44 @@ const emit = defineEmits<{
 }>();
 
 const route = useRoute();
-const heroesVersion = useState("lantern.heroes.version", () => 0);
-const playerApi = usePlayerApi();
+const { heroes, load } = useHeroes();
 const { progress, refresh, followCombat } = useHeroProgress();
-const hero = ref<HeroSummary>();
+/** False while a page change is being read, and when that read failed. */
+const ready = ref(false);
+const selectedId = computed(() => findSelectedHeroId(heroes.value));
+const hero = computed(() =>
+  ready.value ? heroes.value.find(({ id }) => id === selectedId.value) : undefined,
+);
 const xp = computed(() => hero.value && progress.value[hero.value.id]);
 
+async function show(id: string | null) {
+  emit("selected", id);
+  if (!id) return;
+  await (props.afterCombat ? followCombat(props.afterCombat, [id]) : refresh([id]));
+}
+
 watch(
-  [() => route.path, heroesVersion],
+  () => route.path,
   async (_current, _previous, onCleanup) => {
-    const request = new AbortController();
-    onCleanup(() => request.abort());
-    const heroes = await playerApi
-      .listHeroes(undefined, request.signal)
-      .catch(() => []);
-    if (request.signal.aborted) return;
-    const id = findSelectedHeroId(heroes);
-    hero.value = heroes.find((candidate) => candidate.id === id);
-    emit("selected", id);
-    if (!id) return;
-    await (props.afterCombat ? followCombat(props.afterCombat, [id]) : refresh([id]));
+    let left = false;
+    onCleanup(() => {
+      left = true;
+    });
+    const loaded = await load().then(
+      () => true,
+      () => false,
+    );
+    if (left) return;
+    ready.value = loaded;
+    await show(loaded ? selectedId.value : null);
   },
   { immediate: true },
 );
+
+// Another hero selected without leaving the page.
+watch(selectedId, (id) => {
+  if (ready.value) void show(id);
+});
 </script>
 
 <template>

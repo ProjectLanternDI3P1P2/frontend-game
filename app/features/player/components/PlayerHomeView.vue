@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import DungeonHall from "~/components/DungeonHall.vue";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
-import { usePlayerApi } from "../api/playerApi";
 import { PlayerHubClient, playerHubUrl } from "../api/playerHub";
+import { useHeroes } from "../composables/useHeroes";
 import { useQuickRun } from "../composables/useQuickRun";
 import { HERO_ROSTER_CAPACITY, type HeroSummary } from "../types";
 import { findSelectedHeroId } from "../utils/selectedHero";
@@ -12,9 +12,9 @@ import NewGamePlusBadge from "./NewGamePlusBadge.vue";
 
 const playerId = ref("me");
 const heroesPath = `/players/${playerId.value}/heroes`;
-const heroes = ref<HeroSummary[]>([]);
+const { heroes, load, select } = useHeroes();
 const equipped = useHeroEquipment(() => heroes.value.map(({ id }) => id));
-const shownId = ref<string | null>(null);
+const shownId = ref<string | null>(findSelectedHeroId(heroes.value));
 const loading = ref(true);
 const error = ref("");
 
@@ -37,7 +37,7 @@ async function loadHeroes() {
   loading.value = true;
   error.value = "";
   try {
-    heroes.value = await usePlayerApi().listHeroes(playerId.value);
+    await load();
     shownId.value = findSelectedHeroId(heroes.value);
   } catch (cause) {
     error.value =
@@ -53,8 +53,7 @@ async function choose(hero: HeroSummary) {
   quickRun.error.value = "";
   if (hero.isSelected || hero.isEngagedInActiveSession) return;
   try {
-    await usePlayerApi().selectHero(playerId.value, hero.id);
-    for (const other of heroes.value) other.isSelected = other.id === hero.id;
+    await select(hero.id);
   } catch (cause) {
     quickRun.error.value =
       cause instanceof Error ? cause.message : "Unable to select this hero.";

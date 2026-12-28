@@ -66,6 +66,11 @@ l'invalide et pourquoi ; le serveur reste l'autorité.
 - _Pourquoi pas de cache sur l'inventaire ?_ Montrer une quantité fausse provoque de mauvaises
   commandes ; la relecture est peu coûteuse.
 - _Le cache des étages est-il borné ?_ Non, mais un donjon a quatre étages.
+- _Qui possède la liste des héros ?_ Player. `useHeroes` en garde une seule copie par onglet, lue
+  une fois par page. Avant, chaque écran avait la sienne : choisir un héros sur l'accueil laissait
+  l'ancien dans l'en-tête.
+- _Pourquoi pas Pinia ?_ Une seule ressource est partagée par beaucoup de vues et ses règles
+  tiennent dans un composable. À revoir si plusieurs ressources ont besoin des mêmes règles.
 - _Comment prouvez-vous la fraîcheur ?_ Les tests de `useHeroInventory` couvrent la relecture et
   l'état périmé ; ce n'est pas encore une métrique de production.
 

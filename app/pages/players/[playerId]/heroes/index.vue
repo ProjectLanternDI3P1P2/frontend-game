@@ -4,11 +4,11 @@ import { GatewayError } from "~/shared/utils/gateway";
 import HeroCollectionCard from "~/features/player/components/HeroCollectionCard.vue";
 import HeroCreateTile from "~/features/player/components/HeroCreateTile.vue";
 import HeroPortraitPlaceholder from "~/features/player/components/HeroPortraitPlaceholder.vue";
-import { usePlayerApi } from "~/features/player/api/playerApi";
+import { useHeroes } from "~/features/player/composables/useHeroes";
 import { useHeroEquipment } from "~/features/reward/composables/useHeroEquipment";
 import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
 import { findSelectedHeroId } from "~/features/player/utils/selectedHero";
-import { HERO_ROSTER_CAPACITY, type HeroSummary } from "~/features/player/types";
+import { HERO_ROSTER_CAPACITY } from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
 
@@ -22,9 +22,9 @@ const EMPTY_STATE_PORTRAITS = [
 
 const route = useRoute();
 const playerId = computed(() => String(route.params.playerId));
-const heroes = ref<HeroSummary[]>([]);
+const { heroes, load: loadHeroes } = useHeroes();
 const equipped = useHeroEquipment(() => heroes.value.map(({ id }) => id));
-const selectedId = ref<string | null>(null);
+const selectedId = computed(() => findSelectedHeroId(heroes.value));
 const { progress, refresh: refreshProgress } = useHeroProgress();
 const loading = ref(true);
 const error = ref("");
@@ -39,8 +39,7 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    heroes.value = await usePlayerApi().listHeroes(playerId.value);
-    selectedId.value = findSelectedHeroId(heroes.value);
+    await loadHeroes();
     void refreshProgress(heroes.value.map((hero) => hero.id));
   } catch (cause) {
     error.value =

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
-import { usePlayerApi } from "~/features/player/api/playerApi";
 import {
   PlayerHubClient,
   PlayerHubError,
@@ -12,6 +11,7 @@ import EquippedHero from "~/features/reward/components/EquippedHero.vue";
 import { useHeroEquipment } from "~/features/reward/composables/useHeroEquipment";
 import HeroSelectionModal from "~/features/player/components/HeroSelectionModal.vue";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
+import { useHeroes } from "~/features/player/composables/useHeroes";
 import { useActiveSessionResume } from "~/features/player/composables/useActiveSessionResume";
 import type { HeroSummary } from "~/features/player/types";
 import { formatSeed, missingSeedCharacters, seedError } from "~/features/dungeon/seed";
@@ -24,8 +24,8 @@ const route = useRoute();
 const router = useRouter();
 const config = useRuntimeConfig();
 const playerId = computed(() => String(route.params.playerId || "me"));
-const heroes = ref<HeroSummary[]>([]);
-const selectedId = ref<string | null>(null);
+const { heroes, load: loadHeroes, select } = useHeroes();
+const selectedId = computed(() => findSelectedHeroId(heroes.value));
 const loading = ref(true);
 const creating = ref(false);
 const joining = ref(false);
@@ -76,8 +76,7 @@ function typeReplaySeed(event: Event): void {
 async function load(): Promise<void> {
   loading.value = true;
   try {
-    heroes.value = await usePlayerApi().listHeroes(playerId.value);
-    selectedId.value = findSelectedHeroId(heroes.value);
+    await loadHeroes();
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : "Unable to load heroes.";
   } finally {
@@ -146,8 +145,7 @@ async function selectHero(hero: HeroSummary): Promise<void> {
   selectingHero.value = true;
   error.value = "";
   try {
-    await usePlayerApi().selectHero(playerId.value, hero.id);
-    selectedId.value = hero.id;
+    await select(hero.id);
     heroPickerOpen.value = false;
   } catch (cause) {
     error.value =

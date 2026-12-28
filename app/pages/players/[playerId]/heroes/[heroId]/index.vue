@@ -4,6 +4,7 @@ import { NoticeTone } from "~/shared/ui/UiNotice.vue";
 import { useToast } from "~/shared/composables/useToast";
 import { GatewayError } from "~/shared/utils/gateway";
 import { usePlayerApi } from "~/features/player/api/playerApi";
+import { useHeroes } from "~/features/player/composables/useHeroes";
 import HeroEquipmentPreview from "~/features/reward/components/HeroEquipmentPreview.vue";
 import DungeonHall from "~/components/DungeonHall.vue";
 import EquippedHero from "~/features/reward/components/EquippedHero.vue";
@@ -16,12 +17,7 @@ import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import { useHeroDeletion } from "~/features/player/composables/useHeroDeletion";
 import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
-import type {
-  HeroAbility,
-  HeroClassOption,
-  HeroSheet,
-  HeroSummary,
-} from "~/features/player/types";
+import type { HeroAbility, HeroClassOption, HeroSheet } from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
 
@@ -32,8 +28,15 @@ const heroesPath = computed(
   () => "/players/" + encodeURIComponent(playerId.value) + "/heroes",
 );
 const hero = ref<HeroSheet | null>(null);
-const heroSummary = ref<HeroSummary | null>(null);
-const heroCount = ref(0);
+const {
+  heroes,
+  load: loadHeroes,
+  refresh: refreshHeroes,
+  select,
+  deselect,
+} = useHeroes();
+const heroSummary = computed(() => heroes.value.find(({ id }) => id === heroId.value));
+const heroCount = computed(() => heroes.value.length);
 const equipped = ref<InventoryItem[]>();
 const heroClass = ref<HeroClassOption | null>(null);
 const loading = ref(true);
@@ -41,8 +44,6 @@ const updatingSelection = ref(false);
 const renameOpen = ref(false);
 const error = ref("");
 const { success } = useToast();
-/** Tells the site header to read the roster again. */
-const heroesVersion = useState("lantern.heroes.version", () => 0);
 const { progress, refresh: refreshProgress } = useHeroProgress();
 
 const isSelected = computed(() => heroSummary.value?.isSelected ?? false);
@@ -76,25 +77,25 @@ const selectionActionLabel = computed(() =>
   isSelected.value ? "Deselect this hero" : "Select this hero",
 );
 
-async function refreshHero() {
-  const [loadedHero, heroes, heroClasses] = await Promise.all([
+async function readHero(readRoster: () => Promise<void>) {
+  const [loadedHero, heroClasses] = await Promise.all([
     usePlayerApi().getHeroSheet(playerId.value, heroId.value),
-    usePlayerApi().listHeroes(playerId.value),
     usePlayerApi().listHeroClasses(),
+    readRoster(),
   ]);
   hero.value = loadedHero;
-  heroSummary.value = heroes.find((item) => item.id === loadedHero.id) ?? null;
-  heroCount.value = heroes.length;
   heroClass.value =
     heroClasses.find((item) => item.code === loadedHero.classCode) ?? null;
 }
+
+const refreshHero = () => readHero(refreshHeroes);
 
 async function load() {
   loading.value = true;
   error.value = "";
   void refreshProgress([heroId.value]);
   try {
-    await refreshHero();
+    await readHero(loadHeroes);
   } catch (cause) {
     error.value =
       cause instanceof GatewayError ? cause.message : "Unable to load this hero.";
@@ -110,18 +111,18 @@ async function toggleSelection() {
   error.value = "";
   try {
     if (isSelected.value) {
-      await usePlayerApi().deselectHero(playerId.value, hero.value.id);
+      await deselect(hero.value.id);
       success(hero.value.name + " is no longer selected.", {
         title: "Hero deselected",
       });
     } else {
-      await usePlayerApi().selectHero(playerId.value, hero.value.id);
+      await select(hero.value.id);
       success(hero.value.name + " is ready for your next game.", {
         title: "Hero selected",
       });
     }
-    heroesVersion.value++;
-    await refreshHero();
+    // Joins the read that confirms the selection.
+    await readHero(loadHeroes);
   } catch (cause) {
     error.value =
       cause instanceof GatewayError
@@ -134,7 +135,6 @@ async function toggleSelection() {
 
 async function onRenamed(name: string) {
   error.value = "";
-  heroesVersion.value++;
   success("Your hero is now called " + name + ".", { title: "Hero renamed" });
   try {
     await refreshHero();
