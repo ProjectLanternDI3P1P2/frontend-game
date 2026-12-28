@@ -4,6 +4,7 @@
  * scrolling bag, in the header on compact screens and beneath the hero on desktop.
  */
 import { onBeforeUnmount, onMounted, ref } from "vue";
+import HeroCombatStats from "~/features/player/components/HeroCombatStats.vue";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import type { HeroProgress, HeroSheet } from "~/features/player/types";
 import { useDialogFocus } from "~/shared/composables/useDialogFocus";
@@ -25,7 +26,17 @@ const emit = defineEmits<{ close: []; equipmentChanged: [] }>();
 const content = ref<HTMLElement | null>(null);
 const heroFooter = ref<HTMLElement | null>(null);
 const wideInventory = ref(false);
+const equipped = ref<InventoryItem[]>();
+const weaponBaseDamage = ref<number>();
 useDialogFocus(content);
+
+function onEquipmentRead(
+  items: InventoryItem[] | undefined,
+  damage: number | undefined,
+) {
+  equipped.value = items;
+  weaponBaseDamage.value = damage;
+}
 
 let desktop: MediaQueryList | undefined;
 function updateLayout() {
@@ -46,6 +57,7 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
     title="Inventory"
     :scroll-body="false"
     dialog-class="hero-inventory-dialog"
+    body-class="hero-inventory-dialog-body"
     @close="emit('close')"
   >
     <template #header>
@@ -58,6 +70,13 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
               </template>
             </HeroXpBar>
             <slot name="gauges" />
+            <HeroCombatStats
+              v-if="hero"
+              class="hero-inventory-modal__stats"
+              :hero="hero"
+              :equipped="equipped"
+              :weapon-base-damage="weaponBaseDamage"
+            />
           </div>
         </Teleport>
       </div>
@@ -70,6 +89,7 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
         :unconfirmed-drinks="unconfirmedDrinks"
         :gauges="gauges"
         @equipment-changed="emit('equipmentChanged')"
+        @equipment-read="onEquipmentRead"
       >
         <template #hero-footer>
           <div
@@ -115,6 +135,11 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
   white-space: nowrap;
 }
 
+.hero-inventory-modal__stats {
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+}
+
 .hero-inventory-modal__hero-footer {
   padding: var(--space-3);
   background: var(--color-surface-raised);
@@ -126,6 +151,32 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
 
   .hero-inventory-modal__level {
     font-size: var(--font-size-lg);
+  }
+}
+
+@media (max-width: 480px), (max-height: 400px) {
+  :global(.hero-inventory-dialog .hero-inventory-dialog-body) {
+    padding-block: var(--space-2);
+  }
+}
+
+@media (min-width: 40rem) and (max-height: 400px) {
+  .hero-inventory-modal__header-vitals {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .hero-inventory-modal__vitals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+
+    :deep(.hero-gauges) {
+      grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+    }
+  }
+
+  .hero-inventory-modal__stats {
+    grid-column: 1 / -1;
   }
 }
 

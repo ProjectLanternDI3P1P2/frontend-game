@@ -73,6 +73,8 @@ beforeEach(() => {
     level: 7,
     maximumHealth: 99,
     maximumMana: 24,
+    attack: 20,
+    speed: 10,
   });
   movementBlocked.value = false;
   run.value = {
@@ -231,7 +233,7 @@ describe("The bag in the dungeon", () => {
     page.unmount();
   });
 
-  it("uses the shared jewelry comparison and slot picker inside the inventory dialog", async () => {
+  it("updates the combat stats after equipping a ring through the slot picker", async () => {
     const first = { id: "jewelry-1", name: "JEWELRY_1" };
     const second = { id: "jewelry-2", name: "JEWELRY_2" };
     const ring = {
@@ -244,14 +246,46 @@ describe("The bag in the dungeon", () => {
       stats: [{ stat: "ATTACK", type: "FLAT", value: 4 }],
       compatibleSlots: [first, second],
     };
-    getInventory.mockResolvedValue({
+    const sword = {
+      ...ring,
+      id: "sword",
+      name: "Iron Sword",
+      type: "SWORD",
+      isEquipped: true,
+      equippedSlots: [{ id: "hand", name: "RIGHT_HAND" }],
+      compatibleSlots: [],
+      stats: [
+        { stat: "ATTACK", type: "FLAT", value: 2 },
+        { stat: "DEFENSE", type: "FLAT", value: 5 },
+        { stat: "SPEED", type: "FLAT", value: -2 },
+      ],
+    };
+    const inventory = {
       heroId: "lyra",
-      items: [ring],
+      items: [sword, ring],
       consumables: [potion],
+      activeWeaponBaseDamage: 8,
+    };
+    getInventory.mockResolvedValueOnce(inventory).mockResolvedValue({
+      ...inventory,
+      items: [sword, { ...ring, isEquipped: true, equippedSlots: [second] }],
     });
     const { page, board } = await startDungeon();
     await board.trigger("keydown", { code: "KeyI" });
     await flushPromises();
+    const stats = bag()!.querySelector(".hero-combat-stats")!;
+    expect(stats.previousElementSibling!.classList.contains("hero-gauges")).toBe(true);
+    const values = () =>
+      [...stats.querySelectorAll(".hero-stat-value > span:first-child")].map(
+        (value) => value.textContent,
+      );
+    expect(values()).toEqual(["30", "5", "8"]);
+    expect(
+      stats.querySelector('[title="Weapon damage from Iron Sword"]')!.classList,
+    ).toContain("hero-stat-value__bonus");
+    expect(stats.querySelector(".hero-stat-value__penalty")!.textContent).toContain(
+      "− 2",
+    );
     const tile = selectBagItem("Silver ring");
     await nextTick();
 
@@ -282,6 +316,8 @@ describe("The bag in the dungeon", () => {
     await flushPromises();
 
     expect(equipItem).toHaveBeenCalledExactlyOnceWith("lyra", "ring", second.id);
+    expect(values()).toEqual(["34", "5", "8"]);
+    expect(getInventory).toHaveBeenCalledTimes(2);
     expect(bag()!.querySelector('[aria-label="Choose a jewelry slot"]')).toBeNull();
     expect(bag()!.querySelector("header")!.textContent).toContain("HP 57 / 99");
     page.unmount();

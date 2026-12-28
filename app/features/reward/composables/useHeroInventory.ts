@@ -8,6 +8,7 @@
  *   others, so a double click cannot submit twice.
  */
 import {
+  computed,
   getCurrentInstance,
   onBeforeUnmount,
   onMounted,
@@ -39,6 +40,19 @@ export function useHeroInventory(
 
   const status = ref<InventoryLoadStatus>(InventoryLoadStatus.LOADING);
   const inventory = ref<HeroInventory | null>(null);
+  const equipped = computed(() => {
+    if (
+      status.value !== InventoryLoadStatus.READY &&
+      status.value !== InventoryLoadStatus.EMPTY
+    )
+      return;
+    return inventory.value?.items.filter((item) => item.isEquipped) ?? [];
+  });
+  const weaponBaseDamage = computed(() => {
+    const items = equipped.value;
+    if (!items) return;
+    return items.length ? inventory.value?.activeWeaponBaseDamage : 0;
+  });
   const errorMessage = ref("");
   const stale = ref(false);
   const pendingItemId = ref<string | null>(null);
@@ -143,6 +157,8 @@ export function useHeroInventory(
     status,
     stale,
     inventory,
+    equipped,
+    weaponBaseDamage,
     errorMessage,
     pendingItemId,
     feedback,

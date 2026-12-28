@@ -40,12 +40,20 @@ const props = defineProps<{
   gauges?: HeroGaugeLevels | null;
 }>();
 
-const emit = defineEmits<{ equipmentChanged: [] }>();
+const emit = defineEmits<{
+  equipmentChanged: [];
+  equipmentRead: [
+    items: InventoryItem[] | undefined,
+    weaponBaseDamage: number | undefined,
+  ];
+}>();
 
 const {
   status,
   stale,
   inventory,
+  equipped: equippedItems,
+  weaponBaseDamage,
   errorMessage,
   pendingItemId,
   feedback,
@@ -68,17 +76,16 @@ const isEmpty = computed(
     (status.value === InventoryLoadStatus.READY && allItems.value.length === 0),
 );
 
-const equipped = computed(() => items.value.filter((item) => item.isEquipped));
+const equipped = computed(() => equippedItems.value ?? []);
+watch([equippedItems, weaponBaseDamage], ([items, damage]) => {
+  emit("equipmentRead", items, damage);
+});
 watch(
   () =>
-    status.value === InventoryLoadStatus.READY
-      ? equipped.value
-          .map(({ id }) => id)
-          .sort((first, second) => first.localeCompare(second))
-          .join(",")
-      : status.value === InventoryLoadStatus.EMPTY
-        ? ""
-        : undefined,
+    equippedItems.value
+      ?.map(({ id }) => id)
+      .sort((first, second) => first.localeCompare(second))
+      .join(","),
   (current, previous) => {
     if (current !== undefined && previous !== undefined && current !== previous) {
       emit("equipmentChanged");
@@ -375,12 +382,7 @@ function quickDrink(item: InventoryItem) {
               fit
               :class-code="hero?.classCode"
               :appearance="hero?.appearance"
-              :equipped="
-                status === InventoryLoadStatus.READY ||
-                status === InventoryLoadStatus.EMPTY
-                  ? equipped
-                  : undefined
-              "
+              :equipped="equippedItems"
               :label="`${hero?.name ?? 'The hero'}, wearing the equipment below`"
             >
               <HeroEffect v-if="effectKey" :key="effectKey" />

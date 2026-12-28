@@ -11,13 +11,12 @@ import HeroEquipmentPreview from "~/features/reward/components/HeroEquipmentPrev
 import DungeonHall from "~/components/DungeonHall.vue";
 import EquippedHero from "~/features/reward/components/EquippedHero.vue";
 import ItemIcon from "~/features/reward/components/ItemIcon.vue";
-import { equipmentStatBreakdown } from "~/features/reward/inventoryRules";
 import { ATTRIBUTE_ICONS } from "~/features/reward/itemLooks";
 import type { InventoryItem } from "~/features/reward/types";
 import HeroDeletionModal from "~/features/player/components/HeroDeletionModal.vue";
 import HeroPortraitHeading from "~/features/player/components/HeroPortraitHeading.vue";
 import HeroRenameModal from "~/features/player/components/HeroRenameModal.vue";
-import HeroStatValue from "~/features/player/components/HeroStatValue.vue";
+import HeroCombatStats from "~/features/player/components/HeroCombatStats.vue";
 import HeroVitalGauges from "~/features/player/components/HeroVitalGauges.vue";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
@@ -47,22 +46,6 @@ const error = ref("");
 const { success } = useToast();
 const { progress, refresh: refreshProgress } = useHeroProgress();
 const heroProgress = computed(() => hero.value && progress.value[hero.value.id]);
-const equippedStats = computed(() => {
-  const items = equipped.value;
-  if (!items || items.some((item) => item.stats == null)) return;
-  const attack = hero.value?.attack;
-  const speed = hero.value?.speed;
-  const weapon = weaponBaseDamage.value;
-  return {
-    attack:
-      attack === undefined || weapon === undefined
-        ? undefined
-        : equipmentStatBreakdown(attack, "ATTACK", items, weapon),
-    defense: equipmentStatBreakdown(0, "DEFENSE", items),
-    speed:
-      speed === undefined ? undefined : equipmentStatBreakdown(speed, "SPEED", items),
-  };
-});
 
 function onEquipmentRead(
   items: InventoryItem[] | undefined,
@@ -216,32 +199,17 @@ onMounted(load);
             :maximum-health="hero.maximumHealth"
             :maximum-mana="hero.maximumMana"
           />
-          <dl>
-            <div v-if="hero.attack !== undefined">
-              <dt>
-                {{ equippedStats?.attack === undefined ? "Base attack" : "Attack" }}
-              </dt>
-              <dd>
-                <HeroStatValue :stat="equippedStats?.attack" :fallback="hero.attack" />
-              </dd>
-            </div>
-            <div>
-              <dt>Defense</dt>
-              <dd>
-                <HeroStatValue :stat="equippedStats?.defense" fallback="Unavailable" />
-              </dd>
-            </div>
-            <div v-if="hero.speed !== undefined">
-              <dt>{{ equippedStats ? "Speed" : "Base speed" }}</dt>
-              <dd>
-                <HeroStatValue :stat="equippedStats?.speed" :fallback="hero.speed" />
-              </dd>
-            </div>
+          <HeroCombatStats
+            class="hero-detail__stats"
+            :hero="hero"
+            :equipped="equipped"
+            :weapon-base-damage="weaponBaseDamage"
+          >
             <div>
               <dt>Created</dt>
               <dd>{{ formattedCreatedAt }}</dd>
             </div>
-          </dl>
+          </HeroCombatStats>
           <UiButton
             class="hero-detail__delete"
             :size="ButtonSize.SM"
@@ -343,20 +311,8 @@ onMounted(load);
     padding-block-end: clamp(0rem, 2dvh, 2rem);
   }
 
-  &__identity dl {
-    display: grid;
-    gap: var(--space-1);
+  &__stats {
     margin-block: var(--space-2);
-
-    div {
-      display: flex;
-      justify-content: space-between;
-      gap: var(--space-3);
-    }
-  }
-
-  &__identity dd {
-    text-align: end;
   }
 
   dt {

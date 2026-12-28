@@ -11,26 +11,22 @@ const props = defineProps<{ heroId: string }>();
 const emit = defineEmits<{
   equipped: [items: InventoryItem[] | undefined, weaponBaseDamage: number | undefined];
 }>();
-const { inventory, status, errorMessage, retry } = useHeroInventory(() => props.heroId);
-const equipped = computed(
-  () => inventory.value?.items.filter((item) => item.isEquipped) ?? [],
+const { equipped, weaponBaseDamage, status, errorMessage, retry } = useHeroInventory(
+  () => props.heroId,
 );
 const slots = computed(() => {
-  const known = equipmentSlots(equipped.value);
+  const items = equipped.value ?? [];
+  const known = equipmentSlots(items);
   const shown = new Set(known.map(({ item }) => item?.id));
   return [
     ...known,
-    ...equipped.value
+    ...items
       .filter(({ id }) => !shown.has(id))
       .map((item) => ({ key: `unknown-${item.id}`, label: "Slot unknown", item })),
   ];
 });
-watch([status, equipped], ([state, items]) => {
-  if (state === InventoryLoadStatus.READY || state === InventoryLoadStatus.EMPTY) {
-    emit("equipped", items, items.length ? inventory.value?.activeWeaponBaseDamage : 0);
-  } else {
-    emit("equipped", undefined, undefined);
-  }
+watch([equipped, weaponBaseDamage], ([items, damage]) => {
+  emit("equipped", items, damage);
 });
 </script>
 
