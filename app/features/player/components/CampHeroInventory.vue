@@ -5,6 +5,7 @@ import HeroInventoryView from "~/features/reward/components/HeroInventoryView.vu
 import { usePlayerApi } from "../api/playerApi";
 import { useHeroProgress } from "../composables/useHeroProgress";
 import type { HeroSheet, HeroSummary } from "../types";
+import CampScenery from "./CampScenery.vue";
 
 const props = defineProps<{ hero: HeroSummary }>();
 const sheet = shallowRef<HeroSheet>();
@@ -30,6 +31,7 @@ watch(
 
 <template>
   <HeroInventoryView :hero-id="hero.id" :hero="hero">
+    <template #portrait-scenery><CampScenery view="portrait" /></template>
     <template #stats="{ equipped, weaponBaseDamage }">
       <HeroInventoryStats
         v-model:expanded="statsExpanded"

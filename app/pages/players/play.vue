@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ActiveSessionNotice from "~/features/player/components/ActiveSessionNotice.vue";
 import CampHeroInventory from "~/features/player/components/CampHeroInventory.vue";
+import CampScenery from "~/features/player/components/CampScenery.vue";
 import HeroPortraitPlaceholder from "~/features/player/components/HeroPortraitPlaceholder.vue";
 import HeroSheetView from "~/features/player/components/HeroSheetView.vue";
 import PlayCodeForm from "~/features/player/components/PlayCodeForm.vue";
@@ -14,7 +15,7 @@ import { useHeroEquipment } from "~/features/reward/composables/useHeroEquipment
 import { useToast } from "~/shared/composables/useToast";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
 
-definePageMeta({ layout: "default", alias: ["/", "/home"] });
+definePageMeta({ layout: "default", fullBleed: true, alias: ["/", "/home"] });
 useHead({ title: "Camp" });
 
 const route = useRoute();
@@ -118,9 +119,10 @@ function onHeroRenamed(id: string, name: string) {
 
 <template>
   <div
-    class="camp"
+    class="camp layout-container"
     :class="{ 'camp--inventory': tab === 'inventory' && !codeAction && viewedHero }"
   >
+    <CampScenery class="camp__scenery" view="room" />
     <h1 class="visually-hidden">Camp</h1>
     <p v-if="loading" aria-live="polite">Loading your heroes…</p>
     <div v-else-if="loadError" class="camp__notice" role="alert">
@@ -261,7 +263,12 @@ function onHeroRenamed(id: string, name: string) {
           <p v-if="message" class="camp__notice" role="alert">{{ message }}</p>
         </div>
         <div class="camp__departure-bar">
-          <h2 id="camp-departure-title">Dungeon departure</h2>
+          <div class="camp__departure-intro">
+            <div class="camp__passage">
+              <CampScenery view="passage" />
+            </div>
+            <h2 id="camp-departure-title">Dungeon departure</h2>
+          </div>
           <div class="camp__actions">
             <UiButton
               v-if="viewedHero?.activeSession"
@@ -326,12 +333,21 @@ function onHeroRenamed(id: string, name: string) {
 
 <style scoped lang="scss">
 .camp {
+  position: relative;
   display: flex;
   min-block-size: 0;
   min-inline-size: 0;
   flex-direction: column;
+  isolation: isolate;
   gap: clamp(var(--space-2), 1.6dvh, var(--space-4));
-  padding: var(--pixel);
+  padding-block: clamp(var(--space-2), 2dvh, var(--space-5));
+
+  & > &__scenery {
+    z-index: -1;
+    inset-inline: 50% auto;
+    inline-size: 100vw;
+    translate: -50% 0;
+  }
 
   h2 {
     font-size: var(--font-size-xl);
@@ -361,7 +377,7 @@ function onHeroRenamed(id: string, name: string) {
     display: grid;
     gap: var(--space-3);
     padding: var(--space-4);
-    background: var(--color-surface-raised);
+    background: color-mix(in srgb, var(--color-surface-raised) 94%, transparent);
     box-shadow: var(--frame-strong);
   }
 
@@ -462,6 +478,8 @@ function onHeroRenamed(id: string, name: string) {
     min-block-size: 0;
     grid-template-rows: auto minmax(0, 1fr);
     gap: var(--space-2);
+    background: color-mix(in srgb, var(--color-surface-base) 85%, transparent);
+    box-shadow: var(--frame-subtle);
   }
 
   &__hero-view {
@@ -484,6 +502,7 @@ function onHeroRenamed(id: string, name: string) {
     flex-wrap: wrap;
     gap: var(--space-2);
     border-bottom: 1px solid var(--color-border-accent);
+    background: var(--color-surface-raised);
   }
 
   &__tabs a {
@@ -503,6 +522,9 @@ function onHeroRenamed(id: string, name: string) {
     flex: none;
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
+    background:
+      linear-gradient(90deg, rgb(71 38 29 / 62%), transparent 58%),
+      var(--color-surface-raised);
   }
 
   &__departure-bar,
@@ -514,6 +536,24 @@ function onHeroRenamed(id: string, name: string) {
   }
   &__departure-bar {
     justify-content: space-between;
+  }
+
+  &__departure-intro {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  &__passage {
+    position: relative;
+    display: none;
+    inline-size: 7rem;
+    block-size: 4.25rem;
+    box-shadow: var(--frame-subtle);
+
+    @media (min-width: 64rem) and (min-height: 42rem) {
+      display: block;
+    }
   }
 
   &__action-short {
@@ -545,6 +585,10 @@ function onHeroRenamed(id: string, name: string) {
   }
 
   @media (max-width: 41rem) {
+    &__departure-intro {
+      display: contents;
+    }
+
     &__roster h2 {
       font-size: 1.125rem;
     }

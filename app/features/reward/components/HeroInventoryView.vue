@@ -392,7 +392,11 @@ function quickDrink(item: InventoryItem) {
     >
       <div class="hero-inventory__hero-column">
         <section class="hero-inventory__hero" aria-label="Worn equipment">
-          <DungeonHall class="hero-inventory__hall" torches>
+          <DungeonHall
+            class="hero-inventory__hall"
+            :torches="!$slots['portrait-scenery']"
+          >
+            <slot name="portrait-scenery" />
             <slot name="portrait-heading">
               <HeroPortraitHeading v-if="hero" :name="hero.name" />
             </slot>

@@ -13,6 +13,7 @@ import EquippedHero from "~/features/reward/components/EquippedHero.vue";
 import ItemIcon from "~/features/reward/components/ItemIcon.vue";
 import { ATTRIBUTE_ICONS } from "~/features/reward/itemLooks";
 import type { InventoryItem } from "~/features/reward/types";
+import CampScenery from "~/features/player/components/CampScenery.vue";
 import HeroDeletionModal from "~/features/player/components/HeroDeletionModal.vue";
 import HeroPortraitHeading from "~/features/player/components/HeroPortraitHeading.vue";
 import HeroRenameModal from "~/features/player/components/HeroRenameModal.vue";
@@ -172,7 +173,8 @@ onMounted(load);
     <template v-else-if="hero">
       <div class="hero-detail__grid">
         <aside class="hero-detail__identity">
-          <DungeonHall class="hero-detail__portrait" torches>
+          <DungeonHall class="hero-detail__portrait">
+            <CampScenery view="portrait" />
             <HeroPortraitHeading :name="hero.name">
               <UiIconButton
                 ref="renameButton"
