@@ -1,14 +1,24 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import LobbyPage from "~/pages/players/[playerId]/play/lobbies/[sessionId]/index.vue";
 import UiButton from "~/shared/ui/UiButton.vue";
 import { PlayerCommandRejectedError, PlayerHubClient } from "../api/playerHub";
-import type { GameSessionSnapshot } from "../types";
+import HeroSelectionModal from "../components/HeroSelectionModal.vue";
+import type { GameSessionSnapshot, HeroSummary } from "../types";
 
-vi.mock("../api/playerApi", () => ({
-  usePlayerApi: () => ({ listHeroes: async () => [{ id: "hero" }] }),
+const { listHeroes, selectHero } = vi.hoisted(() => ({
+  listHeroes: vi.fn(),
+  selectHero: vi.fn(),
 }));
+vi.mock("../api/playerApi", () => ({
+  usePlayerApi: () => ({ listHeroes, selectHero }),
+}));
+
+beforeEach(() => {
+  listHeroes.mockReset().mockResolvedValue([{ id: "hero" }]);
+  selectHero.mockReset().mockResolvedValue(undefined);
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -147,6 +157,83 @@ describe("Lobby page", () => {
       expect.objectContaining({ ready: false }),
     );
     expect(status()).toBe("Not ready");
+    page.unmount();
+  });
+
+  it("releases the previous hero in the picker while preserving engagements in other sessions", async () => {
+    const activeSession = { id: "session", state: "Lobby" } as const;
+    const current: HeroSummary = {
+      id: "hero",
+      name: "Rune",
+      classCode: "mage",
+      level: 1,
+      maximumHealth: 20,
+      isSelected: true,
+      isEngagedInActiveSession: true,
+      activeSession,
+    };
+    const replacement: HeroSummary = {
+      ...current,
+      id: "replacement",
+      name: "Aldric",
+      isSelected: false,
+      isEngagedInActiveSession: false,
+      activeSession: null,
+    };
+    const elsewhere = {
+      ...current,
+      id: "elsewhere",
+      isSelected: false,
+      activeSession: { ...activeSession, id: "other-session" },
+    };
+    listHeroes.mockResolvedValue([current, replacement, elsewhere]);
+    const lobby: GameSessionSnapshot = {
+      sessionId: activeSession.id,
+      state: activeSession.state,
+      creatorPlayerId: "player",
+      ownerPlayerId: "player",
+      mode: "Party",
+      members: [{ ...current, isOwner: true }],
+      dungeonRunId: null,
+      dungeonSeed: null,
+      failureReason: null,
+      createdAt: "2026-12-28T15:00:00Z",
+      startedAt: null,
+      lastActiveAt: null,
+      endedAt: null,
+      alreadyExists: false,
+    };
+    const changed = { ...lobby, members: [{ ...replacement, isOwner: true }] };
+    vi.spyOn(PlayerHubClient.prototype, "getSessionSnapshot")
+      .mockResolvedValue(changed)
+      .mockResolvedValueOnce(lobby);
+    const changeSessionHero = vi
+      .spyOn(PlayerHubClient.prototype, "changeSessionHero")
+      .mockResolvedValueOnce(changed)
+      .mockResolvedValueOnce(lobby);
+
+    const { page } = renderLobby();
+    await flushPromises();
+    const picker = page.getComponent(HeroSelectionModal);
+    picker.vm.$emit("select", replacement);
+    await flushPromises();
+
+    const [released, inLobby, other] = picker.props("heroes");
+    expect(released).toMatchObject({
+      activeSession: null,
+      isEngagedInActiveSession: false,
+    });
+    expect(inLobby).toMatchObject({ activeSession, isEngagedInActiveSession: true });
+    expect(other).toEqual(elsewhere);
+    expect(picker.props("selectedHeroId")).toBe(replacement.id);
+    expect(selectHero).toHaveBeenLastCalledWith("player", replacement.id);
+
+    picker.vm.$emit("select", released!);
+    await flushPromises();
+    expect(changeSessionHero).toHaveBeenLastCalledWith(
+      expect.objectContaining({ heroId: current.id }),
+    );
+    expect(picker.props("selectedHeroId")).toBe(current.id);
     page.unmount();
   });
 

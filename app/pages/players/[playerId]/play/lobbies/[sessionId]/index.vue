@@ -48,6 +48,21 @@ const selectingHero = ref(false);
 const heroPickerOpen = ref(false);
 const error = ref("");
 const heroes = ref<HeroSummary[]>([]);
+const heroChoices = computed(() => {
+  const lobby = session.value;
+  if (lobby?.state !== "Lobby") return heroes.value;
+
+  const activeSession = { id: lobby.sessionId, state: lobby.state };
+  return heroes.value.map((hero) => {
+    if (lobby.members.some((member) => member.id === hero.id)) {
+      return { ...hero, activeSession, isEngagedInActiveSession: true };
+    }
+    if (hero.activeSession?.id === lobby.sessionId) {
+      return { ...hero, activeSession: null, isEngagedInActiveSession: false };
+    }
+    return hero;
+  });
+});
 const me = computed(
   () =>
     session.value?.members.find((member) =>
@@ -266,8 +281,8 @@ async function changeHero(hero: HeroSummary): Promise<void> {
       sessionId: session.value.sessionId,
       heroId: hero.id,
     });
-    await usePlayerApi().selectHero(playerId.value, hero.id);
     session.value = changed;
+    await usePlayerApi().selectHero(playerId.value, hero.id);
     heroes.value = heroes.value.map((candidate) => ({
       ...candidate,
       isSelected: candidate.id === hero.id,
@@ -532,7 +547,7 @@ onBeforeUnmount(() => {
     />
     <HeroSelectionModal
       v-model="heroPickerOpen"
-      :heroes="heroes"
+      :heroes="heroChoices"
       :selected-hero-id="me?.id ?? session?.members[0]?.id ?? null"
       :busy="selectingHero"
       @select="changeHero"
