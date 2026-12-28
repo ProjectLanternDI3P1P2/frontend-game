@@ -505,6 +505,8 @@ async function copyShareLink() {
                a won fight gives XP: a lost run has none to wait for. -->
           <SelectedHeroXp
             :after-combat="isLost || isGhost ? null : leftCombatId"
+            :hero-id="ownHero?.heroId"
+            :hero-sheet="heroSheet"
             @selected="selectedHeroId = $event"
           />
           <HeroGauges

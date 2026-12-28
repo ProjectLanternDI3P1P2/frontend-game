@@ -13,7 +13,12 @@ vi.mock("../api/heroProgressApi", () => ({
   useHeroProgressApi: () => ({ getProgress }),
 }));
 
-const hero = (id: string, isSelected: boolean) => ({ id, name: id, isSelected });
+const hero = (id: string, isSelected: boolean) => ({
+  id,
+  name: id,
+  isSelected,
+  level: 9,
+});
 const xp = (lastCombatId: string | null = null) => [
   {
     heroId: "lyra",
@@ -49,11 +54,12 @@ describe("SelectedHeroXp", () => {
     vi.resetAllMocks();
   });
 
-  it("shows the name and the XP of the selected hero", async () => {
+  it("shows the Player level next to the selected hero's XP", async () => {
     const wrapper = await show();
 
     expect(getProgress.mock.calls[0]![0]).toEqual(["lyra"]);
     expect(wrapper.get(".selected-hero-xp__name").text()).toBe("lyra");
+    expect(wrapper.get(".hero-xp__level").text()).toBe("Level 9");
     expect(wrapper.text()).toContain("340 / 2200 XP");
   });
 
@@ -70,13 +76,31 @@ describe("SelectedHeroXp", () => {
     expect(getProgress).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["roster", listHeroes],
-    ["XP", getProgress],
-  ])("shows nothing when the %s request fails", async (_, request) => {
-    request.mockRejectedValue(new Error("down"));
+  it("shows nothing when the roster request fails", async () => {
+    listHeroes.mockRejectedValue(new Error("down"));
 
     expect((await show()).find(".selected-hero-xp").exists()).toBe(false);
+  });
+
+  it("still shows the hero's level if XP is unavailable", async () => {
+    getProgress.mockRejectedValue(new Error("down"));
+    const wrapper = await show();
+
+    expect(wrapper.get(".hero-xp__level").text()).toBe("Level 9");
+    expect(wrapper.find("progress").exists()).toBe(false);
+  });
+
+  it("uses the sheet and XP of the hero in the dungeon", async () => {
+    getProgress.mockResolvedValue([{ ...xp()[0], heroId: "aldric" }]);
+    const wrapper = await show({
+      heroId: "aldric",
+      heroSheet: { id: "aldric", name: "Aldric", level: 11 },
+    });
+
+    expect(getProgress.mock.calls.map(([ids]) => ids)).toEqual([["aldric"]]);
+    expect(wrapper.get(".selected-hero-xp__name").text()).toBe("Aldric");
+    expect(wrapper.get(".hero-xp__level").text()).toBe("Level 11");
+    expect(wrapper.get(".hero-xp__points").text()).toBe("340 / 2200 XP");
   });
 
   it.each([

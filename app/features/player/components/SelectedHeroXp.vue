@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /**
- * Name and XP of the selected hero in the dungeon HUD. Shows nothing without a
- * selected hero or when one of the requests fails.
+ * The hero's Player level and Leaderboard XP in the dungeon HUD.
  */
 import { usePlayerApi } from "../api/playerApi";
 import { useHeroProgress } from "../composables/useHeroProgress";
@@ -13,8 +12,12 @@ const props = withDefaults(
   defineProps<{
     /** The fight just left: its XP may still be on its way. */
     afterCombat?: string | null;
+    /** The hero actually in the run, when known. */
+    heroId?: string | null;
+    /** The same sheet the dungeon inventory displays. */
+    heroSheet?: Pick<HeroSummary, "id" | "name" | "level"> | null;
   }>(),
-  { afterCombat: null },
+  { afterCombat: null, heroId: null, heroSheet: null },
 );
 
 const emit = defineEmits<{
@@ -25,32 +28,47 @@ const emit = defineEmits<{
 const route = useRoute();
 const playerApi = usePlayerApi();
 const { progress, refresh, followCombat } = useHeroProgress();
-const hero = ref<HeroSummary>();
-const xp = computed(() => hero.value && progress.value[hero.value.id]);
+const roster = ref<HeroSummary[]>();
+const hero = computed(() => {
+  const heroes = roster.value ?? [];
+  const id = props.heroId ?? findSelectedHeroId(heroes);
+  if (props.heroSheet?.id === id) return props.heroSheet;
+  return heroes.find((candidate) => candidate.id === id);
+});
+const xp = computed(() => (hero.value ? progress.value[hero.value.id] : undefined));
 
 watch(
   () => route.path,
   async (_current, _previous, onCleanup) => {
     const request = new AbortController();
     onCleanup(() => request.abort());
+    roster.value = undefined;
     const heroes = await playerApi
       .listHeroes(undefined, request.signal)
       .catch(() => []);
     if (request.signal.aborted) return;
-    const id = findSelectedHeroId(heroes);
-    hero.value = heroes.find((candidate) => candidate.id === id);
-    emit("selected", id);
-    if (!id) return;
-    await (props.afterCombat ? followCombat(props.afterCombat, [id]) : refresh([id]));
+    roster.value = heroes;
+    emit("selected", findSelectedHeroId(heroes));
   },
   { immediate: true },
+);
+
+watch(
+  [roster, () => hero.value?.id],
+  ([heroes, id]) => {
+    if (!heroes || !id) return;
+    void (props.afterCombat ? followCombat(props.afterCombat, [id]) : refresh([id]));
+  },
+  { flush: "post" },
 );
 </script>
 
 <template>
-  <div v-if="hero && xp" class="selected-hero-xp">
+  <div v-if="hero" class="selected-hero-xp">
     <span class="selected-hero-xp__name">{{ hero.name }}</span>
-    <HeroXpBar class="selected-hero-xp__xp" :progress="xp" compact />
+    <HeroXpBar class="selected-hero-xp__xp" :progress="xp" compact>
+      <template #level>Level {{ hero.level }}</template>
+    </HeroXpBar>
   </div>
 </template>
 
