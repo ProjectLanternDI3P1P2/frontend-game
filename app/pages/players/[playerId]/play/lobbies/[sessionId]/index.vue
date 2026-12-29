@@ -11,7 +11,7 @@ import EquippedHero from "~/features/reward/components/EquippedHero.vue";
 import { shallowRef } from "vue";
 import HeroSelectionModal from "~/features/player/components/HeroSelectionModal.vue";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
-import { usePlayerApi } from "~/features/player/api/playerApi";
+import { useHeroes } from "~/features/player/composables/useHeroes";
 import {
   runningDungeonPath,
   useActiveSessionResume,
@@ -46,7 +46,7 @@ const starting = ref(false);
 const selectingHero = ref(false);
 const heroPickerOpen = ref(false);
 const error = ref("");
-const heroes = ref<HeroSummary[]>([]);
+const { heroes, load: loadHeroes, refresh: refreshHeroes, select } = useHeroes();
 const me = computed(
   () =>
     session.value?.members.find((member) =>
@@ -151,7 +151,7 @@ watch(isClosed, (closed) => {
   }, 1000);
 });
 
-async function load(): Promise<void> {
+async function load(readHeroes = refreshHeroes): Promise<void> {
   // After a refused command, refresh in place so the player can read the error and retry.
   try {
     hub ??= new PlayerHubClient(
@@ -161,13 +161,12 @@ async function load(): Promise<void> {
       },
     );
     stopReconnect ??= hub.onReconnected(() => void load());
-    const [snapshot, playerHeroes] = await Promise.all([
+    const [snapshot] = await Promise.all([
       hub.getSessionSnapshot(sessionId.value, true),
-      usePlayerApi().listHeroes(playerId.value),
+      readHeroes(),
     ]);
     rememberEquipment(snapshot);
     session.value = snapshot;
-    heroes.value = playerHeroes;
   } catch (cause) {
     error.value ||=
       cause instanceof PlayerHubError ? cause.message : "Unable to load the lobby.";
@@ -186,12 +185,8 @@ async function changeHero(hero: HeroSummary): Promise<void> {
       sessionId: session.value.sessionId,
       heroId: hero.id,
     });
-    await usePlayerApi().selectHero(playerId.value, hero.id);
+    await select(hero.id);
     session.value = changed;
-    heroes.value = heroes.value.map((candidate) => ({
-      ...candidate,
-      isSelected: candidate.id === hero.id,
-    }));
     heroPickerOpen.value = false;
   } catch (cause) {
     heroPickerOpen.value = false;
@@ -252,7 +247,7 @@ async function start(): Promise<void> {
 watch(dungeonPath, (path) => {
   if (path && !starting.value) void router.push(path);
 });
-onMounted(load);
+onMounted(() => load(loadHeroes));
 onBeforeUnmount(() => {
   clearInterval(redirectTimer);
   stopReconnect?.();

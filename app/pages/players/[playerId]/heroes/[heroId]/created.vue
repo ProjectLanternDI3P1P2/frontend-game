@@ -3,6 +3,7 @@ import { GatewayError } from "~/shared/utils/gateway";
 import { useToast } from "~/shared/composables/useToast";
 import HeroCreatedConfirmation from "~/features/player/components/HeroCreatedConfirmation.vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
+import { useHeroes } from "~/features/player/composables/useHeroes";
 import type { HeroSheet } from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
@@ -13,7 +14,8 @@ const router = useRouter();
 const playerId = computed(() => String(route.params.playerId));
 const heroId = computed(() => String(route.params.heroId));
 const hero = ref<HeroSheet | null>(null);
-const heroCount = ref(0);
+const { heroes, load: loadHeroes, select } = useHeroes();
+const heroCount = computed(() => heroes.value.length);
 const loading = ref(true);
 const selecting = ref(false);
 const error = ref("");
@@ -28,12 +30,11 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    const [loadedHero, heroes] = await Promise.all([
+    const [loadedHero] = await Promise.all([
       usePlayerApi().getHeroSheet(playerId.value, heroId.value),
-      usePlayerApi().listHeroes(playerId.value),
+      loadHeroes(),
     ]);
     hero.value = loadedHero;
-    heroCount.value = heroes.length;
     success(
       `${loadedHero.name} (${
         loadedHero.classCode.charAt(0).toUpperCase() + loadedHero.classCode.slice(1)
@@ -54,7 +55,7 @@ async function selectHero() {
   selecting.value = true;
   selectionError.value = "";
   try {
-    await usePlayerApi().selectHero(playerId.value, heroId.value);
+    await select(heroId.value);
     await router.push(heroesPath.value);
   } catch (cause) {
     selectionError.value =

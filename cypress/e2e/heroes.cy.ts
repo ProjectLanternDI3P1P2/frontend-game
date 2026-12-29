@@ -87,6 +87,21 @@ describe("heroes", () => {
     );
   });
 
+  it("NO-US / shared state — shows on the hero sheet the hero chosen on the home page", () => {
+    cy.createHero({ select: true });
+    cy.createHero().then(({ name }) => {
+      cy.visitSignedIn("/home");
+      cy.get('[aria-label="Your heroes"]').contains("button", name).click();
+      cy.get('[aria-label="Your heroes"]')
+        .contains("button", name)
+        .should("contain", "Selected");
+      // Not the header: it needs the XP of Leaderboard, which this stack leaves out.
+      cy.contains("main a", "Hero sheet").click();
+      cy.contains("h1", name).should("be.visible");
+      cy.get('button[aria-label="Deselect this hero"]').should("be.visible");
+    });
+  });
+
   it("US-PLAYER-10 / CA1 — deletes a hero once its name is typed", () => {
     cy.createHero().then(({ id, name }) => {
       cy.visitSignedIn(`/players/me/heroes/${id}`);
