@@ -58,6 +58,11 @@ export function sanitiseEvent(event: TelemetryEvent): TelemetryEvent {
   return safe;
 }
 
+/** Milliseconds are rounded; CLS is a score whose whole budget is 0.1, so it keeps its decimals. */
+export function roundVital(name: string, value: number): number {
+  return name === "CLS" ? Number(value.toFixed(4)) : Math.round(value);
+}
+
 export interface TelemetryReporter {
   report: (event: Omit<TelemetryEvent, "app" | "version" | "timestamp">) => void;
 }

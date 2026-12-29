@@ -3,6 +3,7 @@ import { ButtonType } from "~/shared/ui/UiButton.vue";
 import { GatewayError } from "~/shared/utils/gateway";
 import { createIdempotencyKey } from "~/shared/utils/idempotency";
 import { usePlayerApi } from "~/features/player/api/playerApi";
+import { useHeroes } from "~/features/player/composables/useHeroes";
 import HeroClassSelectionCard from "~/features/player/components/HeroClassSelectionCard.vue";
 import HeroCreationPreview from "~/features/player/components/HeroCreationPreview.vue";
 import HeroAppearancePicker from "~/features/player/components/HeroAppearancePicker.vue";
@@ -14,13 +15,10 @@ import PlayerValidatedInput from "~/features/player/components/PlayerValidatedIn
 import { HERO_NAME_RULES } from "~/features/player/utils/heroName";
 import { HERO_ROSTER_CAPACITY } from "~/features/player/types";
 import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
-import type {
-  HeroClassCode,
-  HeroClassOption,
-  HeroSummary,
-} from "~/features/player/types";
+import type { HeroClassCode, HeroClassOption } from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
+useHead({ title: "Create a hero" });
 
 const MAX_HEROES = HERO_ROSTER_CAPACITY;
 
@@ -28,7 +26,7 @@ const route = useRoute();
 const router = useRouter();
 const { backToCamp } = useCampNavigation();
 const playerId = computed(() => String(route.params.playerId));
-const heroes = ref<HeroSummary[]>([]);
+const { heroes, load: loadHeroes } = useHeroes();
 const heroClasses = ref<HeroClassOption[]>([]);
 const name = ref("");
 const classCode = ref<HeroClassCode | null>(null);
@@ -64,11 +62,10 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    const [loadedHeroes, loadedClasses] = await Promise.all([
-      usePlayerApi().listHeroes(playerId.value),
+    const [loadedClasses] = await Promise.all([
       usePlayerApi().listHeroClasses(),
+      loadHeroes(),
     ]);
-    heroes.value = loadedHeroes;
     heroClasses.value = loadedClasses;
     classCode.value = loadedClasses[0]?.code ?? null;
   } catch (cause) {

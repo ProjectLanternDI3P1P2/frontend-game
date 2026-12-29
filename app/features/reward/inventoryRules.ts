@@ -285,6 +285,13 @@ export interface EquipmentStatBreakdown {
   percent: EquipmentStatBonus[];
 }
 
+function weaponDamageSource(equipped: readonly InventoryItem[]): string {
+  const weapon = equipped.find((item) =>
+    item.equippedSlots?.some(({ name }) => name === "RIGHT_HAND"),
+  );
+  return weapon ? `Weapon damage from ${weapon.name}` : "Weapon damage";
+}
+
 /** Same calculation as Combat's EffectiveStatsCalculator, before temporary effects. */
 export function equipmentStatBreakdown(
   base: number,
@@ -297,13 +304,7 @@ export function equipmentStatBreakdown(
   let flatSum = 0;
   let percentSum = 0;
   if (weaponBaseDamage > 0) {
-    const weapon = equipped.find((item) =>
-      item.equippedSlots?.some(({ name }) => name === "RIGHT_HAND"),
-    );
-    flat.push({
-      source: weapon ? `Weapon damage from ${weapon.name}` : "Weapon damage",
-      value: weaponBaseDamage,
-    });
+    flat.push({ source: weaponDamageSource(equipped), value: weaponBaseDamage });
   }
   for (const item of equipped) {
     let itemFlat = 0;

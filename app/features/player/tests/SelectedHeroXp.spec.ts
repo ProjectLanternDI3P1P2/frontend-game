@@ -2,13 +2,17 @@ import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { computed, reactive, ref, watch } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SelectedHeroXp from "../components/SelectedHeroXp.vue";
+import { clearHeroes, useHeroes } from "../composables/useHeroes";
 
 // They all follow the same route.
 enableAutoUnmount(afterEach);
 
 const listHeroes = vi.fn();
+const selectHero = vi.fn();
 const getProgress = vi.fn();
-vi.mock("../api/playerApi", () => ({ usePlayerApi: () => ({ listHeroes }) }));
+vi.mock("../api/playerApi", () => ({
+  usePlayerApi: () => ({ listHeroes, selectHero }),
+}));
 vi.mock("../api/heroProgressApi", () => ({
   useHeroProgressApi: () => ({ getProgress }),
 }));
@@ -46,6 +50,7 @@ describe("SelectedHeroXp", () => {
     }))
       vi.stubGlobal(name, value);
     route.path = "/home";
+    clearHeroes();
     listHeroes.mockResolvedValue([hero("aldric", false), hero("lyra", true)]);
     getProgress.mockResolvedValue(xp());
   });
@@ -120,6 +125,26 @@ describe("SelectedHeroXp", () => {
     await flushPromises();
 
     expect(getProgress).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the roster again when a hero changes on the same page", async () => {
+    const wrapper = await show();
+    listHeroes.mockResolvedValue([{ ...hero("lyra", true), name: "Maëlle" }]);
+    await useHeroes().refresh();
+    await flushPromises();
+
+    expect(wrapper.get(".selected-hero-xp__name").text()).toBe("Maëlle");
+  });
+
+  it("follows a hero selected on another view of the same page", async () => {
+    const wrapper = await show();
+    listHeroes.mockResolvedValue([hero("aldric", true), hero("lyra", false)]);
+    getProgress.mockResolvedValue([{ ...xp()[0], heroId: "aldric" }]);
+    await useHeroes().select("aldric");
+    await flushPromises();
+
+    expect(wrapper.get(".selected-hero-xp__name").text()).toBe("aldric");
+    expect(wrapper.emitted("selected")).toEqual([["lyra"], ["aldric"]]);
   });
 
   it("ignores the roster of a page already left", async () => {

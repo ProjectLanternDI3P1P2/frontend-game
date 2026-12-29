@@ -3,7 +3,7 @@
  * The exploration screen. Client-rendered (ADR-FE-004): see routeRules.
  * Composes the dungeon feature; holds no rule of its own.
  */
-import { usePlayerApi } from "~/features/player/api/playerApi";
+import { useHeroes } from "~/features/player/composables/useHeroes";
 import { useDungeonAudio } from "~/features/dungeon/audio/useDungeonAudio";
 import DungeonControls from "~/features/dungeon/components/DungeonControls.vue";
 import DungeonHud from "~/features/dungeon/components/DungeonHud.vue";
@@ -48,6 +48,7 @@ const dungeonAudio = useDungeonAudio();
 const { $telemetry } = useNuxtApp();
 // Each player moves their own heroes: the view follows the heroes of the connected player.
 const ownHeroIds = ref<string[]>([]);
+const { heroes, load: loadHeroes } = useHeroes();
 const explorer = useDungeonExplorer(String(route.params.runId), {
   sound: dungeonAudio,
   ownHeroIds: () => ownHeroIds.value,
@@ -315,8 +316,8 @@ onMounted(async () => {
       void explorer.loadHeroAppearance(false);
   }, 15_000);
   try {
-    const owner = String(route.query.playerId ?? "me");
-    ownHeroIds.value = (await usePlayerApi().listHeroes(owner)).map((hero) => hero.id);
+    await loadHeroes();
+    ownHeroIds.value = heroes.value.map((hero) => hero.id);
   } catch {
     // Without the list the view falls back to the lead hero, as for a solo run.
   }

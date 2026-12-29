@@ -135,10 +135,6 @@ async function afterDeletion() {
   await router.replace(campLocation(undefined).fullPath);
 }
 
-function onHeroRenamed(id: string, name: string) {
-  const hero = heroes.value.find((entry) => entry.id === id);
-  if (hero) hero.name = name;
-}
 </script>
 
 <template>
@@ -152,7 +148,7 @@ function onHeroRenamed(id: string, name: string) {
     <p v-if="loading" aria-live="polite">Loading your heroes…</p>
     <div v-else-if="loadError" class="camp__notice" role="alert">
       <p>{{ loadError }}</p>
-      <UiButton :size="ButtonSize.SM" @click="load">Retry</UiButton>
+      <UiButton :size="ButtonSize.SM" @click="load()">Retry</UiButton>
     </div>
     <template v-else>
       <div class="camp__workspace">
@@ -226,7 +222,6 @@ function onHeroRenamed(id: string, name: string) {
               player-id="me"
               :hero-id="viewedHero.id"
               @deleted="afterDeletion"
-              @renamed="onHeroRenamed(viewedHero.id, $event)"
             />
           </div>
         </section>

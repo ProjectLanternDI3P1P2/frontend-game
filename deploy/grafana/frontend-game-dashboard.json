@@ -478,6 +478,39 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 11,
+      "title": "Browser errors per 1 000 page views (SLI, target <= 1)",
+      "type": "timeseries",
+      "description": "Errors are all reported, LCP is sampled at 25 %: page views are 4 x the LCP lines. ADR-FE-019.",
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "1000 * (sum(count_over_time(${selector} | json | service=\"frontend-game\" | origin=\"browser\" | properties_eventType=\"browser-error\" [1h])) or vector(0)) / (4 * sum(count_over_time(${selector} | json | service=\"frontend-game\" | origin=\"browser\" | properties_eventType=\"web-vital\" | properties_name=\"LCP\" [1h])))",
+          "queryType": "range",
+          "legendFormat": "errors per 1 000 views",
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }

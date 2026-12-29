@@ -2,7 +2,7 @@
 /**
  * The hero's Player level and Leaderboard XP in the dungeon HUD.
  */
-import { usePlayerApi } from "../api/playerApi";
+import { useHeroes } from "../composables/useHeroes";
 import { useHeroProgress } from "../composables/useHeroProgress";
 import type { HeroProgress, HeroSummary } from "../types";
 import { findSelectedHeroId } from "../utils/selectedHero";
@@ -27,14 +27,15 @@ const emit = defineEmits<{
 }>();
 
 const route = useRoute();
-const playerApi = usePlayerApi();
+const { heroes, load } = useHeroes();
 const { progress, refresh, followCombat } = useHeroProgress();
-const roster = ref<HeroSummary[]>();
+const ready = ref(false);
+const selectedId = computed(() => findSelectedHeroId(heroes.value));
 const hero = computed(() => {
-  const heroes = roster.value ?? [];
-  const id = props.heroId ?? findSelectedHeroId(heroes);
+  if (!ready.value) return undefined;
+  const id = props.heroId ?? selectedId.value;
   if (props.heroSheet?.id === id) return props.heroSheet;
-  return heroes.find((candidate) => candidate.id === id);
+  return heroes.value.find((candidate) => candidate.id === id);
 });
 const xp = computed(() => (hero.value ? progress.value[hero.value.id] : undefined));
 watch(xp, (value) => emit("progress", value));
@@ -42,23 +43,30 @@ watch(xp, (value) => emit("progress", value));
 watch(
   () => route.path,
   async (_current, _previous, onCleanup) => {
-    const request = new AbortController();
-    onCleanup(() => request.abort());
-    roster.value = undefined;
-    const heroes = await playerApi
-      .listHeroes(undefined, request.signal)
-      .catch(() => []);
-    if (request.signal.aborted) return;
-    roster.value = heroes;
-    emit("selected", findSelectedHeroId(heroes));
+    ready.value = false;
+    let left = false;
+    onCleanup(() => {
+      left = true;
+    });
+    const loaded = await load().then(
+      () => true,
+      () => false,
+    );
+    if (left) return;
+    ready.value = loaded;
+    emit("selected", loaded ? selectedId.value : null);
   },
   { immediate: true },
 );
 
+watch(selectedId, (id) => {
+  if (ready.value) emit("selected", id);
+});
+
 watch(
-  [roster, () => hero.value?.id],
-  ([heroes, id]) => {
-    if (!heroes || !id) return;
+  () => hero.value?.id,
+  (id) => {
+    if (!id) return;
     void (props.afterCombat ? followCombat(props.afterCombat, [id]) : refresh([id]));
   },
   { flush: "post" },

@@ -5,17 +5,19 @@ import HeroEquipmentPreview from "~/features/reward/components/HeroEquipmentPrev
 import type { InventoryItem } from "~/features/reward/types";
 import HeroSheetView from "../components/HeroSheetView.vue";
 import HeroRenameModal from "../components/HeroRenameModal.vue";
+import { clearHeroes } from "../composables/useHeroes";
 import type { HeroSheet } from "../types";
 
 const getHeroSheet = vi.fn();
 const getLobbyHeroSheet = vi.fn();
 const getProgress = vi.fn();
+const listHeroes = vi.fn();
 const state = new Map<string, Ref<unknown>>();
 vi.mock("../api/playerApi", () => ({
   usePlayerApi: () => ({
     getHeroSheet,
     getLobbyHeroSheet,
-    listHeroes: async () => [],
+    listHeroes,
     listHeroClasses: async () => [],
   }),
 }));
@@ -79,10 +81,13 @@ const identity = (page: Awaited<ReturnType<typeof showSheet>>) =>
 describe("Hero sheet stats", () => {
   beforeEach(() => {
     getProgress.mockResolvedValue([]);
+    clearHeroes();
+    listHeroes.mockResolvedValue([]);
     for (const [name, value] of Object.entries({
       computed,
       onMounted,
       ref,
+      useHead: vi.fn(),
       definePageMeta: vi.fn(),
       navigateTo: vi.fn(),
       useRoute: () => ({ params: { playerId: "me", heroId: "lyra" } }),
@@ -252,8 +257,9 @@ describe("Hero sheet stats", () => {
 
     expect(page.find(".hero-detail__identity").exists()).toBe(true);
     expect(page.get(".hero-portrait-heading h2").text()).toBe("Maëlle");
-    expect(page.emitted("renamed")).toEqual([["Maëlle"]]);
     expect(getHeroSheet).toHaveBeenCalledTimes(2);
     expect(state.get("toasts")!.value).toMatchObject([{ title: "Hero renamed" }]);
+    // The Camp roster shares this list and must see the new name.
+    expect(listHeroes).toHaveBeenCalledTimes(2);
   });
 });

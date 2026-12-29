@@ -187,10 +187,29 @@ function selectedTile() {
 }
 
 function closeItemDetails() {
-  const tile = selectedTile();
+  const tile =
+    selectedTile() ?? bagsPane.value?.querySelector<HTMLButtonElement>("button:not([disabled])");
+  dismiss();
+  tile?.focus({ preventScroll: true });
+}
+
+function dismiss() {
   pickedId.value = null;
-  (tile ?? bagsPane.value)?.focus({ preventScroll: true });
   itemTrigger.value = null;
+}
+
+function dismissOutside(event: MouseEvent) {
+  const target = event.target;
+  if (!(target instanceof Element) || detailPane.value?.contains(target)) return;
+  const tile = target.closest("button[data-inventory-item-id]");
+  if (tile && inventoryPane.value?.contains(tile)) return;
+  dismiss();
+}
+
+function dismissOnEscape(event: KeyboardEvent) {
+  if (event.key !== "Escape") return;
+  event.stopPropagation();
+  closeItemDetails();
 }
 
 watch(
@@ -242,25 +261,6 @@ watch(
       panel.style.setProperty("--item-details-top", `${top}px`);
     }
 
-    function dismiss() {
-      pickedId.value = null;
-      itemTrigger.value = null;
-    }
-
-    function dismissOutside(event: MouseEvent) {
-      const target = event.target;
-      if (!(target instanceof Element) || panel?.contains(target)) return;
-      const tile = target.closest("button[data-inventory-item-id]");
-      if (tile && inventoryPane.value?.contains(tile)) return;
-      dismiss();
-    }
-
-    function dismissOnEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      closeItemDetails();
-    }
-
     place();
     const observer = new ResizeObserver(place);
     observer.observe(tile);
@@ -295,21 +295,21 @@ function openJewelryPicker() {
   choosingJewelrySlot.value = true;
 }
 
+function closeJewelryOnEscape(event: KeyboardEvent) {
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  event.stopPropagation();
+  void closeJewelryPicker();
+}
+
 watch(
   choosingJewelrySlot,
   (choosing, _, onCleanup) => {
     const pane = inventoryPane.value;
     if (!choosing || !pane) return;
 
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      void closeJewelryPicker();
-    }
-
-    pane.addEventListener("keydown", closeOnEscape);
-    onCleanup(() => pane.removeEventListener("keydown", closeOnEscape));
+    pane.addEventListener("keydown", closeJewelryOnEscape);
+    onCleanup(() => pane.removeEventListener("keydown", closeJewelryOnEscape));
     pane.querySelector<HTMLButtonElement>("[data-equipment-slot]")?.focus({
       preventScroll: true,
     });
@@ -435,12 +435,10 @@ function quickDrink(item: InventoryItem) {
         <slot name="hero-footer" />
       </div>
 
-      <div
+      <section
         ref="bagsPane"
         class="hero-inventory__bags scroll-pane"
         :inert="choosingJewelrySlot"
-        tabindex="0"
-        role="region"
         aria-label="Inventory bags"
       >
         <slot
@@ -527,7 +525,7 @@ function quickDrink(item: InventoryItem) {
             </li>
           </ul>
         </section>
-      </div>
+      </section>
 
       <div v-if="choosingJewelrySlot" class="hero-inventory__jewelry-picker">
         <div class="hero-inventory__jewelry-prompt">
@@ -541,12 +539,11 @@ function quickDrink(item: InventoryItem) {
         </div>
       </div>
 
-      <div
+      <section
         v-if="picked && !choosingJewelrySlot"
         ref="detailPane"
         class="hero-inventory__detail"
         popover="manual"
-        role="region"
         aria-label="Item details"
       >
         <InventoryItemDetail
@@ -573,7 +570,7 @@ function quickDrink(item: InventoryItem) {
         >
           {{ feedback?.message }}
         </p>
-      </div>
+      </section>
     </div>
   </div>
 </template>
@@ -693,59 +690,8 @@ function quickDrink(item: InventoryItem) {
       color: var(--color-danger);
     }
   }
-}
 
-.hero-inventory__detail {
-  position: fixed;
-  z-index: var(--z-overlay);
-  inset: auto;
-  inset-block-start: var(--item-details-top, 12px);
-  inset-inline-start: var(--item-details-left, 12px);
-  display: grid;
-  align-content: start;
-  inline-size: min(23rem, calc(100vw - 24px));
-  max-inline-size: none;
-  max-block-size: none;
-  margin: 0;
-  border: 0;
-  padding: 0;
-  gap: var(--space-2);
-  overflow: visible;
-  container-type: inline-size;
-  background: transparent;
-  box-shadow: none;
-  color: var(--color-text-primary);
-  pointer-events: none;
-  scale: var(--item-details-scale, 1);
-  transform-origin: top left;
-
-  &:has(.inventory-item-detail--compare) {
-    inline-size: min(37rem, calc(100vw - 24px));
-  }
-
-  :deep(.inventory-item),
-  :deep(.inventory-item-reference) {
-    pointer-events: auto;
-    filter: drop-shadow(var(--shadow-md));
-  }
-
-  :deep(.inventory-item__slot-picker .ui-select__label) {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .hero-inventory__feedback {
-    order: 1;
-    padding: var(--space-2);
-    background: var(--color-surface-sunken);
-  }
-}
-
-.hero-inventory {
-  .hero-inventory__jewelry-picker {
+  &__jewelry-picker {
     position: absolute;
     z-index: 1;
     inset: 0;
@@ -758,7 +704,7 @@ function quickDrink(item: InventoryItem) {
     background: rgb(16 13 20 / 72%);
   }
 
-  .hero-inventory__jewelry-prompt {
+  &__jewelry-prompt {
     display: grid;
     max-inline-size: 24rem;
     justify-items: center;
@@ -859,6 +805,55 @@ function quickDrink(item: InventoryItem) {
       overflow: hidden;
       clip-path: inset(50%);
     }
+  }
+}
+
+.hero-inventory__detail {
+  position: fixed;
+  z-index: var(--z-overlay);
+  inset: auto;
+  inset-block-start: var(--item-details-top, 12px);
+  inset-inline-start: var(--item-details-left, 12px);
+  display: grid;
+  align-content: start;
+  inline-size: min(23rem, calc(100vw - 24px));
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  gap: var(--space-2);
+  overflow: visible;
+  container-type: inline-size;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text-primary);
+  pointer-events: none;
+  scale: var(--item-details-scale, 1);
+  transform-origin: top left;
+
+  &:has(.inventory-item-detail--compare) {
+    inline-size: min(37rem, calc(100vw - 24px));
+  }
+
+  :deep(.inventory-item),
+  :deep(.inventory-item-reference) {
+    pointer-events: auto;
+    filter: drop-shadow(var(--shadow-md));
+  }
+
+  :deep(.inventory-item__slot-picker .ui-select__label) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .hero-inventory__feedback {
+    order: 1;
+    padding: var(--space-2);
+    background: var(--color-surface-sunken);
   }
 }
 </style>

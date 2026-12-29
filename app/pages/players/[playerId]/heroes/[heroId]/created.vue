@@ -5,9 +5,11 @@ import HeroCreatedConfirmation from "~/features/player/components/HeroCreatedCon
 import { usePlayerApi } from "~/features/player/api/playerApi";
 import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
 import { PLAY_PATH } from "~/features/player/lobbyClosure";
+import { useHeroes } from "~/features/player/composables/useHeroes";
 import type { HeroSheet } from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
+useHead({ title: "Hero created" });
 
 const route = useRoute();
 const router = useRouter();
@@ -15,7 +17,8 @@ const { previousCamp, backToCamp } = useCampNavigation();
 const playerId = computed(() => String(route.params.playerId));
 const heroId = computed(() => String(route.params.heroId));
 const hero = ref<HeroSheet | null>(null);
-const heroCount = ref(0);
+const { heroes, load: loadHeroes, select } = useHeroes();
+const heroCount = computed(() => heroes.value.length);
 const loading = ref(true);
 const selecting = ref(false);
 const error = ref("");
@@ -29,12 +32,11 @@ async function load() {
   loading.value = true;
   error.value = "";
   try {
-    const [loadedHero, heroes] = await Promise.all([
+    const [loadedHero] = await Promise.all([
       usePlayerApi().getHeroSheet(playerId.value, heroId.value),
-      usePlayerApi().listHeroes(playerId.value),
+      loadHeroes(),
     ]);
     hero.value = loadedHero;
-    heroCount.value = heroes.length;
     success(
       `${loadedHero.name} (${
         loadedHero.classCode.charAt(0).toUpperCase() + loadedHero.classCode.slice(1)
@@ -55,7 +57,7 @@ async function selectHero() {
   selecting.value = true;
   selectionError.value = "";
   try {
-    await usePlayerApi().selectHero(playerId.value, heroId.value);
+    await select(heroId.value);
     await router.replace({
       path: PLAY_PATH,
       query: { ...previousCamp()?.query, hero: heroId.value },

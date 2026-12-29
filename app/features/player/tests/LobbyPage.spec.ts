@@ -7,6 +7,7 @@ import { PlayerCommandRejectedError, PlayerHubClient } from "../api/playerHub";
 import HeroSelectionModal from "../components/HeroSelectionModal.vue";
 import LobbyInventoryModal from "../components/LobbyInventoryModal.vue";
 import LobbyMemberCard from "../components/LobbyMemberCard.vue";
+import { clearHeroes } from "../composables/useHeroes";
 import type { GameSessionSnapshot, HeroSummary } from "../types";
 
 const { listHeroes, selectHero } = vi.hoisted(() => ({
@@ -18,6 +19,7 @@ vi.mock("../api/playerApi", () => ({
 }));
 
 beforeEach(() => {
+  clearHeroes();
   listHeroes.mockReset().mockResolvedValue([{ id: "hero" }]);
   selectHero.mockReset().mockResolvedValue(undefined);
 });
@@ -37,6 +39,7 @@ function renderLobby() {
     ref,
     watch,
     definePageMeta: vi.fn(),
+    useHead: vi.fn(),
     useRoute: () => ({ params: { playerId: "player", sessionId: "session" } }),
     useRouter: () => ({ replace, options: { history: { state: {} } } }),
     useNuxtApp: () => ({ $telemetry: { report } }),
@@ -229,7 +232,7 @@ describe("Lobby page", () => {
     expect(inLobby).toMatchObject({ activeSession, isEngagedInActiveSession: true });
     expect(other).toEqual(elsewhere);
     expect(picker.props("selectedHeroId")).toBe(replacement.id);
-    expect(selectHero).toHaveBeenLastCalledWith("player", replacement.id);
+    expect(selectHero).toHaveBeenLastCalledWith("me", replacement.id);
 
     picker.vm.$emit("select", released!);
     await flushPromises();

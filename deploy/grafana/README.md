@@ -2,10 +2,10 @@
 
 ADR-FE-019. Two files, both based on the log lines of `docs/container-logging.md`:
 
-| File                           | What it is                                                                                                                                                       |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `frontend-game-dashboard.json` | Dashboard: run start success, hero look served, server exceptions, retries by cause, Web Vitals p75, run start duration and outcomes, browser errors by version. |
-| `frontend-game-alerts.yaml`    | Alert rules (file provisioning): run start success, retry surge, browser errors, LCP p75, server exceptions.                                                     |
+| File                           | What it is                                                                                                                                                                                |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `frontend-game-dashboard.json` | Dashboard: run start success, hero look served, server exceptions, retries by cause, Web Vitals p75, run start duration and outcomes, browser errors by version and per 1 000 page views. |
+| `frontend-game-alerts.yaml`    | Alert rules (file provisioning): run start success, retry surge, browser errors, LCP p75, server exceptions.                                                                              |
 
 ## Use
 

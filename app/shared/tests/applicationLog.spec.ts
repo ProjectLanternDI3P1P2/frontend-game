@@ -26,6 +26,8 @@ it("writes one JSON line for a server exception without credential text", () => 
 
 it("drops routes that might contain personal data", () => {
   expect(safeRoute("/players/12345")).toBe("/players");
+  expect(safeRoute("/dungeon/:runId()")).toBe("/dungeon");
+  expect(safeRoute("/combat/:fightId()")).toBe("/combat");
   expect(safeRoute("/unknown/alice")).toBeUndefined();
   expect(safeRoute("/home?token=abc")).toBe("/home");
 });

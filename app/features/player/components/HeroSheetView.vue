@@ -23,11 +23,11 @@ import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import { useHeroDeletion } from "~/features/player/composables/useHeroDeletion";
 import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
+import { useHeroes } from "~/features/player/composables/useHeroes";
 import type {
   HeroAbility,
   HeroClassOption,
   HeroSheet,
-  HeroSummary,
   LobbyHeroSheet,
 } from "~/features/player/types";
 
@@ -38,12 +38,12 @@ const props = defineProps<{
   lobbyId?: string;
 }>();
 const canEdit = computed(() => !props.readOnly && !props.lobbyId);
-const emit = defineEmits<{ deleted: []; renamed: [name: string] }>();
+const emit = defineEmits<{ deleted: [] }>();
 const playerId = computed(() => props.playerId);
 const heroId = computed(() => props.heroId);
 const hero = ref<HeroSheet | null>(null);
-const heroSummary = ref<HeroSummary | null>(null);
-const heroCount = ref(0);
+const { heroes, load: loadHeroes, refresh: refreshHeroes } = useHeroes();
+const heroCount = computed(() => heroes.value.length);
 const equipped = ref<InventoryItem[]>();
 const weaponBaseDamage = ref<number>();
 const heroClass = ref<HeroClassOption | null>(null);
@@ -63,7 +63,9 @@ function onEquipmentRead(
   weaponBaseDamage.value = damage;
 }
 
-const activeSession = computed(() => heroSummary.value?.activeSession ?? null);
+const activeSession = computed(
+  () => heroes.value.find(({ id }) => id === heroId.value)?.activeSession ?? null,
+);
 watch(
   renameOpen,
   (open) => {
@@ -91,7 +93,7 @@ const formattedCreatedAt = computed(() => {
     timeZone: "UTC",
   }).format(new Date(hero.value.createdAt));
 });
-async function refreshHero() {
+async function refreshHero(readRoster = loadHeroes) {
   const api = usePlayerApi();
   const { lobbyId } = props;
   const sheet: Promise<LobbyHeroSheet> = lobbyId
@@ -99,15 +101,13 @@ async function refreshHero() {
     : api
         .getHeroSheet(playerId.value, heroId.value)
         .then((hero) => ({ hero, equipment: null }));
-  const [{ hero: loadedHero, equipment, activeWeaponBaseDamage }, heroes, heroClasses] =
+  const [{ hero: loadedHero, equipment, activeWeaponBaseDamage }, heroClasses] =
     await Promise.all([
       sheet,
-      canEdit.value ? api.listHeroes(playerId.value) : [],
       api.listHeroClasses(),
+      canEdit.value ? readRoster() : undefined,
     ]);
   hero.value = loadedHero;
-  heroSummary.value = heroes.find((item) => item.id === loadedHero.id) ?? null;
-  heroCount.value = heroes.length;
   heroClass.value =
     heroClasses.find((item) => item.code === loadedHero.classCode) ?? null;
   if (lobbyId) {
@@ -143,10 +143,9 @@ async function load() {
 async function onRenamed(name: string) {
   error.value = "";
   if (hero.value) hero.value.name = name;
-  emit("renamed", name);
   success("Your hero is now called " + name + ".", { title: "Hero renamed" });
   try {
-    await refreshHero();
+    await refreshHero(refreshHeroes);
   } catch (cause) {
     error.value =
       cause instanceof GatewayError ? cause.message : "Unable to load this hero.";
@@ -156,7 +155,7 @@ async function onRenamed(name: string) {
 /** US-PLAYER-10: a running dungeon blocks deletion; a lobby is closed first. */
 const deletion = useHeroDeletion(playerId, hero, activeSession, {
   deleteHero: (player, id) => usePlayerApi().deleteHero(player, id),
-  refresh: refreshHero,
+  refresh: () => refreshHero(refreshHeroes),
   navigate: (path) => {
     if (path === `/players/${encodeURIComponent(playerId.value)}/heroes`) {
       emit("deleted");

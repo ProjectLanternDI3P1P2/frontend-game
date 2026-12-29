@@ -1,12 +1,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { formatSeed, missingSeedCharacters, seedError } from "~/features/dungeon/seed";
 import { createIdempotencyKey } from "~/shared/utils/idempotency";
-import { usePlayerApi } from "../api/playerApi";
 import { PlayerHubClient, playerHubUrl } from "../api/playerHub";
 import type { GameSessionState, HeroSummary } from "../types";
 import { findSelectedHeroId } from "../utils/selectedHero";
 import { useActiveSessionResume } from "./useActiveSessionResume";
 import { lobbyPath } from "./useHeroDeletion";
+import { useHeroes } from "./useHeroes";
 import { useQuickRun } from "./useQuickRun";
 
 export type PlayMode = "solo" | "create" | "join" | "replay";
@@ -23,8 +23,8 @@ export function usePlayPreparation() {
   const router = useRouter();
   const config = useRuntimeConfig();
   const playerId = ref("me");
-  const heroes = ref<HeroSummary[]>([]);
-  const selectedId = ref<string | null>(null);
+  const { heroes, load: loadHeroes, refresh: refreshHeroes, select } = useHeroes();
+  const selectedId = computed(() => findSelectedHeroId(heroes.value));
   const loading = ref(true);
   const loadError = ref("");
   const error = ref("");
@@ -34,6 +34,9 @@ export function usePlayPreparation() {
   const replayMode = useState<"solo" | "party">(
     "lantern.play.replay-mode",
     () => "solo",
+  );
+  const hasReplaySeed = computed(
+    () => Boolean(replaySeed.value) && !seedError(replaySeed.value) && !missingSeedCharacters(replaySeed.value),
   );
 
   onMounted(() => {
@@ -52,10 +55,11 @@ export function usePlayPreparation() {
 
   let hub: PlayerHubClient | undefined;
   function playerHub() {
-    return (hub ??= new PlayerHubClient(
+    hub ??= new PlayerHubClient(
       playerHubUrl(config.public.apiGatewayUrl),
       () => undefined,
-    ));
+    );
+    return hub;
   }
 
   const { activeSessionId, resuming, resumeError, capture, clear, resume } =
@@ -76,12 +80,11 @@ export function usePlayPreparation() {
       (!activeSessionId.value ? resumeError.value : ""),
   );
 
-  async function load() {
+  async function load(readRoster = refreshHeroes) {
     loading.value = true;
     loadError.value = "";
     try {
-      heroes.value = await usePlayerApi().listHeroes(playerId.value);
-      selectedId.value = findSelectedHeroId(heroes.value);
+      await readRoster();
     } catch (cause) {
       loadError.value =
         cause instanceof Error ? cause.message : "Unable to load heroes.";
@@ -106,19 +109,12 @@ export function usePlayPreparation() {
     if (!hero || !canDepart(hero)) return;
     const code = inviteCode.value.trim().toUpperCase();
     const dungeonSeed = mode === "replay" ? replaySeed.value : undefined;
-    if (
-      mode === "replay" &&
-      (!dungeonSeed || seedError(dungeonSeed) || missingSeedCharacters(dungeonSeed))
-    )
-      return;
+    if (mode === "replay" && !hasReplaySeed.value) return;
     if (mode === "join" && !code) return;
     resetFeedback();
     pendingMode.value = mode;
     try {
-      if (hero.id !== selectedId.value) {
-        await usePlayerApi().selectHero(playerId.value, hero.id);
-        selectedId.value = hero.id;
-      }
+      if (hero.id !== selectedId.value) await select(hero.id);
       if (mode === "solo" || (mode === "replay" && replayMode.value === "solo")) {
         await quickRun.enter(hero, dungeonSeed);
         return;
@@ -137,7 +133,7 @@ export function usePlayPreparation() {
     }
   }
 
-  onMounted(load);
+  onMounted(() => load(loadHeroes));
   onBeforeUnmount(() => void hub?.disconnect());
 
   return {

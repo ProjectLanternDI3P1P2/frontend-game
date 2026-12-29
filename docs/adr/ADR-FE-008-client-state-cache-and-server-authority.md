@@ -29,10 +29,20 @@ game client MAY keep a temporary cached representation to avoid duplicate
 requests and to render consistently across screens, but it SHALL refresh that
 representation after a successful business action and when it becomes stale.
 
-The implementation SHALL distinguish UI state from server data. It SHALL use a
-shared store for client-owned UI/session state and a request cache for data
-retrieved from APIs. The concrete libraries and API-client mechanism remain
-implementation choices until ADR-FE-011 is decided.
+The implementation SHALL distinguish UI state from server data:
+
+| Kind of state                          | Where it lives                                         | Example                             |
+| -------------------------------------- | ------------------------------------------------------ | ----------------------------------- |
+| UI state of one screen                 | A `ref` in the component                               | An open dialog, a form field        |
+| Server data read by one screen         | The composable of that screen                          | `useHeroInventory`, `useCombat`     |
+| Server data read by several views      | One shared composable per resource, with a single list | `useHeroes`, `useDungeonFloor`      |
+| Derived state                          | A `computed`, never a second copy                      | The selected hero, the hero count   |
+| State that a link or a reload restores | The URL                                                | The run, the fight, the replay seed |
+
+No store or request-cache library is used: a shared composable owns its resource,
+shares the request in progress and defines its own invalidation (ADR-FE-018).
+This replaces the first wording of this ADR, which required a global store and a
+request cache before either was needed.
 
 Browser persistence SHALL NOT make business data authoritative. It MAY be used
 only for non-sensitive user preferences when required. After an uncertain or
@@ -58,5 +68,8 @@ authoritative result from the backend rather than assuming a local outcome.
   several screens and would duplicate requests and diverge.
 - A single global store for every state type: rejected because it makes local UI
   concerns globally coupled and hard to reason about.
+- Pinia or a query library (TanStack Query): not needed today. One resource is
+  shared by many views, and its rules fit in one small composable. To reconsider
+  when several resources need the same caching rules.
 - Treating the browser cache as authoritative: rejected because only backend
   services own business decisions and data.

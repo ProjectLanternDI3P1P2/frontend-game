@@ -14,6 +14,7 @@ import {
   readLoginNotice,
   watchLoginNotice,
 } from "~/features/auth/loginNotice";
+import { clearHeroes } from "~/features/player/composables/useHeroes";
 
 export default defineNuxtPlugin(async (nuxtApp) => {
   const config = useRuntimeConfig();
@@ -34,6 +35,7 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     client.onAuthLogout = () => {
       if (keycloak.value !== client) return;
       sessionStorage.removeItem(storageKey);
+      clearHeroes();
       if (!authenticated.value) return;
 
       authenticated.value = false;

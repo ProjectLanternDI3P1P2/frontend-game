@@ -93,15 +93,16 @@ const descriptionOpen = ref(false);
 const descriptionId = useId();
 const itemDetail = useTemplateRef<HTMLDivElement>("itemDetail");
 const itemInfo = useTemplateRef<HTMLDivElement>("itemInfo");
+
+function dismissDescription(event: MouseEvent) {
+  if (event.target instanceof Node && !itemInfo.value?.contains(event.target)) {
+    descriptionOpen.value = false;
+  }
+}
+
 watch(descriptionOpen, (open, _, onCleanup) => {
   const detail = itemDetail.value;
   if (!open || !detail) return;
-
-  function dismissDescription(event: MouseEvent) {
-    if (event.target instanceof Node && !itemInfo.value?.contains(event.target)) {
-      descriptionOpen.value = false;
-    }
-  }
 
   detail.addEventListener("click", dismissDescription, true);
   onCleanup(() => detail.removeEventListener("click", dismissDescription, true));
@@ -336,10 +337,9 @@ function onConfirmRemoval() {
         </div>
       </div>
     </section>
-    <div
+    <section
       v-if="comparisons.length"
       class="inventory-item-references"
-      role="region"
       aria-label="Currently equipped"
     >
       <section
@@ -391,7 +391,7 @@ function onConfirmRemoval() {
           :changes="comparison.differences"
         />
       </section>
-    </div>
+    </section>
   </div>
 </template>
 

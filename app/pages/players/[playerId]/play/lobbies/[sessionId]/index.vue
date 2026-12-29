@@ -16,7 +16,7 @@ import { useCampNavigation } from "~/features/player/composables/useCampNavigati
 import LobbyMemberCard from "~/features/player/components/LobbyMemberCard.vue";
 import LobbyInventoryModal from "~/features/player/components/LobbyInventoryModal.vue";
 import LobbyLeaveModal from "~/features/player/components/LobbyLeaveModal.vue";
-import { usePlayerApi } from "~/features/player/api/playerApi";
+import { useHeroes } from "~/features/player/composables/useHeroes";
 import {
   runningDungeonPath,
   useActiveSessionResume,
@@ -35,6 +35,7 @@ import {
 import { createIdempotencyKey } from "~/shared/utils/idempotency";
 
 definePageMeta({ layout: "default", fullBleed: true });
+useHead({ title: "Game lobby" });
 const route = useRoute();
 const router = useRouter();
 const { backToCamp } = useCampNavigation();
@@ -78,7 +79,7 @@ watch(
   { flush: "post" },
 );
 const error = ref("");
-const heroes = ref<HeroSummary[]>([]);
+const { heroes, load: loadHeroes, refresh: refreshHeroes, select } = useHeroes();
 const heroChoices = computed(() => {
   const lobby = session.value;
   if (lobby?.state !== "Lobby") return heroes.value;
@@ -173,8 +174,9 @@ async function leaveLobby() {
   leaving.value = true;
   leaveError.value = "";
   try {
+    leaveCommandId ??= createIdempotencyKey();
     const updated = await hub!.leaveLobby({
-      commandId: (leaveCommandId ??= createIdempotencyKey()),
+      commandId: leaveCommandId,
       sessionId: session.value.sessionId,
     });
     leaveOpen.value = false;
@@ -323,7 +325,7 @@ watch(isClosed, (closed) => {
   }, 1000);
 });
 
-async function load(): Promise<void> {
+async function load(readHeroes = refreshHeroes): Promise<void> {
   // After a refused command, refresh in place so the player can read the error and retry.
   try {
     hub ??= new PlayerHubClient(
@@ -342,13 +344,12 @@ async function load(): Promise<void> {
     );
     stopReconnect ??= hub.onReconnected(() => void load());
     const previous = equipment.value;
-    const [snapshot, playerHeroes] = await Promise.all([
+    const [snapshot] = await Promise.all([
       hub.getSessionSnapshot(sessionId.value, true),
-      usePlayerApi().listHeroes(playerId.value),
+      readHeroes(),
     ]);
     rememberEquipment(snapshot, previous);
     session.value = snapshot;
-    heroes.value = playerHeroes;
   } catch (cause) {
     error.value ||=
       cause instanceof PlayerHubError ? cause.message : "Unable to load the lobby.";
@@ -368,11 +369,7 @@ async function changeHero(hero: HeroSummary): Promise<void> {
       heroId: hero.id,
     });
     session.value = changed;
-    await usePlayerApi().selectHero(playerId.value, hero.id);
-    heroes.value = heroes.value.map((candidate) => ({
-      ...candidate,
-      isSelected: candidate.id === hero.id,
-    }));
+    await select(hero.id);
     heroPickerOpen.value = false;
   } catch (cause) {
     heroPickerOpen.value = false;
@@ -433,7 +430,7 @@ async function start(): Promise<void> {
 watch(dungeonPath, (path) => {
   if (path && !starting.value) void router.replace(path);
 });
-onMounted(load);
+onMounted(() => load(loadHeroes));
 onBeforeUnmount(() => {
   clearInterval(redirectTimer);
   stopReconnect?.();

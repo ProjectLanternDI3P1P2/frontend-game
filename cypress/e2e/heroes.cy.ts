@@ -12,6 +12,23 @@ describe("heroes", () => {
     cy.contains("small", "0/10").should("be.visible");
   });
 
+  it("NO-US / resilience — explains an outage of the roster and recovers from it", () => {
+    let down = true;
+    cy.intercept("GET", "**/api/player/v1/me/heroes", (request) => {
+      if (down) request.reply({ statusCode: 503, body: {} });
+      else request.continue();
+    });
+    cy.visitSignedIn("/players/me/heroes");
+    cy.get('main [role="alert"]')
+      .contains("button", "Retry")
+      .should("be.visible")
+      .then(() => {
+        down = false;
+      })
+      .click();
+    cy.contains("h2", "No heroes yet").should("be.visible");
+  });
+
   it("US-PLAYER-07 / CA1 — rejects a hero name that is too short", () => {
     cy.visitSignedIn("/players/me/heroes/new");
     cy.get("#hero-name").type("Al").blur();

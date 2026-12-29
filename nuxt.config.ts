@@ -8,7 +8,18 @@ import { fileURLToPath } from "node:url";
 // is a parsing hazard on both sides, and building it needed a backslash regex
 // that broke the parser reading this very file.
 const stylesDir = fileURLToPath(new URL("./app/assets/styles", import.meta.url));
-const devGateway = process.env.LANTERN_DEV_GATEWAY_URL?.replace(/\/+$/, "");
+const gatewayUrl = process.env.LANTERN_DEV_GATEWAY_URL ?? "";
+let gatewayEnd = gatewayUrl.length;
+while (gatewayUrl[gatewayEnd - 1] === "/") gatewayEnd--;
+const devGateway = gatewayUrl.slice(0, gatewayEnd);
+
+// The game's entry, the only page of this application that search engines may list.
+const entryUrl = "https://groupe7.diiage.org/game/";
+const entryTitle = "Play the turn-based dungeon crawler";
+const entryDescription =
+  "Play Project Lantern in your browser: sign in, choose a warrior, a shaman or a mage and explore the dungeon alone or in online co-op for up to four players.";
+const socialCard = "https://groupe7.diiage.org/media/social-card.jpg";
+
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   devtools: { enabled: true },
@@ -21,12 +32,12 @@ export default defineNuxtConfig({
   // justified in docs/rendering-modes.md.
   routeRules: {
     // The game requires a sign-in and has no SEO value: ask every crawler to stay
-    // out, whatever the route. The public site's robots.txt disallows /game/ too.
+    // out, whatever the route. Only the entry below is indexable.
     "/**": { headers: { "x-robots-tag": "noindex, nofollow" } },
 
     // Authentication is restored from sessionStorage by Keycloak in the browser.
-    // The root route stays static so its shell remains readable before hydration.
-    "/": { ssr: false },
+    // The SPA loading template supplies the indexable shell before hydration.
+    "/": { ssr: false, headers: { "x-robots-tag": "index, follow" } },
     "/auth": { ssr: false },
     "/home": { ssr: false },
     "/players": { ssr: false },
@@ -93,11 +104,30 @@ export default defineNuxtConfig({
     baseURL: process.env.NUXT_APP_BASE_URL || "/game/",
     head: {
       htmlAttrs: { lang: "en" },
+      // Client-rendered routes only get these tags in their HTML; a page overrides the title.
+      title: entryTitle,
+      titleTemplate: "%s — Project Lantern",
       meta: [
         { name: "viewport", content: "width=device-width, initial-scale=1" },
         { name: "theme-color", content: "#18141d" },
+        { name: "description", content: entryDescription },
+        { property: "og:site_name", content: "Project Lantern" },
+        { property: "og:type", content: "website" },
+        { property: "og:locale", content: "en_US" },
+        { property: "og:url", content: entryUrl },
+        { property: "og:title", content: entryTitle },
+        { property: "og:description", content: entryDescription },
+        { property: "og:image", content: socialCard },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        {
+          property: "og:image:alt",
+          content: "A hero facing a boss in the dungeon of Project Lantern.",
+        },
+        { name: "twitter:card", content: "summary_large_image" },
       ],
       link: [
+        { rel: "canonical", href: entryUrl },
         {
           rel: "icon",
           type: "image/png",
