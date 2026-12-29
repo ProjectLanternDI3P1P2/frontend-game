@@ -10,7 +10,10 @@ const callbackParameterNames = [
 
 export function withoutKeycloakCallbackFragment(url: URL): string | null {
   const parameters = new URLSearchParams(url.hash.slice(1));
-  if (!parameters.has("code") || !parameters.has("state")) {
+  if (
+    !parameters.has("state") ||
+    (!parameters.has("code") && !parameters.has("error"))
+  ) {
     return null;
   }
 
