@@ -8,10 +8,6 @@ import { fileURLToPath } from "node:url";
 // is a parsing hazard on both sides, and building it needed a backslash regex
 // that broke the parser reading this very file.
 const stylesDir = fileURLToPath(new URL("./app/assets/styles", import.meta.url));
-const gatewayUrl = process.env.LANTERN_DEV_GATEWAY_URL ?? "";
-let gatewayEnd = gatewayUrl.length;
-while (gatewayUrl[gatewayEnd - 1] === "/") gatewayEnd--;
-const devGateway = gatewayUrl.slice(0, gatewayEnd);
 
 // The game's entry, the only page of this application that search engines may list.
 const entryUrl = "https://groupe7.diiage.org/game/";
@@ -60,13 +56,6 @@ export default defineNuxtConfig({
   },
 
   nitro: {
-    // Let local worktrees share the same Gateway without adding browser CORS origins.
-    devProxy: devGateway
-      ? {
-          "/api": { target: `${devGateway}/api`, changeOrigin: true },
-          "/hubs": { target: `${devGateway}/hubs`, changeOrigin: true, ws: true },
-        }
-      : {},
     // Serve compressed client bundles from the Node image, including without a reverse proxy.
     compressPublicAssets: { gzip: true, brotli: false },
     debug: false,
