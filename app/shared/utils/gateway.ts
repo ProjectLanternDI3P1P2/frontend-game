@@ -298,7 +298,13 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
 
     if (response.status === 204) return undefined as TResponse;
 
-    const payload = await response.json().catch(() => null);
+    const payload = await response.json().catch((cause: unknown) => {
+      // A body cut by a timeout or a lost connection is a failed attempt, never an empty success.
+      if (response.ok && (cause as Error)?.name !== "SyntaxError") {
+        throw unreachable(cause, attemptTimeout.timedOut(), correlationId);
+      }
+      return null;
+    });
 
     if (!response.ok) {
       if (response.status === 401 && !req.optional) {

@@ -9,7 +9,7 @@
  * (ADR-FE-003).
  */
 import { onCLS, onINP, onLCP } from "web-vitals";
-import { createTelemetryReporter } from "~/shared/utils/telemetry";
+import { createTelemetryReporter, roundVital } from "~/shared/utils/telemetry";
 
 export default defineNuxtPlugin((nuxtApp) => {
   const config = useRuntimeConfig();
@@ -37,14 +37,14 @@ export default defineNuxtPlugin((nuxtApp) => {
     reporter.report({
       type: "web-vital",
       name,
-      value: Math.round(value),
+      value: roundVital(name, value),
       rating,
       route: currentRoute(),
     });
   };
   onLCP(reportVital);
   onINP(reportVital);
-  onCLS((v) => reportVital({ ...v, value: Number(v.value.toFixed(4)) }));
+  onCLS(reportVital);
 
   window.addEventListener("error", (event) => {
     reporter.report({
