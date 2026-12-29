@@ -1,6 +1,12 @@
 const recordSeparator = "\u001e";
 const keepAliveIntervalMs = 15_000;
 
+/**
+ * ADR-FE-017: upper bound of a connection step or a command. Commands are never sent again,
+ * so it is longer than an HTTP attempt: starting a run crosses several services.
+ */
+const HUB_TIMEOUT_MS = 30_000;
+
 /** Waits before each attempt to open a lost connection again. */
 const RECONNECT_DELAYS_MS = [0, 1000, 2000, 5000, 10000] as const;
 
@@ -51,12 +57,25 @@ export class SignalRHubClient {
   async invoke<TResult>(target: string, ...arguments_: unknown[]): Promise<TResult> {
     await this.connect();
     const invocationId = String(++this.nextInvocationId);
+    this.send({ type: 1, invocationId, target, arguments: arguments_ });
     return new Promise<TResult>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.completions.delete(invocationId);
+        // The command may still have been applied: the caller reads the state again.
+        reject(
+          new SignalRHubError("The server took too long to confirm. Please try again."),
+        );
+      }, HUB_TIMEOUT_MS);
       this.completions.set(invocationId, {
-        resolve: (value) => resolve(value as TResult),
-        reject,
+        resolve: (value) => {
+          clearTimeout(timer);
+          resolve(value as TResult);
+        },
+        reject: (reason) => {
+          clearTimeout(timer);
+          reject(reason);
+        },
       });
-      this.send({ type: 1, invocationId, target, arguments: arguments_ });
     });
   }
 
@@ -104,6 +123,7 @@ export class SignalRHubClient {
       `${this.hubUrl.replace(/\/$/, "")}/negotiate?negotiateVersion=1`,
       {
         method: "POST",
+        signal: AbortSignal.timeout(HUB_TIMEOUT_MS),
         headers: {
           "X-Correlation-Id": crypto.randomUUID(),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -122,6 +142,10 @@ export class SignalRHubClient {
       const socket = new WebSocket(toWebSocketUrl(this.hubUrl, connectionToken, token));
       let handshaken = false;
       let keepAlive: ReturnType<typeof setInterval> | undefined;
+      const handshakeTimer = setTimeout(() => {
+        reject(new SignalRHubError("The SignalR hub took too long to answer."));
+        socket.close();
+      }, HUB_TIMEOUT_MS);
       socket.addEventListener("open", () =>
         socket.send(`{"protocol":"json","version":1}${recordSeparator}`),
       );
@@ -138,6 +162,7 @@ export class SignalRHubClient {
               return;
             }
             handshaken = true;
+            clearTimeout(handshakeTimer);
             keepAlive = setInterval(() => {
               if (this.socket === socket && socket.readyState === WebSocket.OPEN) {
                 socket.send(`{"type":6}${recordSeparator}`);
@@ -154,6 +179,7 @@ export class SignalRHubClient {
       );
       socket.addEventListener("close", () => {
         clearInterval(keepAlive);
+        clearTimeout(handshakeTimer);
         if (!handshaken) reject(new SignalRHubError("SignalR handshake interrupted."));
         if (this.socket !== socket) return;
         this.socket = null;

@@ -28,6 +28,7 @@ could wait for the browser's own limit.
 | Expired session (401)                                         | One silent token refresh and one replay of the request. If the refresh fails, the session is cleared and the player is sent to `/auth`, the requested route kept in `redirect`.              | `onUnauthorized` in `useGateway`.                                               |
 | Refusal that retrying cannot change (400, 403, 404, 409, 422) | The business message from the service, no retry. A 409 `COMMAND_CONFLICT` offers to resume the active session.                                                                               | `useActiveSessionResume`.                                                       |
 | Double submission                                             | The second click is ignored while the first is pending, and the command carries an idempotency key reused for the same intent.                                                               | `createIdempotencyKey`, one pending action at a time.                           |
+| Browser offline                                               | A "Connection lost" notice on every screen until the network is back. It only knows about the browser's own network, not about the Gateway.                                                  | `UiConnectionNotice`.                                                           |
 
 ### Automatic retry in the Gateway client
 
@@ -48,6 +49,12 @@ A command is marked `idempotent` only when replaying it is safe by contract:
 hero creation (idempotency key in the body), hero selection and deselection,
 hero deletion (documented idempotent by Player) and item consumption
 (idempotency key). Every other command is sent once.
+
+An answer whose body is cut by the timeout or a lost connection is a failed
+attempt too: it never reaches a screen as an empty success.
+
+A SignalR connection step or command is bounded by **30 s**, longer than an HTTP
+attempt because starting a run crosses several services.
 
 SignalR commands are not retried by this mechanism: a hub command that fails
 mid-flight stays an uncertain outcome that the screen resolves by re-reading

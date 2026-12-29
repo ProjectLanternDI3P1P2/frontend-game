@@ -372,6 +372,26 @@ describe("createGatewayClient — automatic retry (ADR-FE-017)", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
 
+  it("never reports a body cut by a timeout as an empty success", async () => {
+    const fetchImpl = vi.fn().mockImplementation((_url: string, init: RequestInit) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () =>
+              reject(new DOMException("timeout", "TimeoutError")),
+            );
+          }),
+      }),
+    );
+
+    await expect(
+      clientWith(fetchImpl, { ...noWait, timeoutMs: 5 }).get("x"),
+    ).rejects.toMatchObject({ status: 408, code: "REQUEST_TIMEOUT" });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
   it("sends once when the retry is turned off", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ title: "down" }, 503));
     const client = createGatewayClient({
