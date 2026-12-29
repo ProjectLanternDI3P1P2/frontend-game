@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** One square of the bag or of the hero's equipment. Empty, it is only drawn. */
 import { computed } from "vue";
-import { rarityTone } from "../inventoryRules";
+import { rarityTone, statLabel } from "../inventoryRules";
 import { itemIcon, type IconCell } from "../itemLooks";
 import type { InventoryItem } from "../types";
 import ItemIcon from "./ItemIcon.vue";
@@ -10,6 +10,7 @@ const props = defineProps<{
   item?: InventoryItem | null;
   selected?: boolean;
   busy?: boolean;
+  readOnly?: boolean;
   /** Faint drawing in an empty square: what it expects, or what keeps it taken. */
   ghost?: IconCell | null;
   /** Why the item cannot be used now when it is not its equipment block (a full gauge). */
@@ -20,7 +21,7 @@ const props = defineProps<{
 
 const blocked = computed(() => props.item?.equipBlockReason ?? props.blockReason);
 
-defineEmits<{ select: []; act: [] }>();
+defineEmits<{ select: [event: MouseEvent]; act: [] }>();
 
 const label = computed(() => {
   if (!props.item) return "";
@@ -34,6 +35,7 @@ const label = computed(() => {
     isEquipped && "equipped",
     isReserved && "reserved",
     blocked.value,
+    props.readOnly && props.item.stats?.map(statLabel).join(", "),
   ]
     .filter(Boolean)
     .join(", ");
@@ -41,9 +43,11 @@ const label = computed(() => {
 </script>
 
 <template>
-  <button
+  <component
+    :is="readOnly ? 'span' : 'button'"
     v-if="item"
-    type="button"
+    :type="readOnly ? undefined : 'button'"
+    :role="readOnly ? 'img' : undefined"
     class="item-slot item-slot--filled"
     :class="[
       `item-slot--${rarityTone(item.rarity)}`,
@@ -54,10 +58,11 @@ const label = computed(() => {
       },
     ]"
     :aria-label="label"
-    :aria-pressed="selected"
-    :title="blocked ? `${item.name}: ${blocked}` : item.name"
-    @click="$emit('select')"
-    @dblclick="$emit('act')"
+    :aria-pressed="readOnly ? undefined : selected"
+    :data-inventory-item-id="item.id"
+    :title="readOnly ? label : blocked ? `${item.name}: ${blocked}` : item.name"
+    @click="!readOnly && $emit('select', $event)"
+    @dblclick="!readOnly && $emit('act')"
   >
     <ItemIcon class="item-slot__icon" :icon="itemIcon(item)" :scale="3" />
     <!-- 0 shows too: an empty flask stays in the bag until the next entry. -->
@@ -67,7 +72,7 @@ const label = computed(() => {
     <span v-else-if="item.quantity !== 1" class="item-slot__quantity">{{
       item.quantity
     }}</span>
-  </button>
+  </component>
   <span v-else class="item-slot" aria-hidden="true">
     <ItemIcon
       v-if="ghost"
@@ -95,7 +100,7 @@ const label = computed(() => {
     inset var(--pixel) var(--pixel) rgb(16 13 20 / 55%),
     inset calc(-1 * var(--pixel)) calc(-1 * var(--pixel)) rgb(255 255 255 / 10%);
 
-  &--filled {
+  &--filled:where(button) {
     cursor: pointer;
 
     &:hover {

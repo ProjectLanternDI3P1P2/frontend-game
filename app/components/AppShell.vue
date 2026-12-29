@@ -3,13 +3,13 @@ import { ref } from "vue";
 import torchImage from "~/assets/dongeon/objects.png";
 import { useAuth } from "~/features/auth/composables/useAuth";
 import { keycloakRedirectUrl } from "~/features/auth/keycloakRedirectUrl";
-import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
 import UiSiteShell from "~/shared/ui/UiSiteShell.vue";
 
 withDefaults(
   defineProps<{
     fullBleed?: boolean;
     holdContent?: boolean;
+    scrollContent?: boolean;
   }>(),
   { fullBleed: false, holdContent: false },
 );
@@ -43,8 +43,7 @@ async function changeSession() {
   <UiSiteShell
     :full-bleed="fullBleed"
     :hold-content="holdContent"
-    :version="config.public.appVersion"
-    :commit="config.public.commitSha"
+    :scroll-content="scrollContent"
   >
     <template #navigation>
       <UiTopNavigation
@@ -62,21 +61,6 @@ async function changeSession() {
         </template>
       </UiTopNavigation>
     </template>
-    <div v-if="isAuthenticated" class="layout-container selected-hero-summary">
-      <SelectedHeroXp />
-    </div>
     <slot />
   </UiSiteShell>
 </template>
-
-<style scoped lang="scss">
-.selected-hero-summary {
-  display: flex;
-  justify-content: flex-end;
-  padding-block: var(--space-3);
-
-  &:empty {
-    display: none;
-  }
-}
-</style>

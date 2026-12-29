@@ -41,6 +41,16 @@ describe("PlayerHubClient refusals", () => {
     expect(invoke).toHaveBeenCalledWith("LeaveRun", { sessionId: "session-1" });
   });
 
+  it("leaves a waiting lobby with an idempotent command", async () => {
+    const snapshot = { sessionId: "session-1", ownerPlayerId: "new-owner" };
+    invoke.mockResolvedValue({ accepted: true, session: snapshot });
+    const hub = new PlayerHubClient("wss://gateway/hubs/player", vi.fn());
+    const command = { commandId: "command-1", sessionId: "session-1" };
+
+    await expect(hub.leaveLobby(command)).resolves.toEqual(snapshot);
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("LeaveLobby", command);
+  });
+
   it("carries the code and the active session of a conflict", async () => {
     invoke.mockResolvedValue({
       accepted: false,

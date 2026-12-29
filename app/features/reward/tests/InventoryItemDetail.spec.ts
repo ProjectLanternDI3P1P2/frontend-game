@@ -23,7 +23,6 @@ const stubs = {
     template:
       '<button :disabled="disabled || busy" @click="$emit(\'click\')"><slot/></button>',
   },
-  UiBadge: { template: "<span><slot/></span>" },
   UiSelect: { props: ["modelValue", "options"], template: "<select />" },
 };
 
@@ -45,18 +44,55 @@ const button = (wrapper: ReturnType<typeof mountRow>, label: string) =>
   wrapper.findAll("button").find((candidate) => candidate.text() === label);
 
 describe("InventoryItemDetail", () => {
-  it("shows the item identity, rarity and state", () => {
+  it("shows the item identity and rarity", () => {
     const wrapper = mountRow(sword);
     expect(wrapper.text()).toContain("Iron Sword");
     expect(wrapper.text()).toContain("Rare");
-    expect(wrapper.text()).toContain("In bag");
-    expect(wrapper.classes()).toContain("inventory-item--rare");
+    expect(wrapper.get(".inventory-item").classes()).toContain("inventory-item--rare");
   });
 
   it("emits equip with the proposed slot", async () => {
     const wrapper = mountRow(sword);
     await button(wrapper, "Equip")!.trigger("click");
     expect(wrapper.emitted("equip")).toEqual([["right"]]);
+  });
+
+  it("compares a two-handed weapon with both hands and counts a displaced item once", () => {
+    const right = { id: "right", name: "RIGHT_HAND" };
+    const left = { id: "left", name: "LEFT_HAND" };
+    const inspected = {
+      ...sword,
+      type: "TWO_HANDED_SWORD",
+      compatibleSlots: [right, left],
+      stats: [{ stat: "ATTACK", type: "FLAT", value: 8 }],
+    };
+    const equipped = {
+      ...inspected,
+      id: "old",
+      name: "Steel Greatsword",
+      isEquipped: true,
+      equippedSlots: [right, left],
+      stats: [{ stat: "ATTACK", type: "FLAT", value: 6 }],
+    };
+    const wrapper = mountRow(inspected, {
+      allItems: [inspected, equipped],
+    });
+
+    expect(wrapper.find("select").exists()).toBe(false);
+    const reference = wrapper.get('[aria-label="Currently equipped"]');
+    expect(reference.findAll(".inventory-item-reference__item")).toHaveLength(1);
+    expect(reference.text()).toContain("Right hand + Left hand");
+    expect(wrapper.get(".equipment-bonus-changes__gain").text()).toBe("Attack +2");
+  });
+
+  it("identifies a free slot in the comparison", () => {
+    const inspected = { ...sword, stats: [{ stat: "ATTACK", type: "FLAT", value: 4 }] };
+    const wrapper = mountRow(inspected);
+
+    expect(wrapper.get(".inventory-item-reference__empty").text()).toBe(
+      "Right hand is empty.",
+    );
+    expect(wrapper.get(".equipment-bonus-changes__gain").text()).toBe("Attack +4");
   });
 
   it("asks for confirmation before removing", async () => {
@@ -67,20 +103,46 @@ describe("InventoryItemDetail", () => {
     expect(wrapper.emitted("remove")).toHaveLength(1);
   });
 
-  it("shows the occupied slot and only unequip for an equipped item", () => {
+  it("offers only unequip for an equipped item", () => {
     const wrapper = mountRow({
       ...sword,
       isEquipped: true,
       equippedSlots: [{ id: "right", name: "RIGHT_HAND" }],
     });
-    expect(wrapper.text()).toContain("Right hand");
     expect(button(wrapper, "Unequip")).toBeDefined();
     expect(button(wrapper, "Equip")).toBeUndefined();
   });
 
+  it("shows a compact equipped card with a description disclosure", async () => {
+    const wrapper = mountRow({
+      ...sword,
+      description: "A two-edged iron blade.",
+      levelRequired: 5,
+      isEquipped: true,
+      equippedSlots: [{ id: "right", name: "RIGHT_HAND" }],
+    });
+    expect(wrapper.find('[aria-label="Currently equipped"]').exists()).toBe(false);
+    expect(wrapper.get(".inventory-item__requirement").text()).toBe("Level 5 required");
+    expect(button(wrapper, "Unequip")).toBeDefined();
+
+    const info = wrapper.get('button[aria-label="Item description"]');
+    const description = wrapper.get(".inventory-item__description");
+    expect(description.attributes("id")).toBe(info.attributes("aria-controls"));
+    expect(description.attributes("hidden")).toBeDefined();
+    await info.trigger("click");
+    expect(info.attributes("aria-expanded")).toBe("true");
+    expect(description.attributes("hidden")).toBeUndefined();
+    await info.trigger("click");
+    expect(info.attributes("aria-expanded")).toBe("false");
+    expect(description.attributes("hidden")).toBeDefined();
+
+    await wrapper.get('button[aria-label="Close item details"]').trigger("click");
+    expect(wrapper.emitted("close")).toHaveLength(1);
+  });
+
   it("offers no action on a reserved item", () => {
     const wrapper = mountRow({ ...sword, isReserved: true });
-    expect(wrapper.findAll("button")).toHaveLength(0);
+    expect(wrapper.find(".inventory-item__actions").exists()).toBe(false);
     expect(wrapper.text()).toContain("Locked by a trade or a sale");
   });
 
@@ -144,7 +206,9 @@ describe("InventoryItemDetail", () => {
   it("writes why this hero cannot equip the item, and offers no equip", () => {
     const wrapper = mountRow({ ...sword, equipBlockReason: "Requires level 5" });
     expect(wrapper.get(".inventory-item__blocked").text()).toBe("Requires level 5");
-    expect(wrapper.classes()).toContain("inventory-item--blocked");
+    expect(wrapper.get(".inventory-item").classes()).toContain(
+      "inventory-item--blocked",
+    );
     expect(button(wrapper, "Equip")).toBeUndefined();
     expect(button(wrapper, "Remove")).toBeDefined();
   });

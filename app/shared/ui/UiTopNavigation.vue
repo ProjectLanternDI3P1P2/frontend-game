@@ -38,15 +38,9 @@ const links = computed(() => {
     path,
   });
 
-  const items = [
-    publicLink("How to play", "/how-to-play"),
-    publicLink("Leaderboard", "/leaderboard"),
-  ];
-  if (props.signedIn) {
-    items.push(
-      gameLink("Heroes", "/players/me/heroes"),
-      gameLink("Lobby", "/players/play"),
-    );
+  const items = [publicLink("Leaderboard", "/leaderboard")];
+  if (props.signedIn && !props.inGame) {
+    items.push(gameLink("Heroes", "/players/me/heroes"));
   }
   return items;
 });
@@ -101,11 +95,11 @@ const links = computed(() => {
           Sign in
         </UiButton>
         <UiButton
-          :to="inGame ? '/home' : gameBase"
+          :to="inGame ? '/players/play' : gameBase"
           :external="!inGame"
           :size="ButtonSize.SM"
         >
-          Play
+          {{ inGame ? "Camp" : "Play" }}
         </UiButton>
       </div>
       <div v-if="$slots.status" class="top-navigation__status">
@@ -230,6 +224,20 @@ const links = computed(() => {
     &__actions :deep(.ui-button) {
       padding-inline: var(--space-1);
       font-size: 1rem;
+    }
+  }
+}
+
+@media (max-height: 31rem) {
+  .top-navigation {
+    &__bar {
+      min-block-size: 0;
+      gap: var(--space-1) var(--space-3);
+      padding-block: var(--space-1);
+    }
+    &__links {
+      order: 0;
+      flex-basis: auto;
     }
   }
 }

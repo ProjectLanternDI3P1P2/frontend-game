@@ -1,20 +1,21 @@
 <script setup lang="ts">
 /**
- * The bag of the player's hero during a run, over the dungeon. The page slots the hero's
- * gauges in the header, which does not scroll: they stay in sight while the player drinks.
+ * The bag of the player's hero during a run. Keep the hero's vitals outside the
+ * scrolling bag, in the header on compact screens and beneath the hero on desktop.
  */
-import { ref } from "vue";
-import type { HeroSheet } from "~/features/player/types";
+import { onBeforeUnmount, onMounted, ref } from "vue";
+import type { HeroProgress, HeroSheet } from "~/features/player/types";
 import { useDialogFocus } from "~/shared/composables/useDialogFocus";
-import UiButton, { ButtonSize } from "~/shared/ui/UiButton.vue";
 import UiModal from "~/shared/ui/UiModal.vue";
 import type { HeroGaugeLevels } from "../inventoryRules";
 import type { DrinkPotion, InventoryItem } from "../types";
+import HeroInventoryStats from "./HeroInventoryStats.vue";
 import HeroInventoryView from "./HeroInventoryView.vue";
 
 defineProps<{
   heroId: string;
   hero: HeroSheet | null;
+  progress?: HeroProgress;
   drink: DrinkPotion;
   unconfirmedDrinks: InventoryItem[];
   gauges: HeroGaugeLevels | null;
@@ -22,7 +23,31 @@ defineProps<{
 const emit = defineEmits<{ close: []; equipmentChanged: [] }>();
 
 const content = ref<HTMLElement | null>(null);
+const heroFooter = ref<HTMLElement | null>(null);
+const wideInventory = ref(false);
+const equipped = ref<InventoryItem[]>();
+const weaponBaseDamage = ref<number>();
 useDialogFocus(content);
+
+function onEquipmentRead(
+  items: InventoryItem[] | undefined,
+  damage: number | undefined,
+) {
+  equipped.value = items;
+  weaponBaseDamage.value = damage;
+}
+
+let desktop: MediaQueryList | undefined;
+function updateLayout() {
+  wideInventory.value = desktop?.matches ?? false;
+}
+
+onMounted(() => {
+  desktop = window.matchMedia("(min-width: 48rem) and (min-height: 34rem)");
+  updateLayout();
+  desktop.addEventListener("change", updateLayout);
+});
+onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
 </script>
 
 <template>
@@ -31,25 +56,44 @@ useDialogFocus(content);
     title="Inventory"
     :scroll-body="false"
     dialog-class="hero-inventory-dialog"
+    body-class="hero-inventory-dialog-body"
     @close="emit('close')"
   >
     <template #header>
-      <div class="hero-inventory-modal__gauges"><slot name="gauges" /></div>
+      <div v-show="!heroFooter" class="hero-inventory-modal__header-vitals">
+        <Teleport :to="heroFooter ?? 'body'" :disabled="!heroFooter">
+          <HeroInventoryStats
+            v-if="hero"
+            class="hero-inventory-modal__vitals"
+            :hero="hero"
+            :progress="progress"
+            :gauges="gauges"
+            :equipped="equipped"
+            :weapon-base-damage="weaponBaseDamage"
+            :framed="Boolean(heroFooter)"
+          />
+        </Teleport>
+      </div>
     </template>
     <div ref="content" class="hero-inventory-modal">
       <HeroInventoryView
-        player-id="me"
         :hero-id="heroId"
         :hero="hero"
         :drink="drink"
         :unconfirmed-drinks="unconfirmedDrinks"
         :gauges="gauges"
         @equipment-changed="emit('equipmentChanged')"
-      />
+        @equipment-read="onEquipmentRead"
+      >
+        <template #hero-footer>
+          <div
+            v-if="wideInventory"
+            ref="heroFooter"
+            class="hero-inventory-modal__hero-footer"
+          />
+        </template>
+      </HeroInventoryView>
     </div>
-    <template #footer>
-      <UiButton :size="ButtonSize.SM" @click="emit('close')">Back to dungeon</UiButton>
-    </template>
   </UiModal>
 </template>
 
@@ -63,20 +107,50 @@ useDialogFocus(content);
 }
 
 .hero-inventory-modal {
+  display: flex;
+  flex: 1;
   min-block-size: 0;
-  padding: var(--space-2); // The stone frames are shadows: scrolling would clip them.
-  overflow-y: auto;
+  padding: var(--space-2);
   color: var(--color-text-primary);
-  overscroll-behavior: contain;
+
+  > .hero-inventory {
+    flex: 1;
+  }
 }
 
-// On a phone the gauges take their own line, under the title and the close button.
+@media (max-width: 480px), (max-height: 400px) {
+  :global(.hero-inventory-dialog .hero-inventory-dialog-body) {
+    padding-block: var(--space-2);
+  }
+}
+
+@media (min-width: 40rem) and (max-height: 400px) {
+  .hero-inventory-modal__header-vitals {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .hero-inventory-modal__vitals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+
+    :deep(.hero-gauges) {
+      grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+    }
+  }
+
+  .hero-inventory-modal__vitals :deep(.hero-inventory-stats__combat) {
+    grid-column: 1 / -1;
+  }
+}
+
+// On a phone, keep the vitals under the title and the close button.
 @media (max-width: 480px) {
   :global(.hero-inventory-dialog .ui-modal__header) {
     flex-wrap: wrap;
   }
 
-  .hero-inventory-modal__gauges {
+  .hero-inventory-modal__header-vitals {
     order: 1;
     inline-size: 100%;
   }

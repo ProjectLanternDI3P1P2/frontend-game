@@ -63,9 +63,10 @@ const mediaPath = `${app.baseURL.replace(/\/$/, "")}/media`;
 .auth-screen {
   position: relative;
   display: grid;
-  flex: 1;
-  min-block-size: 100%;
-  place-items: center;
+  min-block-size: 0;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: safe center;
+  padding: clamp(var(--space-2), 4dvh, var(--space-6)) var(--layout-gutter);
   overflow: hidden;
 
   &::before {
@@ -96,15 +97,18 @@ const mediaPath = `${app.baseURL.replace(/\/$/, "")}/media`;
   position: relative;
   z-index: 2;
   display: grid;
-  gap: var(--space-5);
+  gap: clamp(var(--space-2), 2dvh, var(--space-5));
   max-inline-size: 30rem;
-  margin: var(--space-6) var(--layout-gutter);
-  padding: var(--space-6);
+  max-block-size: 100%;
+  min-block-size: 0;
+  padding: clamp(var(--space-3), 4dvh, var(--space-6));
+  overflow: auto;
+  overscroll-behavior: contain;
   background: var(--color-surface-base);
   box-shadow: var(--frame-strong), var(--shadow-lg);
 
   h1 {
-    font-size: var(--font-size-2xl);
+    font-size: clamp(1.75rem, 5.2vw, var(--font-size-2xl));
     line-height: 0.95;
   }
 
@@ -115,6 +119,19 @@ const mediaPath = `${app.baseURL.replace(/\/$/, "")}/media`;
   &__actions {
     display: grid;
     gap: var(--space-3);
+  }
+}
+
+@media (max-height: 30rem) {
+  .auth-page__actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > :deep(.ui-button) {
+      padding-inline: var(--space-2);
+    }
+    > :not(.ui-button) {
+      grid-column: 1 / -1;
+    }
   }
 }
 </style>

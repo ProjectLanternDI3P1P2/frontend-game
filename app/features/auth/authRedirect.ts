@@ -4,10 +4,6 @@ export function isSignInPath(path: string): boolean {
   return path.replace(/\/+$/, "").toLowerCase() === "/auth";
 }
 
-export function signInRoute(redirect: string) {
-  return { path: "/auth", query: { redirect } };
-}
-
 export function resolveSignInRedirect(value: unknown, fallback = "/"): string {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) {
     return fallback;

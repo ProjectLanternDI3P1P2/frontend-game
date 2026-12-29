@@ -14,6 +14,7 @@ import {
 import PlayerValidatedInput from "~/features/player/components/PlayerValidatedInput.vue";
 import { HERO_NAME_RULES } from "~/features/player/utils/heroName";
 import { HERO_ROSTER_CAPACITY } from "~/features/player/types";
+import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
 import type { HeroClassCode, HeroClassOption } from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
@@ -23,6 +24,7 @@ const MAX_HEROES = HERO_ROSTER_CAPACITY;
 
 const route = useRoute();
 const router = useRouter();
+const { backToCamp } = useCampNavigation();
 const playerId = computed(() => String(route.params.playerId));
 const { heroes, load: loadHeroes } = useHeroes();
 const heroClasses = ref<HeroClassOption[]>([]);
@@ -87,10 +89,6 @@ function updateAppearance(value: HeroAppearance) {
   idempotencyKey = null;
 }
 
-function cancel() {
-  router.back();
-}
-
 function validationMessage(cause: GatewayError): string | null {
   const errors = cause.details as { errors?: Record<string, string[]> } | undefined;
   return errors?.errors?.name?.[0] ?? null;
@@ -109,9 +107,7 @@ async function submit() {
       idempotencyKey,
       appearance: appearance.value,
     });
-    await router.push(
-      `/players/${encodeURIComponent(playerId.value)}/heroes/${hero.id}/created`,
-    );
+    await router.replace(`${heroesPath.value}/${encodeURIComponent(hero.id)}/created`);
   } catch (cause) {
     if (cause instanceof GatewayError) {
       nameServerError.value = validationMessage(cause) ?? "";
@@ -144,11 +140,15 @@ onMounted(load);
     </p>
     <section v-else-if="isAtHeroLimit" class="hero-creation__limit" aria-live="polite">
       <p>Your roster already contains {{ MAX_HEROES }} heroes.</p>
-      <UiButton :to="heroesPath">Back to my heroes</UiButton>
+      <UiButton @click="backToCamp">Back to Camp</UiButton>
     </section>
 
     <div v-else class="hero-creation__grid">
-      <form class="hero-creation__form" @submit.prevent="submit">
+      <form
+        class="hero-creation__form scroll-pane"
+        aria-label="Hero customization"
+        @submit.prevent="submit"
+      >
         <fieldset>
           <legend>Name</legend>
           <PlayerValidatedInput
@@ -199,7 +199,7 @@ onMounted(load);
         :appearance="appearance"
         :can-confirm="canSubmit"
         :busy="submitting"
-        @cancel="cancel"
+        @cancel="backToCamp"
         @confirm="submit"
       />
     </div>
@@ -208,8 +208,12 @@ onMounted(load);
 
 <style scoped lang="scss">
 .hero-creation {
-  display: grid;
-  gap: var(--space-5);
+  display: flex;
+  min-block-size: 0;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: clamp(var(--space-2), 1.6dvh, var(--space-4));
+  padding: var(--pixel);
 
   &__header {
     display: flex;
@@ -252,17 +256,27 @@ onMounted(load);
 
   &__grid {
     display: grid;
-    gap: var(--space-6);
+    flex: 1;
+    min-block-size: 0;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: clamp(var(--space-2), 2dvh, var(--space-5));
 
-    @include bp.from("lg") {
-      grid-template-columns: minmax(0, 1fr) 22rem;
-      align-items: start;
+    @include bp.from("md") {
+      grid-template-columns: minmax(0, 1fr) minmax(14rem, 0.53fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    @media (min-width: 36rem) and (max-height: 32rem) {
+      grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.55fr);
+      grid-template-rows: minmax(0, 1fr);
     }
   }
 
   &__form {
     display: grid;
+    align-content: start;
     gap: var(--space-6);
+    padding: var(--space-2) var(--space-3);
   }
 
   fieldset {

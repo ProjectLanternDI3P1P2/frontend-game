@@ -15,9 +15,10 @@ import { useDungeonExplorer } from "~/features/dungeon/composables/useDungeonExp
 import { useHeldMove } from "~/features/dungeon/composables/useHeldMove";
 import { directionForKey } from "~/features/dungeon/dungeonRules";
 import { SANDBOX_SEED } from "~/features/dungeon/seed";
-import { JOIN_GAME_PATH } from "~/features/player/lobbyClosure";
+import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
+import { PLAY_PATH } from "~/features/player/lobbyClosure";
 import type { Direction, EnemyKindName, Position } from "~/features/dungeon/types";
-import type { HeroSheet } from "~/features/player/types";
+import type { HeroProgress, HeroSheet } from "~/features/player/types";
 import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
 import { PlayerHubClient, playerHubUrl } from "~/features/player/api/playerHub";
 import ChestLootModal from "~/features/reward/components/ChestLootModal.vue";
@@ -34,6 +35,7 @@ useHead({ title: "Exploration" });
 
 const route = useRoute();
 const router = useRouter();
+const { backToCamp } = useCampNavigation();
 const config = useRuntimeConfig();
 const leaveOpen = ref(false);
 const leaving = ref(false);
@@ -109,7 +111,14 @@ const ownHero = computed(() =>
     : undefined,
 );
 /** Read by the gauges; the bag draws the hero from it. */
-const heroSheet = ref<HeroSheet | null>(null);
+const loadedHeroSheet = ref<HeroSheet | null>(null);
+const heroSheet = computed(() =>
+  loadedHeroSheet.value?.id === ownHero.value?.heroId ? loadedHeroSheet.value : null,
+);
+const hudProgress = ref<HeroProgress>();
+const inventoryProgress = computed(() =>
+  hudProgress.value?.heroId === ownHero.value?.heroId ? hudProgress.value : undefined,
+);
 /** What the gauges show, read the same way: the bag blocks a potion that would do nothing. */
 const ownGauges = computed(() => {
   if (!ownHero.value || !heroSheet.value) return null;
@@ -169,7 +178,7 @@ async function abandonRun(): Promise<void> {
   try {
     if (leavesAlone.value) await hub.leaveRun(run.value.gameSessionId);
     else await hub.abandonSession(run.value.gameSessionId);
-    await router.push("/players/play");
+    await backToCamp();
   } catch (cause) {
     leaveError.value =
       cause instanceof Error ? cause.message : "Unable to leave the run.";
@@ -180,14 +189,14 @@ async function abandonRun(): Promise<void> {
 }
 
 /**
- * The fight the player has just left, named by the way back from the fight screen
- * (`?fromCombat=`). Combat reports the outcome to Dungeon before the fight screen can be
+ * The fight the player just left, stored on the router's history entry.
+ * Combat reports the outcome to Dungeon before the fight screen can be
  * left, but if that report is late (Dungeon was down, it is retried every few seconds),
  * the run still shows this fight as active: without this, the page would send the player
  * straight back into a finished fight, again and again.
  */
 const leftCombatId = computed(() => {
-  const value = route.query.fromCombat;
+  const value = router.options.history.state.lanternFinishedCombat;
   return typeof value === "string" ? value : null;
 });
 
@@ -201,10 +210,9 @@ watch(
   () => (encounter.value?.status === "active" ? encounter.value.combatId : null),
   (combatId) => {
     if (!combatId || combatId === leftCombatId.value) return;
-    const back = `/dungeon/${encodeURIComponent(String(route.params.runId))}`;
-    void navigateTo({
+    void router.replace({
       path: `/combat/${encodeURIComponent(combatId)}`,
-      query: { returnTo: back },
+      state: { lanternDungeonPlayer: selfPlayerId.value, lanternFinishedCombat: null },
     });
   },
   { immediate: true },
@@ -405,7 +413,7 @@ async function copyShareLink() {
   if (!run.value) return;
   // Resolved by the router, so that the link carries the base path of the game.
   const { href } = router.resolve({
-    path: JOIN_GAME_PATH,
+    path: PLAY_PATH,
     query: { seed: run.value.seed },
   });
   const url = `${window.location.origin}${href}`;
@@ -502,14 +510,16 @@ async function copyShareLink() {
                a won fight gives XP: a lost run has none to wait for. -->
           <SelectedHeroXp
             :after-combat="isLost || isGhost ? null : leftCombatId"
-            :inventory-link="false"
+            :hero-id="ownHero?.heroId"
+            :hero-sheet="heroSheet"
             @selected="selectedHeroId = $event"
+            @progress="hudProgress = $event"
           />
           <HeroGauges
             v-if="ownHero"
             :key="ownHero.heroId"
             :hero="ownHero"
-            @sheet="heroSheet = $event"
+            @sheet="loadedHeroSheet = $event"
           />
         </template>
       </DungeonHud>
@@ -560,8 +570,8 @@ async function copyShareLink() {
           role="note"
         >
           No fight in this run: it was started without a hero, so touching a mob only
-          removes it. To fight, start your run from the
-          <NuxtLink to="/players/play">lobby</NuxtLink> with a hero.
+          removes it. Choose a hero and start a new run from
+          <NuxtLink :to="PLAY_PATH">Camp</NuxtLink> to fight.
         </p>
         <div
           v-if="encounterMessage"
@@ -614,7 +624,7 @@ async function copyShareLink() {
             }}
             This exploration is over.
           </p>
-          <UiButton ref="defeatContinue" to="/players/play">Back to the lobby</UiButton>
+          <UiButton ref="defeatContinue" @click="backToCamp">Back to Camp</UiButton>
         </div>
       </div>
 
@@ -629,14 +639,13 @@ async function copyShareLink() {
         v-if="inventoryOpen && ownHero"
         :hero-id="ownHero.heroId"
         :hero="heroSheet"
+        :progress="inventoryProgress"
         :drink="drinkPotion"
         :unconfirmed-drinks="unconfirmedDrinks"
         :gauges="ownGauges"
         @close="closeInventory"
         @equipment-changed="explorer.loadHeroAppearance"
-      >
-        <template #gauges><HeroGauges :hero="ownHero" /></template>
-      </HeroInventoryModal>
+      />
       <ChestLootModal
         v-if="chestLoot"
         :interaction="chestLoot"
@@ -871,7 +880,8 @@ async function copyShareLink() {
     z-index: calc(var(--z-overlay) + 1);
     inset: 0;
     display: grid;
-    place-items: center;
+    grid-template-rows: minmax(0, 1fr);
+    place-items: safe center;
     padding: var(--space-4);
     background: rgb(16 13 20 / 72%);
   }
@@ -881,6 +891,10 @@ async function copyShareLink() {
     gap: var(--space-4);
     justify-items: center;
     max-inline-size: 28rem;
+    max-block-size: 100%;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
     padding: var(--space-6) var(--space-5) var(--space-5);
     background: var(--color-surface-raised);
     box-shadow: var(--frame-danger), var(--shadow-lg);

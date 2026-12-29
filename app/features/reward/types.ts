@@ -111,6 +111,8 @@ export interface HeroInventory {
   heroId: string;
   items: InventoryItem[];
   consumables: InventoryItem[];
+  /** Base damage of the right-hand weapon, or zero when unarmed. */
+  activeWeaponBaseDamage?: number;
   /** Absent on older Reward versions: the screen then hides the counters. */
   capacity?: InventoryCapacity | null;
 }

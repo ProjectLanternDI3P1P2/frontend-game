@@ -1,448 +1,678 @@
 <script setup lang="ts">
-import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
-import {
-  PlayerHubClient,
-  PlayerHubError,
-  playerHubUrl,
-} from "~/features/player/api/playerHub";
 import ActiveSessionNotice from "~/features/player/components/ActiveSessionNotice.vue";
-import DungeonHall from "~/components/DungeonHall.vue";
-import EquippedHero from "~/features/reward/components/EquippedHero.vue";
+import CampHeroInventory from "~/features/player/components/CampHeroInventory.vue";
+import CampScenery from "~/features/player/components/CampScenery.vue";
+import HeroPortraitPlaceholder from "~/features/player/components/HeroPortraitPlaceholder.vue";
+import HeroSheetView from "~/features/player/components/HeroSheetView.vue";
+import PlayCodeModal from "~/features/player/components/PlayCodeModal.vue";
+import {
+  sessionAction,
+  usePlayPreparation,
+} from "~/features/player/composables/usePlayPreparation";
+import { PLAY_PATH } from "~/features/player/lobbyClosure";
+import { HERO_ROSTER_CAPACITY, type HeroSummary } from "~/features/player/types";
 import { useHeroEquipment } from "~/features/reward/composables/useHeroEquipment";
-import HeroSelectionModal from "~/features/player/components/HeroSelectionModal.vue";
-import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
-import { useHeroes } from "~/features/player/composables/useHeroes";
-import { useActiveSessionResume } from "~/features/player/composables/useActiveSessionResume";
-import type { HeroSummary } from "~/features/player/types";
-import { formatSeed, missingSeedCharacters, seedError } from "~/features/dungeon/seed";
-import { createIdempotencyKey } from "~/shared/utils/idempotency";
-import { findSelectedHeroId } from "~/features/player/utils/selectedHero";
+import { useToast } from "~/shared/composables/useToast";
+import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
 
-definePageMeta({ layout: "default" });
-useHead({ title: "Lobby" });
+definePageMeta({ layout: "default", fullBleed: true, alias: ["/", "/home"] });
+useHead({ title: "Camp" });
 
 const route = useRoute();
 const router = useRouter();
-const config = useRuntimeConfig();
-const playerId = computed(() => String(route.params.playerId || "me"));
-const { heroes, load: loadHeroes, select } = useHeroes();
-const selectedId = computed(() => findSelectedHeroId(heroes.value));
-const loading = ref(true);
-const creating = ref(false);
-const joining = ref(false);
-const inviteCode = ref("");
-const selectingHero = ref(false);
-const heroPickerOpen = ref(false);
-const error = ref("");
-const replaySeed = ref(
-  formatSeed(typeof route.query.seed === "string" ? route.query.seed : ""),
+const codeAction = computed(() => {
+  if (typeof route.query.seed === "string" || route.query.mode === "replay")
+    return "replay";
+  if (route.query.mode === "join") return "join";
+  return undefined;
+});
+const tab = computed(() => (route.query.tab === "inventory" ? "inventory" : "sheet"));
+const requestedHeroId = computed(() =>
+  typeof route.query.hero === "string" ? route.query.hero : undefined,
 );
-let hub: PlayerHubClient | null = null;
-function playerHub(): PlayerHubClient {
-  hub ??= new PlayerHubClient(
-    playerHubUrl(config.public.apiGatewayUrl),
-    () => undefined,
-  );
-  return hub;
-}
-const { activeSessionId, resuming, resumeError, capture, clear, resume } =
-  useActiveSessionResume(playerId, {
-    getSessionSnapshot: (sessionId) => playerHub().getSessionSnapshot(sessionId),
-    navigate: (path) => router.push(path),
+const {
+  heroes,
+  selectedId,
+  loading,
+  loadError,
+  load,
+  message,
+  pendingMode,
+  busy,
+  inviteCode,
+  replaySeed,
+  replayMode,
+  depart,
+  canDepart,
+  resetFeedback,
+  activeSessionId,
+  resuming,
+  resumeError,
+  resume,
+  clear,
+} = usePlayPreparation();
+const equipped = useHeroEquipment(() => heroes.value.map(({ id }) => id));
+const viewedHero = computed(() => {
+  const id = requestedHeroId.value ?? selectedId.value;
+  return id ? heroes.value.find((hero) => hero.id === id) : heroes.value[0];
+});
+const roster = useTemplateRef<HTMLElement>("roster");
+const { info, remove } = useToast();
+let codeTrigger: HTMLElement | null = null;
+let sessionToastId: string | undefined;
+
+watch(
+  [roster, () => viewedHero.value?.id],
+  ([list]) => {
+    list
+      ?.querySelector('[aria-pressed="true"]')
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  },
+  { flush: "post" },
+);
+
+function campLocation(
+  hero: string | undefined,
+  view = tab.value,
+  mode?: "join" | "replay",
+) {
+  return router.resolve({
+    path: PLAY_PATH,
+    query: {
+      hero,
+      tab: view === "inventory" ? view : undefined,
+      mode,
+    },
   });
-const selectedHero = computed(
-  () => heroes.value.find((hero) => hero.id === selectedId.value) ?? null,
-);
-const equipped = useHeroEquipment(() =>
-  selectedHero.value ? [selectedHero.value.id] : [],
-);
-const isJoinScreen = computed(() => route.path === "/players/play");
-const replaySeedInvalid = computed(() => seedError(replaySeed.value));
-const replaySeedMissing = computed(() => missingSeedCharacters(replaySeed.value));
-const hasValidReplaySeed = computed(
-  () => !replaySeedInvalid.value && replaySeedMissing.value === 0,
-);
-const canCreateLobby = computed(
-  () =>
-    Boolean(selectedHero.value) &&
-    !selectedHero.value?.isEngagedInActiveSession &&
-    (!replaySeed.value || hasValidReplaySeed.value),
-);
-
-function typeReplaySeed(event: Event): void {
-  const input = event.target as HTMLInputElement;
-  input.value = replaySeed.value = formatSeed(input.value);
 }
 
-async function load(): Promise<void> {
-  loading.value = true;
-  try {
-    await loadHeroes();
-  } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : "Unable to load heroes.";
-  } finally {
-    loading.value = false;
+async function chooseHero(hero: HeroSummary) {
+  if (busy.value) return;
+  resetFeedback();
+  await router.push(campLocation(hero.id).fullPath);
+  if (sessionToastId) remove(sessionToastId);
+  sessionToastId = hero.activeSession
+    ? info(`Choose “${sessionAction(hero.activeSession.state)}” to continue.`, {
+        title: `${hero.name} is in an active session`,
+        duration: 5_000,
+      })
+    : undefined;
+}
+
+function showCode(mode: "join" | "replay", event: MouseEvent) {
+  resetFeedback();
+  codeTrigger = event.currentTarget as HTMLElement;
+  return router.push(campLocation(requestedHeroId.value, tab.value, mode).fullPath);
+}
+
+function closeCode() {
+  if (busy.value) return;
+  const camp = campLocation(requestedHeroId.value);
+  const previous = router.options.history.state.back;
+  if (typeof previous === "string" && router.resolve(previous).name === camp.name) {
+    const origin = router.resolve(previous);
+    if (!origin.query.mode && !origin.query.seed) {
+      router.back();
+      return;
+    }
   }
+  return router.replace(camp.fullPath);
 }
 
-async function createLobby(): Promise<void> {
-  const hero = selectedHero.value;
-  if (!hero || !canCreateLobby.value) return;
-  creating.value = true;
-  error.value = "";
-  clear();
-  try {
-    const session = await playerHub().createSoloLobby({
-      commandId: createIdempotencyKey(),
-      heroId: hero.id,
-      dungeonSeed: replaySeed.value || undefined,
-    });
-    await router.push(
-      `/players/${encodeURIComponent(playerId.value)}/play/lobbies/${session.sessionId}`,
-    );
-  } catch (cause) {
-    if (capture(cause)) return;
-    error.value =
-      cause instanceof PlayerHubError ? cause.message : "Unable to create the lobby.";
-  } finally {
-    creating.value = false;
-  }
+watch(
+  codeAction,
+  (mode) => {
+    if (mode) return;
+    if (!activeSessionId.value) resetFeedback();
+    codeTrigger?.focus();
+    codeTrigger = null;
+  },
+  { flush: "post" },
+);
+
+async function afterDeletion() {
+  await load();
+  await router.replace(campLocation(undefined).fullPath);
 }
 
-async function joinLobby(): Promise<void> {
-  const hero = selectedHero.value;
-  const code = inviteCode.value.trim().toUpperCase();
-  if (
-    joining.value ||
-    creating.value ||
-    !hero ||
-    hero.isEngagedInActiveSession ||
-    !code
-  )
-    return;
-  joining.value = true;
-  error.value = "";
-  clear();
-  try {
-    const session = await playerHub().joinLobby({
-      commandId: createIdempotencyKey(),
-      inviteCode: code,
-      heroId: hero.id,
-    });
-    await router.push(
-      `/players/${encodeURIComponent(playerId.value)}/play/lobbies/${session.sessionId}`,
-    );
-  } catch (cause) {
-    if (capture(cause)) return;
-    error.value =
-      cause instanceof PlayerHubError ? cause.message : "Unable to join the lobby.";
-  } finally {
-    joining.value = false;
-  }
-}
-
-async function selectHero(hero: HeroSummary): Promise<void> {
-  if (hero.isEngagedInActiveSession) return;
-  selectingHero.value = true;
-  error.value = "";
-  try {
-    await select(hero.id);
-    heroPickerOpen.value = false;
-  } catch (cause) {
-    error.value =
-      cause instanceof Error ? cause.message : "Unable to select this hero.";
-  } finally {
-    selectingHero.value = false;
-  }
-}
-
-onMounted(load);
-onBeforeUnmount(() => void hub?.disconnect());
 </script>
 
 <template>
-  <div>
-    <NuxtPage v-if="!isJoinScreen" />
-    <div v-else class="join-game">
-      <h1>Join a game</h1>
-      <ActiveSessionNotice
-        v-if="activeSessionId"
-        class="join-game__resume"
-        :resuming="resuming"
-        :error="resumeError"
-        @resume="resume"
-        @dismiss="clear"
-      />
-      <p v-if="error" class="join-game__notice" role="alert">{{ error }}</p>
-      <p v-else-if="loading" class="join-game__notice">Loading your heroes…</p>
-      <div v-else class="join-game__layout">
-        <aside class="join-game__hero" aria-label="Selected hero">
-          <DungeonHall class="join-game__hall" torches>
-            <EquippedHero
-              v-if="selectedHero"
-              :class-code="selectedHero.classCode"
-              :appearance="selectedHero.appearance"
-              :equipped="equipped[selectedHero.id]"
-              :scale="5"
-              animated
-              :label="`${selectedHero.name} portrait`"
+  <div
+    class="camp layout-container"
+    :class="{ 'camp--inventory': tab === 'inventory' && viewedHero }"
+    :inert="Boolean(codeAction) && !loading && !loadError"
+  >
+    <CampScenery class="camp__scenery" view="room" />
+    <h1 class="visually-hidden">Camp</h1>
+    <p v-if="loading" aria-live="polite">Loading your heroes…</p>
+    <div v-else-if="loadError" class="camp__notice" role="alert">
+      <p>{{ loadError }}</p>
+      <UiButton :size="ButtonSize.SM" @click="load()">Retry</UiButton>
+    </div>
+    <template v-else>
+      <div class="camp__workspace">
+        <section class="camp__roster" aria-labelledby="camp-roster-title">
+          <h2 id="camp-roster-title">
+            My heroes <small>{{ heroes.length }}/{{ HERO_ROSTER_CAPACITY }}</small>
+          </h2>
+          <ul v-if="heroes.length" ref="roster" class="camp__heroes scroll-pane">
+            <li v-for="hero in heroes" :key="hero.id">
+              <button
+                type="button"
+                class="camp__hero"
+                :aria-pressed="hero.id === viewedHero?.id"
+                :disabled="busy"
+                @click="chooseHero(hero)"
+              >
+                <HeroPortraitPlaceholder
+                  thumbnail
+                  :class-code="hero.classCode"
+                  :appearance="hero.appearance"
+                  :equipment="equipped[hero.id]"
+                />
+                <span class="camp__hero-label">
+                  <strong :title="hero.name">{{ hero.name }}</strong>
+                  <small>{{
+                    hero.activeSession ? "In session" : `Level ${hero.level}`
+                  }}</small>
+                </span>
+              </button>
+            </li>
+          </ul>
+          <UiButton
+            v-if="heroes.length < HERO_ROSTER_CAPACITY"
+            class="camp__create"
+            to="/players/me/heroes/new"
+            :size="ButtonSize.SM"
+            :variant="ButtonVariant.SECONDARY"
+            >Create a hero</UiButton
+          >
+        </section>
+        <section
+          v-if="viewedHero"
+          class="camp__hero-space"
+          aria-label="Selected hero workspace"
+        >
+          <nav class="camp__tabs" aria-label="Hero views">
+            <NuxtLink
+              :to="campLocation(viewedHero.id, 'sheet').fullPath"
+              :aria-current="tab === 'sheet' ? 'page' : undefined"
+              >Hero sheet</NuxtLink
+            >
+            <NuxtLink
+              :to="campLocation(viewedHero.id, 'inventory').fullPath"
+              :aria-current="tab === 'inventory' ? 'page' : undefined"
+              >Inventory</NuxtLink
+            >
+          </nav>
+          <div
+            :key="`${viewedHero.id}:${tab}`"
+            class="camp__hero-view"
+            :class="tab === 'inventory' ? 'camp__hero-view--inventory' : 'scroll-pane'"
+          >
+            <CampHeroInventory
+              v-if="tab === 'inventory'"
+              :key="viewedHero.id"
+              :hero="viewedHero"
             />
-          </DungeonHall>
-          <div class="join-game__identity">
-            <template v-if="selectedHero">
-              <div>
-                <h2>{{ selectedHero.name }}</h2>
-                <p>
-                  <span class="join-game__class">{{ selectedHero.classCode }}</span>
-                  level {{ selectedHero.level }}
-                  <NewGamePlusBadge :dungeon-level="selectedHero.dungeonLevel" />
-                </p>
-              </div>
-              <div class="join-game__hero-actions">
-                <UiButton
-                  v-if="selectedHero.activeSession"
-                  :size="ButtonSize.SM"
-                  :busy="resuming"
-                  @click="resume(selectedHero.activeSession.id)"
-                >
-                  Resume game
-                </UiButton>
-                <UiButton
-                  :size="ButtonSize.SM"
-                  :variant="ButtonVariant.GHOST"
-                  @click="heroPickerOpen = true"
-                  >Change hero</UiButton
-                >
-              </div>
-            </template>
-            <template v-else>
-              <div>
-                <h2>No hero selected</h2>
-                <p>Select a hero before creating a lobby.</p>
-              </div>
-              <UiButton :size="ButtonSize.SM" @click="heroPickerOpen = true"
-                >Choose a hero</UiButton
-              >
-            </template>
+            <HeroSheetView
+              v-else
+              :key="viewedHero.id"
+              player-id="me"
+              :hero-id="viewedHero.id"
+              @deleted="afterDeletion"
+            />
           </div>
-        </aside>
-        <section class="join-game__content" aria-label="Lobby actions">
-          <article class="join-game__card">
-            <h2>Create a lobby</h2>
-            <p>Prepare your hero, then start the run when you are ready.</p>
-            <label class="join-game__seed" for="dungeon-seed">
-              <span class="join-game__seed-label">Dungeon code (optional)</span>
-              <span class="join-game__seed-help"
-                >Type one to replay the exact same rooms. Leave it empty for a new
-                dungeon.</span
-              >
-              <input
-                id="dungeon-seed"
-                :value="replaySeed"
-                autocomplete="off"
-                autocapitalize="characters"
-                spellcheck="false"
-                placeholder="0KX4-M2T9-QZ7PA"
-                :aria-invalid="Boolean(replaySeedInvalid)"
-                :aria-describedby="replaySeed ? 'dungeon-seed-hint' : undefined"
-                @input="typeReplaySeed"
-              />
-              <span
-                v-if="replaySeed"
-                id="dungeon-seed-hint"
-                :class="{ 'join-game__seed-hint--error': replaySeedInvalid }"
-              >
-                {{
-                  replaySeedInvalid ??
-                  (hasValidReplaySeed
-                    ? "Ready to replay."
-                    : `${replaySeedMissing} more character${replaySeedMissing === 1 ? "" : "s"}.`)
-                }}
-              </span>
-            </label>
-            <UiButton
-              :size="ButtonSize.LG"
-              :busy="creating"
-              :disabled="!canCreateLobby"
-              data-cy="create-lobby"
-              @click="createLobby"
-              >{{ creating ? "Creating…" : "Create lobby" }}</UiButton
-            >
-          </article>
-          <article class="join-game__card">
-            <h2>Join a lobby</h2>
-            <p>Enter the code your friend shares, up to four players per game.</p>
-            <label class="join-game__seed" for="invite-code">
-              <span class="join-game__seed-label">Lobby code</span>
-              <input
-                id="invite-code"
-                v-model="inviteCode"
-                autocomplete="off"
-                autocapitalize="characters"
-                spellcheck="false"
-                placeholder="ABC123"
-                @keydown.enter="joinLobby"
-              />
-            </label>
-            <UiButton
-              :size="ButtonSize.SM"
-              :variant="ButtonVariant.PRIMARY"
-              :busy="joining"
-              :disabled="
-                !selectedHero ||
-                selectedHero.isEngagedInActiveSession ||
-                !inviteCode.trim()
-              "
-              @click="joinLobby"
-              >{{ joining ? "Joining…" : "Join lobby" }}</UiButton
-            >
-          </article>
+        </section>
+        <section v-else class="camp__empty">
+          <h2>{{ heroes.length ? "Hero unavailable" : "No heroes yet" }}</h2>
+          <p>
+            {{
+              heroes.length
+                ? "Choose another hero from the roster."
+                : "Create a hero to prepare your first run."
+            }}
+          </p>
         </section>
       </div>
-    </div>
-    <HeroSelectionModal
-      v-model="heroPickerOpen"
-      :heroes="heroes"
-      :selected-hero-id="selectedId"
-      :busy="selectingHero"
-      @select="selectHero"
-    />
+
+      <section
+        v-if="viewedHero || codeAction"
+        class="camp__departure"
+        aria-labelledby="camp-departure-title"
+      >
+        <div
+          v-if="!codeAction && (message || activeSessionId)"
+          class="camp__feedback scroll-pane"
+        >
+          <ActiveSessionNotice
+            v-if="activeSessionId"
+            :resuming="resuming"
+            :error="resumeError"
+            @resume="resume"
+            @dismiss="clear"
+          />
+          <p v-if="message" class="camp__notice" role="alert">{{ message }}</p>
+        </div>
+        <div class="camp__departure-bar">
+          <div class="camp__departure-intro">
+            <div class="camp__passage">
+              <CampScenery view="passage" />
+            </div>
+            <h2 id="camp-departure-title">Dungeon departure</h2>
+          </div>
+          <div class="camp__actions">
+            <UiButton
+              v-if="viewedHero?.activeSession"
+              :size="ButtonSize.SM"
+              :busy="resuming"
+              :disabled="busy && !resuming"
+              @click="resume(viewedHero.activeSession.id)"
+            >
+              {{ sessionAction(viewedHero.activeSession.state) }}
+            </UiButton>
+            <template v-else>
+              <UiButton
+                :size="ButtonSize.SM"
+                :busy="pendingMode === 'solo'"
+                :disabled="!canDepart(viewedHero)"
+                data-cy="enter-dungeon"
+                aria-label="Play solo"
+                @click="depart('solo', viewedHero)"
+              >
+                <span class="camp__action-label">Play solo</span>
+                <span class="camp__action-short" aria-hidden="true">Solo</span>
+              </UiButton>
+              <UiButton
+                :size="ButtonSize.SM"
+                :variant="ButtonVariant.SECONDARY"
+                :busy="pendingMode === 'create'"
+                :disabled="!canDepart(viewedHero)"
+                data-cy="create-lobby"
+                aria-label="Create a multiplayer lobby"
+                @click="depart('create', viewedHero)"
+              >
+                <span class="camp__action-label">Create lobby</span>
+                <span class="camp__action-short" aria-hidden="true">Host</span>
+              </UiButton>
+              <UiButton
+                :size="ButtonSize.SM"
+                :variant="ButtonVariant.GHOST"
+                :disabled="busy"
+                aria-label="Join a lobby"
+                aria-haspopup="dialog"
+                @click="showCode('join', $event)"
+              >
+                <span class="camp__action-label">Join a lobby</span>
+                <span class="camp__action-short" aria-hidden="true">Join</span>
+              </UiButton>
+              <UiButton
+                :size="ButtonSize.SM"
+                :variant="ButtonVariant.GHOST"
+                :disabled="busy"
+                aria-label="Replay a dungeon"
+                aria-haspopup="dialog"
+                @click="showCode('replay', $event)"
+              >
+                <span class="camp__action-label">Replay a dungeon</span>
+                <span class="camp__action-short" aria-hidden="true">Replay</span>
+              </UiButton>
+            </template>
+          </div>
+        </div>
+      </section>
+      <PlayCodeModal
+        v-if="codeAction"
+        :key="codeAction"
+        v-model:invite="inviteCode"
+        v-model:seed="replaySeed"
+        v-model:replay-mode="replayMode"
+        :kind="codeAction"
+        :busy="busy"
+        :enabled="canDepart(viewedHero)"
+        @submit="depart(codeAction, viewedHero)"
+        @close="closeCode"
+      >
+        <template #feedback>
+          <ActiveSessionNotice
+            v-if="activeSessionId"
+            :resuming="resuming"
+            :error="resumeError"
+            @resume="resume"
+            @dismiss="clear"
+          />
+          <p v-if="message" class="camp__notice" role="alert">{{ message }}</p>
+        </template>
+      </PlayCodeModal>
+    </template>
   </div>
 </template>
 
 <style scoped lang="scss">
-.join-game {
-  display: grid;
-  gap: var(--space-5);
+.camp {
+  position: relative;
+  display: flex;
+  min-block-size: 0;
+  min-inline-size: 0;
+  flex-direction: column;
+  isolation: isolate;
+  gap: clamp(var(--space-2), 1.6dvh, var(--space-4));
+  padding-block: clamp(var(--space-2), 2dvh, var(--space-5));
 
-  h1 {
-    font-size: var(--font-size-2xl);
+  & > &__scenery {
+    z-index: -1;
+    inset-inline: 50% auto;
+    inline-size: 100vw;
+    translate: -50% 0;
   }
 
-  &__notice {
+  h2 {
+    font-size: var(--font-size-xl);
+  }
+  small {
+    font-size: var(--font-size-xs);
     color: var(--color-text-muted);
+  }
 
-    &[role="alert"] {
-      padding: var(--space-4);
-      background: var(--color-surface-raised);
-      box-shadow: var(--frame-danger);
-      color: var(--color-text-primary);
+  &__workspace {
+    display: grid;
+    flex: 1;
+    min-block-size: 0;
+    isolation: isolate;
+    gap: var(--space-3);
+    grid-template-rows: auto minmax(0, 1fr);
+
+    @include bp.from("lg") {
+      grid-template-columns: minmax(12rem, 0.75fr) minmax(0, 3fr);
+      grid-template-rows: minmax(0, 1fr);
     }
   }
 
-  &__layout {
+  &__roster,
+  &__departure,
+  &__empty {
     display: grid;
-    gap: var(--space-6);
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: color-mix(in srgb, var(--color-surface-raised) 94%, transparent);
+    box-shadow: var(--frame-strong);
+  }
+
+  &__roster {
+    min-block-size: 0;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    align-items: center;
+    grid-template-areas: "title create" "heroes heroes";
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
 
     @include bp.from("lg") {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      align-items: start;
+      grid-template-areas: "title" "heroes" "create";
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      align-items: stretch;
+      padding: var(--space-3);
+    }
+  }
+  &__roster h2 {
+    display: flex;
+    grid-area: title;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-2);
+    font-size: var(--font-size-lg);
+  }
+
+  &__create {
+    grid-area: create;
+    justify-self: start;
+  }
+
+  &__heroes {
+    display: grid;
+    grid-area: heroes;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(8.5rem, max-content);
+    width: 100%;
+    padding: var(--pixel);
+    margin: 0;
+    gap: var(--space-2);
+    list-style: none;
+
+    @include bp.from("lg") {
+      grid-auto-flow: row;
+      grid-auto-columns: auto;
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
     }
   }
 
   &__hero {
-    background: var(--color-surface-raised);
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    min-height: 3rem;
+    width: 100%;
+    padding: var(--space-2);
+    border: 0;
+    background: var(--color-surface-overlay);
+    box-shadow: var(--frame-subtle);
+    color: var(--color-text-primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  &__hero[aria-pressed="true"],
+  &__hero:hover {
+    box-shadow: var(--frame-accent);
+  }
+  &__hero-label {
+    display: grid;
+    min-width: 0;
+  }
+  &__hero-label strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  &__hero-space {
+    display: grid;
+    min-width: 0;
+    min-block-size: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--space-2);
+    background: color-mix(in srgb, var(--color-surface-base) 85%, transparent);
     box-shadow: var(--frame-subtle);
   }
 
-  &__hall {
-    height: 22rem;
-    padding-bottom: 3rem;
+  &__hero-view {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    padding: var(--space-2);
   }
 
-  &__identity {
+  &__hero-view--inventory {
+    min-block-size: 0;
+    min-inline-size: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-content: stretch;
+    overflow: clip;
+  }
+
+  &__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    border-bottom: 1px solid var(--color-border-accent);
+    background: var(--color-surface-raised);
+  }
+
+  &__tabs a {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 2px solid transparent;
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+
+  &__tabs a[aria-current="page"] {
+    border-color: var(--color-text-highlight);
+    color: var(--color-text-highlight);
+    font-weight: var(--font-weight-bold);
+  }
+
+  &__departure {
+    flex: none;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    background:
+      linear-gradient(90deg, rgb(71 38 29 / 62%), transparent 58%),
+      var(--color-surface-raised);
+  }
+
+  &__departure-bar,
+  &__actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    gap: var(--space-2);
+  }
+  &__departure-bar {
     justify-content: space-between;
-    gap: var(--space-3) var(--space-5);
-    padding: var(--space-4) var(--space-5);
-
-    > :first-child {
-      min-width: 0;
-    }
-
-    h2 {
-      overflow-wrap: anywhere;
-    }
-
-    p {
-      color: var(--color-text-muted);
-    }
   }
 
-  &__hero-actions {
+  &__departure-intro {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
-
-  &__class {
-    text-transform: capitalize;
-  }
-
-  &__content {
-    display: grid;
-    gap: var(--space-6);
-  }
-
-  &__card {
-    display: grid;
-    justify-items: start;
+    align-items: center;
     gap: var(--space-4);
+  }
 
-    p {
-      max-width: 52ch;
-      color: var(--color-text-muted);
-    }
+  &__passage {
+    position: relative;
+    display: none;
+    inline-size: 7rem;
+    block-size: 4.25rem;
+    box-shadow: var(--frame-subtle);
 
-    &--empty {
-      gap: var(--space-2);
-      border-top: var(--pixel) solid var(--color-border-subtle);
-      padding-top: var(--space-5);
+    @media (min-width: 64rem) and (min-height: 42rem) {
+      display: block;
     }
   }
 
-  &__seed {
-    display: grid;
-    width: 100%;
-    gap: var(--space-2);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
+  &__action-short {
+    display: none;
+  }
 
-    input {
-      min-block-size: 3.25rem;
-      max-width: 22rem;
-      margin: var(--pixel);
-      border: 0;
-      padding-inline: var(--space-4);
-      background: var(--color-surface-sunken);
-      box-shadow: var(--frame-strong);
-      color: var(--color-text-primary);
-      font-family: var(--font-family-display);
-      font-size: var(--font-size-lg);
-      text-transform: uppercase;
+  &__feedback {
+    max-block-size: 24dvh;
+    padding: var(--pixel);
+  }
 
-      &:focus-visible {
-        box-shadow: var(--frame-accent);
-        outline: none;
+  &__empty {
+    display: block;
+    overflow: auto;
+  }
+
+  @media (max-width: 41rem) {
+    &__departure-intro {
+      display: contents;
+    }
+
+    &__roster h2 {
+      font-size: 1.125rem;
+    }
+    &__create {
+      padding-inline: var(--space-2);
+    }
+
+    &__hero {
+      min-block-size: 2.5rem;
+      padding: var(--space-1);
+    }
+    &__departure h2 {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    &__actions {
+      display: grid;
+      inline-size: 100%;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+
+      :deep(.ui-button) {
+        min-inline-size: 0;
+        padding-inline: var(--space-2);
+        line-height: 1.1;
       }
-
-      &::placeholder {
-        color: var(--color-border-strong);
-        opacity: 1;
-      }
     }
   }
 
-  &__seed-label {
-    color: var(--color-text-primary);
-    font-size: var(--font-size-md);
-    font-weight: var(--font-weight-medium);
+  @media (max-width: 28rem) {
+    &__actions {
+      display: flex;
+      flex-wrap: nowrap;
+      gap: var(--space-1);
+    }
+    &__actions :deep(.ui-button) {
+      flex: 1 1 0;
+      padding-inline: var(--space-1);
+      font-size: var(--font-size-sm);
+    }
+    &__action-label {
+      display: none;
+    }
+    &__action-short {
+      display: inline;
+    }
+  }
+  &__notice {
+    padding: var(--space-3);
+    box-shadow: var(--frame-danger);
   }
 
-  &__seed-hint--error {
-    color: var(--color-danger);
+  @media (width < 64rem) and (height <= 42rem) {
+    &--inventory &__roster {
+      grid-template: "heroes create" auto / minmax(0, 1fr) auto;
+      padding: var(--space-1);
+    }
+
+    &--inventory &__roster h2 {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  @media (40rem <= width < 64rem) and (height <= 30rem) {
+    &--inventory &__workspace {
+      grid-template: minmax(0, 1fr) / 10rem minmax(0, 1fr);
+    }
+
+    &--inventory &__roster {
+      grid-template: "heroes" minmax(0, 1fr) "create" auto / minmax(0, 1fr);
+    }
+
+    &--inventory &__heroes {
+      grid-auto-flow: row;
+      grid-auto-columns: auto;
+      align-content: start;
+    }
+
+    &--inventory &__departure h2 {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
   }
 }
 </style>

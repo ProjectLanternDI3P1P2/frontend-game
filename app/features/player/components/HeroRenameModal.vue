@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
+import { useDialogFocus } from "~/shared/composables/useDialogFocus";
 import { ButtonType, ButtonVariant } from "~/shared/ui/UiButton.vue";
 import { ModalSize } from "~/shared/ui/UiModal.vue";
 import { GatewayError } from "~/shared/utils/gateway";
@@ -22,6 +23,8 @@ const emit = defineEmits<{
 const name = ref("");
 const saving = ref(false);
 const error = ref("");
+const form = ref<HTMLFormElement | null>(null);
+useDialogFocus(form);
 // Read from the rules: the field only reports its validity once edited or left.
 const canSave = computed(
   () =>
@@ -31,10 +34,12 @@ const canSave = computed(
 
 watch(
   () => props.modelValue,
-  (open) => {
+  async (open) => {
     if (!open) return;
     name.value = props.heroName;
     error.value = "";
+    await nextTick();
+    form.value?.querySelector("input")?.focus();
   },
   { immediate: true },
 );
@@ -80,7 +85,7 @@ async function save() {
     :close-on-escape="!saving"
     @update:model-value="close"
   >
-    <form class="hero-rename" @submit.prevent="save">
+    <form ref="form" class="hero-rename" @submit.prevent="save">
       <PlayerValidatedInput
         id="hero-rename-name"
         :model-value="name"

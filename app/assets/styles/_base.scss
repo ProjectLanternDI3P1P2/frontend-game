@@ -1,16 +1,36 @@
 // ADR-FE-010 — Base element styles, built exclusively from tokens.
 
+html,
 body {
+  block-size: 100%;
+  overflow: hidden;
+}
+
+#__nuxt {
+  block-size: 100vh;
+  block-size: 100dvh;
+  overflow: clip;
+}
+
+body {
+  position: fixed;
+  inset: 0;
   background-color: var(--color-surface-base);
   color: var(--color-text-primary);
   font-family: var(--font-family-body);
   font-size: var(--font-size-md);
   line-height: var(--line-height-body);
-  min-height: 100vh;
   // The pixel face has one weight: a faked bold would blur it.
   font-synthesis-weight: none;
   accent-color: var(--color-accent);
   caret-color: var(--color-accent);
+}
+
+.scroll-pane {
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 ::selection {

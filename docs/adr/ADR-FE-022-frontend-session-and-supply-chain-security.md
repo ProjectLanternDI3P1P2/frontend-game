@@ -26,8 +26,8 @@ by what, or what the client deliberately does not claim to protect.
 - The OAuth fragment is removed from the address bar after sign-in.
 - The Gateway client sends the token as `Authorization: Bearer`. A 401 triggers
   one token refresh and one replay; a second failure clears the session and
-  redirects to `/auth` with a validated relative `redirect` (it must start with
-  `/` and not `//`), which prevents an open redirect.
+  redirects to `/auth`. The validated relative destination is stored in the
+  current tab and consumed after sign-in. It must start with `/` and not `//`.
 - A 403 is shown as "you cannot do this", never as a reason to retry.
 
 ### What the client does not protect

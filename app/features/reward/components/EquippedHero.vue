@@ -20,6 +20,8 @@ const props = withDefaults(
     appearance?: Partial<HeroAppearance> | null;
     equipped?: readonly EquipmentLook[];
     animated?: boolean;
+    /** Fit the sprite inside a size-constrained portrait container. */
+    fit?: boolean;
     scale?: number;
     label?: string;
   }>(),
@@ -38,7 +40,7 @@ const jewels = computed(() => heroJewels(props.equipped));
 </script>
 
 <template>
-  <div class="equipped-hero">
+  <div class="equipped-hero" :class="{ 'equipped-hero--fit': fit }">
     <HeroSprite
       :class-code="classCode"
       :appearance="appearance"
@@ -55,5 +57,11 @@ const jewels = computed(() => heroJewels(props.equipped));
 <style scoped lang="scss">
 :where(.equipped-hero) {
   position: relative;
+}
+
+.equipped-hero--fit :deep(canvas) {
+  max-inline-size: 100cqw;
+  max-block-size: 100cqh;
+  object-fit: contain;
 }
 </style>

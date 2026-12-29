@@ -6,17 +6,14 @@
 import CombatCommandPanel from "~/features/combat/components/CombatCommandPanel.vue";
 import CombatScene from "~/features/combat/components/CombatScene.vue";
 import CombatTurnOrder from "~/features/combat/components/CombatTurnOrder.vue";
-import {
-  continuePath,
-  outcomeTitle,
-  safeReturnPath,
-} from "~/features/combat/combatRules";
+import { outcomeTitle } from "~/features/combat/combatRules";
 import { useCombatSounds } from "~/features/combat/combatSounds";
 import { useCombat } from "~/features/combat/composables/useCombat";
 import { useMotionPreference } from "~/features/combat/composables/useMotionPreference";
 import { useHeroes } from "~/features/player/composables/useHeroes";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
+import { PLAY_PATH } from "~/features/player/lobbyClosure";
 import { onBeforeUnmount } from "vue";
 import AudioMuteToggle from "~/shared/audio/AudioMuteToggle.vue";
 import { useAudio } from "~/shared/audio/useAudio";
@@ -26,6 +23,7 @@ definePageMeta({ layout: "game" });
 useHead({ title: "Fight" });
 
 const route = useRoute();
+const router = useRouter();
 /** Null until Player answers: the only hero of a fight is then taken for the player's own. */
 const ownHeroIds = ref<string[] | null>(null);
 const { heroes, load: loadHeroes } = useHeroes();
@@ -51,21 +49,18 @@ const {
 } = combat;
 
 /**
- * Where to go once the fight is over: back to the run of the fight. Combat has already
- * reported the outcome to Dungeon, so the dungeon snapshot carries it (mobs gone, HP kept,
- * or the run lost): the client never applies an outcome itself (ADR-FE-008). The `returnTo`
- * of the URL is only followed when it is a path of this site; the way back names this fight
- * so that the run does not send the player straight back into it.
+ * Combat identifies the dungeon in its snapshot. The history entry records the fight
+ * just left, so a delayed Dungeon update cannot send the player back into it.
  */
-const returnTo = computed(() =>
-  safeReturnPath(
-    route.query.returnTo,
-    fight.value ? `/dungeon/${encodeURIComponent(fight.value.dungeonRunId)}` : "/",
-  ),
-);
-const continueTo = computed(() =>
-  continuePath(returnTo.value, String(route.params.fightId)),
-);
+const continueTo = computed(() => {
+  if (!fight.value?.dungeonRunId) return PLAY_PATH;
+  const playerId = router.options.history.state.lanternDungeonPlayer;
+  return {
+    path: `/dungeon/${encodeURIComponent(fight.value.dungeonRunId)}`,
+    query: { playerId: typeof playerId === "string" ? playerId : undefined },
+    state: { lanternFinishedCombat: fight.value.fightId },
+  };
+});
 
 /** The hero of this player was knocked out earlier in the run: they only watch. */
 const isSpectator = computed(
@@ -159,7 +154,7 @@ onMounted(() => combat.start());
 
     <p v-else-if="status === 'error'" class="combat-page__status" role="alert">
       The fight could not be loaded: {{ errorMessage }}
-      <NuxtLink :to="returnTo">Back</NuxtLink>
+      <NuxtLink :to="PLAY_PATH" replace>Back to Camp</NuxtLink>
     </p>
 
     <template v-else-if="fight">
@@ -267,7 +262,12 @@ onMounted(() => combat.start());
               </template>
             </div>
           </div>
-          <NuxtLink ref="continueLink" :to="continueTo" class="combat-page__continue">
+          <NuxtLink
+            ref="continueLink"
+            :to="continueTo"
+            class="combat-page__continue"
+            replace
+          >
             Continue
           </NuxtLink>
         </div>
@@ -279,8 +279,7 @@ onMounted(() => combat.start());
 </template>
 
 <style scoped lang="scss">
-// The HUD of the fight in the look of the dungeon's and the menus': night panels in notched
-// pixel frames over the scene, the commands at the bottom, the outcome as a dialog.
+/* In-game HUD panels, bottom commands and the outcome dialog. */
 %hud-panel {
   background-color: color-mix(in srgb, var(--color-surface-base) 90%, transparent);
   box-shadow: var(--frame-strong), var(--shadow-md);
@@ -363,7 +362,7 @@ onMounted(() => combat.start());
     margin-inline-start: auto;
   }
 
-  // Two square keys: the icon alone, the name for assistive technology and the tooltip.
+  /* The keys show icons and retain labels for tooltips and assistive technology. */
   &__motion,
   &__toggles &__sound {
     display: inline-grid;
@@ -388,12 +387,12 @@ onMounted(() => combat.start());
     }
   }
 
-  // Pressed means muted for the sound, but full animations for the motion key.
+  /* Pressed means muted for the sound and full animations for the motion key. */
   &__toggles &__sound[aria-pressed="false"] {
     color: var(--color-text-primary);
   }
 
-  // The label boxes leave the flow: only the icon is laid out, centred in its key.
+  /* Center the visible icon independently of its label. */
   &__toggle-label,
   &__toggles :deep(.ui-button__label) {
     position: absolute;
@@ -404,7 +403,7 @@ onMounted(() => combat.start());
     white-space: nowrap;
   }
 
-  // Top right on a desktop; under the HUD on a phone, scrolling if the party is large.
+  /* Top right on desktop, below the HUD on mobile. Large parties can scroll. */
   &__turns {
     position: absolute;
     z-index: var(--z-overlay);
@@ -451,7 +450,8 @@ onMounted(() => combat.start());
     z-index: calc(var(--z-overlay) + 1);
     inset: 0;
     display: grid;
-    place-items: center;
+    grid-template-rows: minmax(0, 1fr);
+    place-items: safe center;
     box-sizing: border-box;
     inline-size: 100%;
     block-size: 100%;
@@ -464,13 +464,18 @@ onMounted(() => combat.start());
     background: rgb(16 13 20 / 68%);
   }
 
-  // The dialog of the menus (UiModal): a raised night panel in the strong pixel frame.
+  /* Match the raised panel and frame of UiModal. */
   &__outcome-card {
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: var(--space-4);
-    justify-items: center;
+    align-items: center;
     inline-size: min(28rem, 100%);
-    padding: var(--space-6) var(--space-5) var(--space-5);
+    max-block-size: 100%;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: clamp(var(--space-3), 4dvh, var(--space-6)) var(--space-5);
     background: var(--color-surface-raised);
     box-shadow: var(--frame-strong), var(--shadow-lg);
     color: var(--color-text-primary);
@@ -509,6 +514,9 @@ onMounted(() => combat.start());
 
   &__xp {
     display: grid;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
     gap: var(--space-3);
     inline-size: 100%;
     padding-block-start: var(--space-4);
@@ -533,9 +541,10 @@ onMounted(() => combat.start());
     }
   }
 
-  // The primary pixel key of the menus.
+  /* Match the primary button used in menus. */
   &__continue {
     display: inline-flex;
+    flex: none;
     align-items: center;
     justify-content: center;
     min-block-size: 2.75rem;

@@ -4,8 +4,7 @@ describe("Dungeon marketplace", () => {
     cy.login();
     cy.createHero({ select: true });
     cy.visitSignedIn("/players/play?seed=0KX4-M2T9-QZ7PA");
-    cy.getByCy("create-lobby").should("be.enabled").click();
-    cy.getByCy("start-game").should("be.enabled").click();
+    cy.getByCy("replay-dungeon").should("be.enabled").click();
     cy.getByCy("dungeon-view").should("be.visible");
     cy.contains("button", "Marketplace").should("be.enabled").click();
 

@@ -35,6 +35,10 @@ const { toasts, remove } = useToast();
   pointer-events: auto;
 }
 
+body:has(.camp__departure) .ui-toast-container {
+  bottom: 8rem;
+}
+
 .ui-toast-enter-active,
 .ui-toast-leave-active {
   transition:
@@ -52,6 +56,12 @@ const { toasts, remove } = useToast();
   .ui-toast-container {
     right: var(--space-3);
     bottom: var(--space-3);
+  }
+}
+
+@media (28rem < width <= 41rem) {
+  body:has(.camp__action-label) .ui-toast-container {
+    bottom: 10.5rem;
   }
 }
 </style>

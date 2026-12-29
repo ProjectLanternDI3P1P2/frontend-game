@@ -1,30 +1,21 @@
 <script setup lang="ts">
-import type { HeroProgress, HeroSummary } from "../types";
+import type { HeroSummary } from "../types";
 import DungeonHall from "~/components/DungeonHall.vue";
 import EquippedHero from "~/features/reward/components/EquippedHero.vue";
 import type { InventoryItem } from "~/features/reward/types";
-import HeroXpBar from "./HeroXpBar.vue";
 import NewGamePlusBadge from "./NewGamePlusBadge.vue";
 import { newGamePlusLabel } from "../utils/newGamePlus";
 
 const props = defineProps<{
   hero: HeroSummary;
   equipped?: InventoryItem[];
-  progress?: HeroProgress;
   selected?: boolean;
   to: string;
 }>();
 
-/** The level of Leaderboard when it answered, Player's otherwise: never both. */
 const label = computed(() => {
   const { name, level, dungeonLevel } = props.hero;
-  const xp = props.progress;
-  return [
-    `View ${name}'s hero sheet`,
-    `level ${xp?.level ?? level}`,
-    newGamePlusLabel(dungeonLevel),
-    xp && `${xp.xpIntoLevel} / ${xp.xpForNextLevel} XP`,
-  ]
+  return [`View ${name}'s hero sheet`, `level ${level}`, newGamePlusLabel(dungeonLevel)]
     .filter(Boolean)
     .join(", ");
 });
@@ -73,10 +64,8 @@ const createdAt = computed(() => {
       {{ hero.classCode }} <NewGamePlusBadge :dungeon-level="hero.dungeonLevel" />
     </span>
     <span class="hero-collection-card__details">
-      <template v-if="!progress">Level {{ hero.level }}, </template
-      >{{ hero.maximumHealth }} HP
+      Level {{ hero.level }}, {{ hero.maximumHealth }} HP
     </span>
-    <HeroXpBar v-if="progress" :progress="progress" compact />
     <span class="hero-collection-card__created">{{
       createdAt ? `Created ${createdAt}` : "Created —"
     }}</span>
