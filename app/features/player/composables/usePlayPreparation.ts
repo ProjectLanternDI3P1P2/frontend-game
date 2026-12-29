@@ -36,7 +36,10 @@ export function usePlayPreparation() {
     () => "solo",
   );
   const hasReplaySeed = computed(
-    () => Boolean(replaySeed.value) && !seedError(replaySeed.value) && !missingSeedCharacters(replaySeed.value),
+    () =>
+      Boolean(replaySeed.value) &&
+      !seedError(replaySeed.value) &&
+      !missingSeedCharacters(replaySeed.value),
   );
 
   onMounted(() => {
@@ -105,6 +108,19 @@ export function usePlayPreparation() {
     clear();
   }
 
+  async function openLobby(
+    mode: PlayMode,
+    heroId: string,
+    code: string,
+    dungeonSeed: string | undefined,
+  ) {
+    const commandId = createIdempotencyKey();
+    const session = await (mode === "join"
+      ? playerHub().joinLobby({ commandId, heroId, inviteCode: code })
+      : playerHub().createSoloLobby({ commandId, heroId, dungeonSeed }));
+    await router.push(lobbyPath(playerId.value, session.sessionId));
+  }
+
   async function depart(mode: PlayMode, hero: HeroSummary | null | undefined) {
     if (!hero || !canDepart(hero)) return;
     const code = inviteCode.value.trim().toUpperCase();
@@ -119,11 +135,7 @@ export function usePlayPreparation() {
         await quickRun.enter(hero, dungeonSeed);
         return;
       }
-      const commandId = createIdempotencyKey();
-      const session = await (mode === "join"
-        ? playerHub().joinLobby({ commandId, heroId: hero.id, inviteCode: code })
-        : playerHub().createSoloLobby({ commandId, heroId: hero.id, dungeonSeed }));
-      await router.push(lobbyPath(playerId.value, session.sessionId));
+      await openLobby(mode, hero.id, code, dungeonSeed);
     } catch (cause) {
       if (!capture(cause))
         error.value =
