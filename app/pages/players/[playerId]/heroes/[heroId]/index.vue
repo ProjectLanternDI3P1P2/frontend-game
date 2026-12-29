@@ -24,6 +24,7 @@ import type {
 } from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
+useHead({ title: "Hero sheet" });
 
 const route = useRoute();
 const playerId = computed(() => String(route.params.playerId));

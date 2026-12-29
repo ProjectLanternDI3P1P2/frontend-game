@@ -6,6 +6,7 @@ import {
 } from "~/features/player/api/playerHub";
 import type { GameSessionSnapshot } from "~/features/player/types";
 definePageMeta({ layout: "default" });
+useHead({ title: "Run" });
 const route = useRoute();
 const config = useRuntimeConfig();
 const playerId = computed(() => String(route.params.playerId));

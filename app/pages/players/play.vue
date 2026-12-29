@@ -19,6 +19,7 @@ import { createIdempotencyKey } from "~/shared/utils/idempotency";
 import { findSelectedHeroId } from "~/features/player/utils/selectedHero";
 
 definePageMeta({ layout: "default" });
+useHead({ title: "Lobby" });
 
 const route = useRoute();
 const router = useRouter();

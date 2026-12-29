@@ -46,6 +46,7 @@ describe("XP in the hero roster", () => {
       computed,
       onMounted,
       ref,
+      useHead: vi.fn(),
       definePageMeta: vi.fn(),
       useRoute: () => ({ params: { playerId: "me" } }),
     }))

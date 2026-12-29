@@ -5,11 +5,15 @@
 const config = useRuntimeConfig();
 
 useHead({
-  titleTemplate: (title) => (title ? `${title} — Project Lantern` : "Project Lantern"),
-  // A portable static build has no environment-specific canonical URL. SSR
-  // and development receive it at runtime through NUXT_PUBLIC_SITE_URL.
+  // Every screen shares the entry's canonical URL. NUXT_PUBLIC_SITE_URL replaces the
+  // production one of nuxt.config.ts.
   link: config.public.siteUrl
-    ? [{ rel: "canonical", href: config.public.siteUrl }]
+    ? [
+        {
+          rel: "canonical",
+          href: `${config.public.siteUrl.replace(/\/+$/, "")}/`,
+        },
+      ]
     : [],
 });
 </script>

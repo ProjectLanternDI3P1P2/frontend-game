@@ -25,6 +25,7 @@ describe("Lobby page", () => {
       onMounted,
       ref,
       watch,
+      useHead: vi.fn(),
       definePageMeta: vi.fn(),
       useRoute: () => ({ params: { playerId: "player", sessionId: "session" } }),
       useRouter: () => ({ push }),
