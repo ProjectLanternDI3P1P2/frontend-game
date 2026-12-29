@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.22.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.21.0...v0.22.0) (2026-12-26)
+
+
+### Added
+
+* **ui:** add a signed-in account menu to the header ([3b3ac5d](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/3b3ac5d4cdbec301c7a08476ff7f181ad46c1268))
+* **ui:** align the game shell with the public site ([048f776](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/048f776198fd5d6d54692628492a24b2307e8746))
+
+
+### Fixed
+
+* **auth:** align sign-in screens and redirect protected tabs on logout ([96ecc85](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/96ecc8520982f68e4dedc62ca6a68b318bcff5b8))
+* **auth:** preserve protected routes through sign-in ([2143d5d](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/2143d5db3b2cd0a0aa517beae171754ba65c1fcc))
+* **auth:** restore new Keycloak sessions in open tabs ([43b1c83](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/43b1c83d4e40e31063d89377454f0c50d0ca9244))
+* **auth:** restore the shared Keycloak session on navigation ([57174e3](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/57174e36cdaca60565c21b5b5f2d47661094425a))
+* **auth:** return to the public home after signing out ([0964db1](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/0964db1343fd1333d2590c37b836f29541b43b27))
+* **auth:** sign out open tabs when the Keycloak session ends ([36e15e0](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/36e15e0db6e1bf9dcb4d6800ea88513efcaa9eea))
+* **compose:** restore RabbitMQ combat topology on startup ([62f9c2e](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/62f9c2ea6e3d4ca2389dca163f406a21ae8b0b29))
+* **leaderboard:** link to account achievements ([51ab72e](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/51ab72e8b99c0d954b4194e1362928d13593a92f))
+* **leaderboard:** use English achievement definitions in game ([5dac538](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/5dac5380e1d0a60f4445cba7a137fb7af9f26a39))
+
+
+### Changed
+
+* **game:** remove the in-game leaderboard and journal ([aa9e4bb](https://github.com/ProjectLanternDI3P1P2/frontend-game/commit/aa9e4bb1f75a4fa1fe0c4c37abade87bcf2db2c4))
+
 ## [0.21.0](https://github.com/ProjectLanternDI3P1P2/frontend-game/compare/v0.20.0...v0.21.0) (2026-12-25)
 
 
