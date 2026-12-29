@@ -31,6 +31,7 @@ import {
 import { createIdempotencyKey } from "~/shared/utils/idempotency";
 
 definePageMeta({ layout: "default" });
+useHead({ title: "Game lobby" });
 const route = useRoute();
 const router = useRouter();
 const config = useRuntimeConfig();

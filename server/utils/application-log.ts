@@ -7,7 +7,15 @@ const secrets = [
   /\b(?:api[_-]?key|token|password|secret)\s*[=:]\s*\S+\b/gi,
   /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi,
 ];
-const allowedRouteRoots = new Set(["", "auth", "demo", "dungeon", "home", "players"]);
+const allowedRouteRoots = new Set([
+  "",
+  "auth",
+  "combat",
+  "demo",
+  "dungeon",
+  "home",
+  "players",
+]);
 
 function safeText(value: string): string {
   return secrets
@@ -19,9 +27,10 @@ function safeText(value: string): string {
 export function safeRoute(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const route = value.split(/[?#]/, 1)[0];
-  if (!route || route.length > 120 || !/^\/[a-zA-Z0-9_/*:.-]*$/.test(route)) {
+  if (!route || route.length > 120 || !/^\/[a-zA-Z0-9_/*:.()-]*$/.test(route)) {
     return undefined;
   }
+  // Nuxt names a dynamic route `/dungeon/:runId()`, hence the parentheses above.
   const root = route.split("/")[1] ?? "";
   if (!allowedRouteRoots.has(root)) return undefined;
   // The first segment is a known route; later segments may be user supplied.

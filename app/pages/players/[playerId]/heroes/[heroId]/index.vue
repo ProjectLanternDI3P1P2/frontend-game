@@ -20,6 +20,7 @@ import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
 import type { HeroAbility, HeroClassOption, HeroSheet } from "~/features/player/types";
 
 definePageMeta({ layout: "default" });
+useHead({ title: "Hero sheet" });
 
 const route = useRoute();
 const playerId = computed(() => String(route.params.playerId));
