@@ -59,6 +59,11 @@ const xp = (overrides: Partial<HeroProgress> = {}): HeroProgress => ({
 });
 const credited = xp({ xpIntoLevel: 940, lastCombatId: "fight", lastCombatXp: 118 });
 
+const Link = {
+  props: { to: [String, Object], replace: Boolean },
+  template: '<a href="#"><slot /></a>',
+};
+
 async function show(status: FightStatus, heroes = [hero]) {
   vi.mocked(fetchFight).mockResolvedValue(fight(status, heroes));
   const page = mount(FightPage, {
@@ -67,7 +72,7 @@ async function show(status: FightStatus, heroes = [hero]) {
       stubs: {
         CombatScene: true,
         CombatTurnOrder: true,
-        NuxtLink: { template: '<a href="#"><slot /></a>' },
+        NuxtLink: Link,
       },
     },
   });
@@ -82,6 +87,9 @@ describe("XP on the fight page", () => {
       vi.stubGlobal(name, vue[name]);
     vi.stubGlobal("definePageMeta", vi.fn());
     vi.stubGlobal("useHead", vi.fn());
+    vi.stubGlobal("useRouter", () => ({
+      options: { history: { state: { lanternDungeonPlayer: "me" } } },
+    }));
     vi.stubGlobal("useRoute", () => ({ params: { fightId: "fight" }, query: {} }));
   });
   afterEach(() => {
@@ -138,6 +146,14 @@ describe("XP on the fight page", () => {
     const page = await show("Victory");
 
     expect(document.activeElement).toBe(page.get(".combat-page__continue").element);
+    expect(page.getComponent(Link).props()).toEqual({
+      to: {
+        path: "/dungeon/run",
+        query: { playerId: "me" },
+        state: { lanternFinishedCombat: "fight" },
+      },
+      replace: true,
+    });
     page.unmount();
   });
 

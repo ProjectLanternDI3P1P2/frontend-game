@@ -92,8 +92,10 @@ describe("HeroGauges", () => {
     expect((await show(state(57, 12))).find(".hero-gauges").exists()).toBe(false);
   });
 
-  it("leaves the bars out for screen readers, which read the numbers", async () => {
-    for (const bar of (await show()).findAll(".ui-progress"))
+  it("uses framed bars and leaves the numbers as the accessible text", async () => {
+    for (const bar of (await show()).findAll(".ui-progress")) {
       expect(bar.attributes("aria-hidden")).toBe("true");
+      expect(bar.classes()).toContain("ui-progress--framed");
+    }
   });
 });

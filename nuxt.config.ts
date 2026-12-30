@@ -32,7 +32,7 @@ export default defineNuxtConfig({
     "/**": { headers: { "x-robots-tag": "noindex, nofollow" } },
 
     // Authentication is restored from sessionStorage by Keycloak in the browser.
-    // The root route stays static so its shell remains readable before hydration.
+    // The SPA loading template supplies the indexable shell before hydration.
     "/": { ssr: false, headers: { "x-robots-tag": "index, follow" } },
     "/auth": { ssr: false },
     "/home": { ssr: false },

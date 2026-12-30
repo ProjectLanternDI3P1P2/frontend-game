@@ -22,10 +22,10 @@ gauges going down) before settling on the new state.
 
 A fight is never opened by the client: the Dungeon service opens it on a contact with
 a pack of 1 to N mobs (or the boss). The dungeon page sees `encounter.status = active`
-in its snapshot and navigates to `/combat/:fightId?returnTo=/dungeon/:runId`; a reload
-in mid-fight lands on the dungeon again and comes back to the same fight. Once the
-fight is over, Combat reports the outcome to Dungeon: the "Continue" button goes back
-to the run, whose snapshot carries the result (mobs gone, HP kept, or the run lost).
+in its snapshot and replaces the dungeon route with `/combat/:fightId`. Once the fight
+is over, Combat reports the outcome to Dungeon. “Continue” replaces the fight route
+with the run identified by the combat snapshot. The history entry records the fight
+just left so a delayed Dungeon update does not reopen it.
 
 ### APIs consumed
 

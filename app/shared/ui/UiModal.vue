@@ -21,6 +21,8 @@ const props = withDefaults(
     showCloseButton?: boolean;
     dialogClass?: string;
     bodyClass?: string;
+    /** Keep the dialog's content mounted while a child dialog is open. */
+    suspended?: boolean;
     /** Keep the modal frame and header fixed; a child owns scrolling. */
     scrollBody?: boolean;
   }>(),
@@ -33,6 +35,7 @@ const props = withDefaults(
     showCloseButton: true,
     dialogClass: "",
     bodyClass: "",
+    suspended: false,
     scrollBody: true,
   },
 );
@@ -46,7 +49,13 @@ const close = () => {
   emit("close");
 };
 const onKeydown = (event: KeyboardEvent) => {
-  if (props.modelValue && props.closeOnEscape && event.key === "Escape") close();
+  if (
+    props.modelValue &&
+    !props.suspended &&
+    props.closeOnEscape &&
+    event.key === "Escape"
+  )
+    close();
 };
 
 onMounted(() => window.addEventListener("keydown", onKeydown));
@@ -55,7 +64,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 <template>
   <Teleport to="body">
-    <div v-if="modelValue" class="ui-modal" role="presentation">
+    <div v-if="modelValue" v-show="!suspended" class="ui-modal" role="presentation">
       <button
         v-if="closeOnBackdrop"
         class="ui-modal__backdrop"
@@ -104,6 +113,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
   z-index: var(--z-overlay);
   inset: 0;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: var(--space-4);
   background-color: rgb(16 13 20 / 78%);
@@ -118,9 +128,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 .ui-modal__dialog {
   position: relative;
   z-index: var(--z-content);
-  width: min(100%, 34rem);
+  display: flex;
+  flex-direction: column;
+  width: min(100%, var(--ui-modal-width, 34rem));
   max-height: min(42rem, 100%);
-  overflow: auto;
+  min-block-size: 0;
+  overflow: hidden;
   border: 0;
   padding: 0;
   background-color: var(--color-surface-raised);
@@ -142,6 +155,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 .ui-modal__header,
 .ui-modal__footer {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -159,6 +173,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
   font-size: var(--font-size-xl);
 }
 .ui-modal__body {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: var(--space-5);
 }
 .ui-modal__body--fixed {

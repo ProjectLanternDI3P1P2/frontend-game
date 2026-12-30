@@ -15,4 +15,14 @@ describe("withoutKeycloakCallbackFragment", () => {
 
     expect(withoutKeycloakCallbackFragment(url)).toBeNull();
   });
+
+  it("removes the callback when Keycloak reports that no session exists", () => {
+    const url = new URL(
+      "http://localhost:3000/game/players/play?tab=inventory#state=sso-state&error=login_required",
+    );
+
+    expect(withoutKeycloakCallbackFragment(url)).toBe(
+      "http://localhost:3000/game/players/play?tab=inventory",
+    );
+  });
 });

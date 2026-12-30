@@ -179,7 +179,7 @@ ne fait que présenter, et la chaîne de dépendances est verrouillée et scann�
 
 - Jeton volé par un script injecté : lisible dans `sessionStorage`. Atténué par l'absence de `v-html`
   et une petite surface de dépendances ; **pas de CSP aujourd'hui**.
-- Redirection ouverte après connexion : le paramètre `redirect` doit commencer par `/` et pas `//`.
+- Redirection ouverte après connexion : la destination gardée dans l’onglet doit commencer par `/` et pas `//`.
 - Session expirée en pleine action : un rafraîchissement, un rejeu, puis retour à `/auth`.
 
 **Questions probables.**

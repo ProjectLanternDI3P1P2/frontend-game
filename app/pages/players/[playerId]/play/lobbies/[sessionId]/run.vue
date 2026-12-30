@@ -29,7 +29,7 @@ onBeforeUnmount(() => void hub?.disconnect());
 </script>
 
 <template>
-  <div class="run-placeholder">
+  <div class="run-placeholder scroll-pane">
     <h1>Run started</h1>
     <p v-if="error" role="alert">{{ error }}</p>
     <template v-else-if="session"

@@ -3,6 +3,8 @@ import { GatewayError } from "~/shared/utils/gateway";
 import { useToast } from "~/shared/composables/useToast";
 import HeroCreatedConfirmation from "~/features/player/components/HeroCreatedConfirmation.vue";
 import { usePlayerApi } from "~/features/player/api/playerApi";
+import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
+import { PLAY_PATH } from "~/features/player/lobbyClosure";
 import { useHeroes } from "~/features/player/composables/useHeroes";
 import type { HeroSheet } from "~/features/player/types";
 
@@ -11,6 +13,7 @@ useHead({ title: "Hero created" });
 
 const route = useRoute();
 const router = useRouter();
+const { previousCamp, backToCamp } = useCampNavigation();
 const playerId = computed(() => String(route.params.playerId));
 const heroId = computed(() => String(route.params.heroId));
 const hero = ref<HeroSheet | null>(null);
@@ -21,10 +24,9 @@ const selecting = ref(false);
 const error = ref("");
 const selectionError = ref("");
 const { success } = useToast();
-const heroesPath = computed(
-  () => `/players/${encodeURIComponent(playerId.value)}/heroes`,
+const createHeroPath = computed(
+  () => `/players/${encodeURIComponent(playerId.value)}/heroes/new`,
 );
-const createHeroPath = computed(() => `${heroesPath.value}/new`);
 
 async function load() {
   loading.value = true;
@@ -56,7 +58,10 @@ async function selectHero() {
   selectionError.value = "";
   try {
     await select(heroId.value);
-    await router.push(heroesPath.value);
+    await router.replace({
+      path: PLAY_PATH,
+      query: { ...previousCamp()?.query, hero: heroId.value },
+    });
   } catch (cause) {
     selectionError.value =
       cause instanceof GatewayError ? cause.message : "Unable to select this hero.";
@@ -82,18 +87,19 @@ onMounted(load);
     :hero-count="heroCount"
     :selecting="selecting"
     :selection-error="selectionError"
-    :heroes-path="heroesPath"
     :create-hero-path="createHeroPath"
     @select="selectHero"
+    @back="backToCamp"
   />
 </template>
 
 <style scoped lang="scss">
 .hero-created-loading {
   display: grid;
-  min-height: calc(100vh - 4rem);
+  min-block-size: 0;
+  overflow: auto;
   padding: var(--space-7) var(--layout-gutter);
-  place-items: center;
+  place-items: safe center;
   color: var(--color-text-muted);
 }
 </style>

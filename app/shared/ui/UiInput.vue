@@ -9,7 +9,7 @@ export enum InputType {
 </script>
 
 <script setup lang="ts">
-withDefaults(
+const props = withDefaults(
   defineProps<{
     modelValue: string | number;
     label?: string;
@@ -20,6 +20,9 @@ withDefaults(
     placeholder?: string;
     name?: string;
     autocomplete?: string;
+    autocapitalize?: string;
+    spellcheck?: boolean;
+    normalize?: (value: string) => string;
     maxLength?: number;
     disabled?: boolean;
     required?: boolean;
@@ -33,16 +36,28 @@ withDefaults(
     placeholder: "",
     name: "",
     autocomplete: "",
+    autocapitalize: undefined,
+    spellcheck: undefined,
+    normalize: undefined,
     maxLength: undefined,
     disabled: false,
     required: false,
   },
 );
 
-defineEmits<{
+const emit = defineEmits<{
   "update:modelValue": [value: string | number];
   blur: [];
 }>();
+
+function update(event: Event) {
+  const input = event.target as HTMLInputElement;
+  if (props.normalize) {
+    const value = props.normalize(input.value);
+    if (value !== input.value) input.value = value;
+  }
+  emit("update:modelValue", input.value);
+}
 </script>
 
 <template>
@@ -65,6 +80,8 @@ defineEmits<{
         :placeholder="placeholder"
         :name="name"
         :autocomplete="autocomplete"
+        :autocapitalize="autocapitalize"
+        :spellcheck="spellcheck"
         :maxlength="maxLength"
         :disabled="disabled"
         :required="required"
@@ -72,7 +89,7 @@ defineEmits<{
         :aria-describedby="
           hint || error ? (id ? id + '-description' : undefined) : undefined
         "
-        @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
+        @input="update"
         @blur="$emit('blur')"
       />
       <span v-if="$slots.suffix" class="ui-input__adornment"

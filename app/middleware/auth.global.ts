@@ -1,7 +1,8 @@
-import { isSignInPath, signInRoute } from "~/features/auth/authRedirect";
+import { isSignInPath } from "~/features/auth/authRedirect";
 import {
   requiresGameAuthentication,
-  resolveGameSignInRedirect,
+  signInRoute,
+  takeGameSignInDestination,
 } from "~/features/auth/gameAuthRoutes";
 
 /**
@@ -18,13 +19,15 @@ export default defineNuxtRouteMiddleware((to) => {
 
   if (isSignInPath(to.path)) {
     if (authenticated) {
-      return navigateTo(resolveGameSignInRedirect(to.query.redirect));
+      return navigateTo(takeGameSignInDestination(to.query.redirect), {
+        replace: true,
+      });
     }
 
     return;
   }
 
   if (requiresGameAuthentication(to.path) && !authenticated) {
-    return navigateTo(signInRoute(to.fullPath));
+    return navigateTo(signInRoute(to.fullPath), { replace: true });
   }
 });

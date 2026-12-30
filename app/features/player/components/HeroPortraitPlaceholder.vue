@@ -15,13 +15,17 @@ withDefaults(
     appearance?: Partial<HeroAppearance> | null;
     label?: string;
     equipment?: readonly EquipmentLook[];
+    thumbnail?: boolean;
   }>(),
   { appearance: null, equipment: undefined, label: "Hero portrait" },
 );
 </script>
 
 <template>
-  <span class="hero-portrait" :class="`hero-portrait--${classCode}`">
+  <span
+    class="hero-portrait"
+    :class="[`hero-portrait--${classCode}`, { 'hero-portrait--thumbnail': thumbnail }]"
+  >
     <HeroSprite
       :class-code="classCode"
       :appearance="appearance"
@@ -40,5 +44,18 @@ withDefaults(
   height: 3.25rem;
   place-items: center;
   background: var(--color-surface-sunken);
+}
+
+.hero-portrait--thumbnail {
+  flex: none;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+
+  .hero-sprite {
+    /* Fit the 48×40 armed frame at the same scale as the unarmed frame. */
+    block-size: calc(100% * 40 / 48);
+    inline-size: auto;
+  }
 }
 </style>
