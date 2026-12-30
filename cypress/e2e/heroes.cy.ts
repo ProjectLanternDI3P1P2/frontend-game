@@ -6,10 +6,13 @@ const preview = () => cy.get('aside[aria-label="Hero preview"]');
 describe("heroes", () => {
   beforeEach(() => cy.login());
 
-  it("US-PLAYER-08 / CA1 — shows an empty roster to a new player", () => {
+  it("US-PLAYER-08 / CA1 — welcomes a new player and links to hero creation", () => {
     cy.visitSignedIn("/players/me/heroes");
-    cy.contains("h2", "No heroes yet").should("be.visible");
-    cy.contains("small", "0/10").should("be.visible");
+    cy.contains("h1", "Your first hero").should("be.visible");
+    cy.get(".camp__roster").should("not.exist");
+    cy.get('[aria-label="Hero classes"]').find("li").should("have.length", 3);
+    cy.contains("a", "Create a hero").click();
+    cy.location("pathname").should("match", /\/players\/me\/heroes\/new$/);
   });
 
   it("NO-US / resilience — explains an outage of the roster and recovers from it", () => {
@@ -26,7 +29,7 @@ describe("heroes", () => {
         down = false;
       })
       .click();
-    cy.contains("h2", "No heroes yet").should("be.visible");
+    cy.contains("h1", "Your first hero").should("be.visible");
   });
 
   it("US-PLAYER-07 / CA1 — rejects a hero name that is too short", () => {
@@ -58,6 +61,22 @@ describe("heroes", () => {
     cy.contains("label strong", "Mage").click();
     cy.contains("label", "Chosen").should("contain", "Mage");
     preview().should("contain", "Mage");
+  });
+
+  it("keeps the creation page fixed when choosing an option at the bottom", () => {
+    cy.viewport(1192, 889);
+    cy.visitSignedIn("/players/me/heroes/new");
+    cy.get('[aria-label="Hair color Azure"]').then(($swatch) => {
+      $swatch.get(0).scrollIntoView({ block: "center" });
+    });
+    cy.get('[aria-label="Hair color Azure"]')
+      .click({ scrollBehavior: false })
+      .should("be.checked");
+    cy.get("body").should("have.prop", "scrollTop", 0);
+    cy.contains("h1", "Create a hero").should("be.visible");
+    cy.get('form[aria-label="Hero customization"]').scrollTo("top");
+    cy.get("#hero-name").should("be.visible").type("Test Hero");
+    preview().find("h2").should("have.text", "Test Hero");
   });
 
   it("US-PLAYER-07 / CA3 — creates a hero from the form", () => {
@@ -116,6 +135,6 @@ describe("heroes", () => {
       });
     });
     cy.location("pathname").should("eq", "/game/players/play");
-    cy.contains("h2", "No heroes yet").should("be.visible");
+    cy.contains("h1", "Your first hero").should("be.visible");
   });
 });

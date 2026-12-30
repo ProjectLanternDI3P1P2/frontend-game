@@ -2,6 +2,7 @@
 import ActiveSessionNotice from "~/features/player/components/ActiveSessionNotice.vue";
 import CampHeroInventory from "~/features/player/components/CampHeroInventory.vue";
 import CampScenery from "~/features/player/components/CampScenery.vue";
+import CampWelcome from "~/features/player/components/CampWelcome.vue";
 import HeroPortraitPlaceholder from "~/features/player/components/HeroPortraitPlaceholder.vue";
 import HeroSheetView from "~/features/player/components/HeroSheetView.vue";
 import PlayCodeModal from "~/features/player/components/PlayCodeModal.vue";
@@ -51,6 +52,9 @@ const {
   resume,
   clear,
 } = usePlayPreparation();
+const welcomeVisible = computed(
+  () => !loading.value && !loadError.value && !heroes.value.length,
+);
 const equipped = useHeroEquipment(() => heroes.value.map(({ id }) => id));
 const viewedHero = computed(() => {
   const id = requestedHeroId.value ?? selectedId.value;
@@ -134,29 +138,29 @@ async function afterDeletion() {
   await load();
   await router.replace(campLocation(undefined).fullPath);
 }
-
 </script>
 
 <template>
   <div
     class="camp layout-container"
     :class="{ 'camp--inventory': tab === 'inventory' && viewedHero }"
-    :inert="Boolean(codeAction) && !loading && !loadError"
+    :inert="Boolean(codeAction) && !loading && !loadError && !welcomeVisible"
   >
-    <CampScenery class="camp__scenery" view="room" />
-    <h1 class="visually-hidden">Camp</h1>
+    <CampScenery class="camp__scenery" :view="welcomeVisible ? 'welcome' : 'room'" />
+    <h1 v-if="!welcomeVisible" class="visually-hidden">Camp</h1>
     <p v-if="loading" aria-live="polite">Loading your heroes…</p>
     <div v-else-if="loadError" class="camp__notice" role="alert">
       <p>{{ loadError }}</p>
       <UiButton :size="ButtonSize.SM" @click="load()">Retry</UiButton>
     </div>
+    <CampWelcome v-else-if="welcomeVisible" />
     <template v-else>
       <div class="camp__workspace">
         <section class="camp__roster" aria-labelledby="camp-roster-title">
           <h2 id="camp-roster-title">
             My heroes <small>{{ heroes.length }}/{{ HERO_ROSTER_CAPACITY }}</small>
           </h2>
-          <ul v-if="heroes.length" ref="roster" class="camp__heroes scroll-pane">
+          <ul ref="roster" class="camp__heroes scroll-pane">
             <li v-for="hero in heroes" :key="hero.id">
               <button
                 type="button"
@@ -226,14 +230,8 @@ async function afterDeletion() {
           </div>
         </section>
         <section v-else class="camp__empty">
-          <h2>{{ heroes.length ? "Hero unavailable" : "No heroes yet" }}</h2>
-          <p>
-            {{
-              heroes.length
-                ? "Choose another hero from the roster."
-                : "Create a hero to prepare your first run."
-            }}
-          </p>
+          <h2>Hero unavailable</h2>
+          <p>Choose another hero from the roster.</p>
         </section>
       </div>
 

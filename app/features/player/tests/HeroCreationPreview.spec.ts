@@ -6,6 +6,7 @@ describe("HeroCreationPreview", () => {
   it("emits cancel when its cancel button is clicked", async () => {
     const wrapper = mount(HeroCreationPreview, {
       props: {
+        formId: "hero-creation-form",
         name: "Maëlle",
         heroClass: null,
         canConfirm: false,
