@@ -42,6 +42,8 @@ vi.mock("~/features/dungeon/composables/useDungeonExplorer", () => ({
 }));
 
 beforeEach(() => {
+  runStatus.value = "active";
+  party.value = {};
   for (const [name, value] of Object.entries({
     ref,
     computed,
@@ -75,6 +77,7 @@ async function openPage() {
         UiModal: true,
         SelectedHeroXp: true,
         HeroGauges: true,
+        DungeonRunOutcome: true,
       },
     },
   });

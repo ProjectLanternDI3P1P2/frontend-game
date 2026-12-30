@@ -3,6 +3,11 @@ useHead({ title: "Component library" });
 
 const sections = [
   {
+    to: "/demo/run-end",
+    title: "End of expedition",
+    description: "Victory, defeat, and the run recap.",
+  },
+  {
     to: "/demo/actions",
     title: "Actions & states",
     description: "Buttons, icons, and badges.",
