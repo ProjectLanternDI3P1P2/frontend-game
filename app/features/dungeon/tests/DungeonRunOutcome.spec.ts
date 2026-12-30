@@ -53,7 +53,7 @@ describe("end of expedition", () => {
     await vi.advanceTimersByTimeAsync(2600);
     expect(view.get('[data-cy="run-recap"]').text()).toContain("4 / 4");
     expect(view.get("dl").text()).toContain("428");
-    expect(view.get("dl").text()).toContain("1 / 2");
+    expect(view.text()).toContain("1 / 2 standing");
     expect(view.text()).toContain("5 / 8 rooms explored");
     expect(view.text()).toContain("1 chest opened");
     expect(view.text()).toContain(fixture.seed);

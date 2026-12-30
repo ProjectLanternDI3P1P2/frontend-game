@@ -7,6 +7,15 @@ import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
 import DungeonPage from "~/pages/dungeon/[runId].vue";
 
 const runStatus = ref("active");
+vi.mock("../composables/useRunRecap", () => ({
+  useRunRecap: () => ({
+    details: ref(undefined),
+    loading: ref(false),
+    unavailable: ref([]),
+    xpPending: ref(false),
+    refresh: vi.fn(),
+  }),
+}));
 const party = ref<
   Pick<DungeonRunResponse, "heroes" | "combatEnabled" | "dungeonLevel">
 >({});

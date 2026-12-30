@@ -5,18 +5,24 @@ import UiButton from "~/shared/ui/UiButton.vue";
 import UiPixelIcon from "~/shared/ui/UiPixelIcon.vue";
 import { ButtonVariant } from "~/shared/ui/ui.types";
 import type { DungeonRunResponse } from "../types";
+import type { RunRecapDetails } from "../composables/useRunRecap";
+import DungeonRunReport from "./DungeonRunReport.vue";
 
 const props = withDefaults(
   defineProps<{
     run: DungeonRunResponse;
     roomsVisited: number;
     roomsTotal: number;
+    details?: RunRecapDetails;
+    loading?: boolean;
+    unavailable?: string[];
+    xpPending?: boolean;
     leaving?: boolean;
     error?: string;
   }>(),
-  { leaving: false, error: "" },
+  { leaving: false, error: "", details: undefined, unavailable: () => [] },
 );
-defineEmits<{ leave: [] }>();
+defineEmits<{ leave: []; refresh: [] }>();
 
 const { reduced } = useMotionPreference();
 const dialog = ref<HTMLDialogElement | null>(null);
@@ -40,29 +46,6 @@ const bossesDefeated = computed(() =>
     props.run.currentFloor + Number(props.run.floorBossDefeated),
   ),
 );
-const heroesStanding = computed(
-  () =>
-    props.run.heroes?.filter((hero) => !hero.ghost && hero.currentHp !== 0).length ?? 0,
-);
-const metrics = computed(() => [
-  {
-    label: "Floor reached",
-    value: `${props.run.currentFloor + 1} / ${props.run.floorCount}`,
-  },
-  {
-    label: "Bosses defeated",
-    value: `${bossesDefeated.value} / ${props.run.floorCount}`,
-  },
-  { label: "Exploration turns", value: props.run.turn },
-  ...(props.run.heroes?.length
-    ? [
-        {
-          label: "Heroes standing",
-          value: `${heroesStanding.value} / ${props.run.heroes.length}`,
-        },
-      ]
-    : []),
-]);
 
 let revealTimer: ReturnType<typeof setTimeout> | undefined;
 async function showRecap() {
@@ -158,12 +141,23 @@ onBeforeUnmount(() => {
           </li>
         </ol>
 
-        <dl class="run-outcome__metrics">
-          <div v-for="metric in metrics" :key="metric.label">
-            <dt>{{ metric.label }}</dt>
-            <dd>{{ metric.value }}</dd>
-          </div>
-        </dl>
+        <DungeonRunReport
+          :run="run"
+          :details="details"
+          :loading="loading"
+          :xp-pending="xpPending"
+        />
+        <div class="run-outcome__refresh">
+          <p v-if="unavailable?.length" role="status">
+            Some details are unavailable: {{ unavailable.join(", ") }}.
+          </p>
+          <UiButton
+            :variant="ButtonVariant.GHOST"
+            :disabled="loading"
+            @click="$emit('refresh')"
+            >{{ loading ? "Loading details…" : "Refresh details" }}</UiButton
+          >
+        </div>
         <p class="run-outcome__floor-detail">
           <UiPixelIcon name="map" />
           Last floor: {{ roomsVisited }} / {{ roomsTotal }} rooms explored
@@ -178,7 +172,6 @@ onBeforeUnmount(() => {
 
       <footer class="run-outcome__footer">
         <template v-if="recap">
-          <p>Every expedition writes your legend.</p>
           <p v-if="error" role="alert">{{ error }}</p>
           <UiButton
             ref="action"
@@ -187,9 +180,8 @@ onBeforeUnmount(() => {
             @click="$emit('leave')"
           >
             <template #icon><UiPixelIcon name="door" /></template>
-            Leave
+            Back to camp
           </UiButton>
-          <small>Return to camp</small>
         </template>
         <UiButton
           v-else
@@ -303,7 +295,7 @@ onBeforeUnmount(() => {
     font-size: clamp(4.5rem, 13vw, 8rem);
     font-weight: var(--font-weight-regular);
     line-height: 1;
-    text-transform: uppercase;
+    text-transform: none;
     text-shadow: 0 var(--pixel) var(--color-surface-sunken);
   }
   &__description {
@@ -323,7 +315,29 @@ onBeforeUnmount(() => {
     }
   }
   &--recap &__title {
-    font-size: var(--font-size-3xl);
+    font-size: clamp(3rem, 5vw, 4.5rem);
+  }
+  &--recap &__header {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    column-gap: var(--space-4);
+  }
+  &--recap &__eyebrow {
+    grid-column: 1 / -1;
+    font-size: 1.125rem;
+  }
+  &--recap &__description {
+    grid-column: 1 / -1;
+  }
+  &--recap &__footer {
+    position: sticky;
+    bottom: 0;
+    padding-block: var(--space-3);
+    background: color-mix(in srgb, var(--color-surface-sunken) 96%, transparent);
+    border-block-start: var(--pixel) solid var(--color-border-subtle);
+  }
+  &--recap &__content {
+    inline-size: min(74rem, 100%);
   }
 
   &__report {
@@ -391,27 +405,18 @@ onBeforeUnmount(() => {
     outline: var(--pixel) solid currentcolor;
   }
 
-  &__metrics {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  &__refresh {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
     gap: var(--space-3);
-    margin: 0;
-    div {
-      display: flex;
-      flex-direction: column-reverse;
-      gap: var(--space-1);
-      padding: var(--space-3);
-      background: var(--color-surface-sunken);
-    }
-    dt {
+    margin-block-start: var(--space-4);
+    p {
+      flex: 1;
+      margin: 0;
       color: var(--color-text-muted);
       font-size: var(--font-size-sm);
-    }
-    dd {
-      margin: 0;
-      font-family: var(--font-family-display);
-      font-size: var(--font-size-xl);
-      line-height: 1;
     }
   }
   &__floor-detail {

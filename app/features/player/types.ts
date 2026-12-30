@@ -54,6 +54,9 @@ export interface HeroProgress {
   /** The last fight credited and its XP; both null for a hero without XP. */
   lastCombatId: string | null;
   lastCombatXp: number | null;
+  /** Present only when progress was requested for a specific run. */
+  runXp?: number;
+  runCombatIds?: string[];
 }
 
 /** The open session a hero is engaged in (see `isOpenSessionState`). */

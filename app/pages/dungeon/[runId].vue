@@ -14,6 +14,7 @@ import HeroGauges from "~/features/dungeon/components/HeroGauges.vue";
 import { useBoardViewport } from "~/features/dungeon/composables/useBoardViewport";
 import { useDungeonExplorer } from "~/features/dungeon/composables/useDungeonExplorer";
 import { useHeldMove } from "~/features/dungeon/composables/useHeldMove";
+import { useRunRecap } from "~/features/dungeon/composables/useRunRecap";
 import { directionForKey } from "~/features/dungeon/dungeonRules";
 import { SANDBOX_SEED } from "~/features/dungeon/seed";
 import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
@@ -250,6 +251,7 @@ const isEnded = computed(() =>
   Boolean(run.value && run.value.status !== "active" && !leaving.value),
 );
 const leavingRecap = ref(false);
+const recapDetails = useRunRecap(() => (isEnded.value ? run.value : null));
 const recapLeaveError = ref("");
 async function leaveRecap() {
   if (leavingRecap.value) return;
@@ -508,6 +510,10 @@ async function copyShareLink() {
         :turn="run.turn"
         :rooms-visited="visitedRoomIds.length"
         :rooms-total="loaded.floor.rooms.length"
+        :details="recapDetails.details.value"
+        :loading="recapDetails.loading.value"
+        :unavailable="recapDetails.unavailable.value"
+        :xp-pending="recapDetails.xpPending.value"
         :party="party"
         :self-player-id="selfPlayerId"
         :has-hero="Boolean(ownHero)"
@@ -681,6 +687,7 @@ async function copyShareLink() {
         :leaving="leavingRecap"
         :error="recapLeaveError"
         @leave="leaveRecap"
+        @refresh="recapDetails.refresh"
       />
     </Teleport>
   </div>

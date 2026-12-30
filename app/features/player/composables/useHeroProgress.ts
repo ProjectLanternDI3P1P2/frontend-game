@@ -9,7 +9,12 @@ import type { HeroProgress } from "../types";
 const RETRY_MS = 1_000;
 const GIVE_UP_MS = 15_000;
 
-export function useHeroProgress(api = useHeroProgressApi()) {
+export function useHeroProgress(
+  api: Pick<
+    ReturnType<typeof useHeroProgressApi>,
+    "getProgress"
+  > = useHeroProgressApi(),
+) {
   const progress = shallowRef<Record<string, HeroProgress>>({});
   /** The XP of the fight being followed did not arrive in time. */
   const isLate = ref(false);

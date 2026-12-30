@@ -17,6 +17,15 @@ const desktopQuery = Object.assign(new EventTarget(), { matches: false });
 const movementBlocked = ref(false);
 const lyra = { heroId: "lyra", currentHp: 57, currentMana: null };
 const run = ref();
+vi.mock("~/features/dungeon/composables/useRunRecap", () => ({
+  useRunRecap: () => ({
+    details: ref(undefined),
+    loading: ref(false),
+    unavailable: ref([]),
+    xpPending: ref(false),
+    refresh: vi.fn(),
+  }),
+}));
 
 const potion = {
   id: "potion",

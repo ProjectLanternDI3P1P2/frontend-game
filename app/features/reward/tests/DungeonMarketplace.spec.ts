@@ -7,6 +7,15 @@ import UiIconButton from "~/shared/ui/UiIconButton.vue";
 import UiModal from "~/shared/ui/UiModal.vue";
 
 const move = vi.fn();
+vi.mock("~/features/dungeon/composables/useRunRecap", () => ({
+  useRunRecap: () => ({
+    details: ref(undefined),
+    loading: ref(false),
+    unavailable: ref([]),
+    xpPending: ref(false),
+    refresh: vi.fn(),
+  }),
+}));
 const openChest = vi.fn();
 const toggleMuted = vi.fn();
 const movementBlocked = ref(false);

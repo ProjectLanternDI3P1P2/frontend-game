@@ -12,6 +12,15 @@ const replace = vi.fn().mockResolvedValue(undefined);
 const startAmbience = vi.fn();
 const stopAmbience = vi.fn();
 const playerHub = vi.fn();
+vi.mock("../composables/useRunRecap", () => ({
+  useRunRecap: () => ({
+    details: vue.ref(undefined),
+    loading: vue.ref(false),
+    unavailable: vue.ref([]),
+    xpPending: vue.ref(false),
+    refresh: vi.fn(),
+  }),
+}));
 vi.mock("~/features/dungeon/audio/useDungeonAudio", () => ({
   useDungeonAudio: () => ({ startAmbience, stopAmbience }),
 }));
