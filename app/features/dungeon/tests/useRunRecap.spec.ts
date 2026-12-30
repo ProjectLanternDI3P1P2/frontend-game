@@ -37,16 +37,27 @@ const progress = (credited: boolean) => [
     runCombatIds: credited ? ["won", "previous"] : ["previous"],
   },
 ];
+const session = () => ({
+  sessionId: fixture.gameSessionId,
+  dungeonRunId: run.value!.id,
+  state: "Completed",
+  endedAt: "2026-01-01T01:00:00Z",
+  members: [{ id: "hero", name: "Aster" }],
+});
 beforeEach(() => {
   vi.useFakeTimers();
   vi.resetAllMocks();
   run.value = null;
   getSummary.mockImplementation(async (runId: string) => ({
     runId,
+    isComplete: true,
     heroes: [{ heroId: "hero", wonCombatIds: ["won"] }],
   }));
-  getSession.mockResolvedValue({ dungeonRunId: fixture.id, members: [] });
-  getRunRewards.mockResolvedValue({ dungeonRunId: fixture.id, distributions: [] });
+  getSession.mockImplementation(async () => session());
+  getRunRewards.mockImplementation(async (id: string) => ({
+    dungeonRunId: id,
+    distributions: [],
+  }));
   getRunProgress.mockResolvedValue(progress(true));
   scope = effectScope();
   report = scope.run(() => useRunRecap(() => run.value))!;
@@ -59,10 +70,13 @@ const finish = () => {
   run.value = { ...fixture, status: "won", heroIds: ["hero"] };
 };
 
-it("reads nothing for an active game and loads each confirmed data source for a completed run", async () => {
+it("does not load an active run and publishes the full report only once every source is confirmed", async () => {
+  run.value = { ...fixture, status: "active", heroIds: ["hero"] };
+  await flushPromises();
   expect(getSummary).not.toHaveBeenCalled();
   finish();
   await flushPromises();
+  expect(report.ready.value).toBe(true);
   expect(report.details.value.combat?.runId).toBe(fixture.id);
   expect(report.details.value.progress.hero?.runXp).toBe(238);
   expect(getRunProgress).toHaveBeenCalledWith(
@@ -72,47 +86,118 @@ it("reads nothing for an active game and loads each confirmed data source for a 
   );
   expect(report.loading.value).toBe(false);
   expect(report.unavailable.value).toEqual([]);
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(getRunRewards).toHaveBeenCalledOnce();
 });
 
-it("keeps independent statistics and XP visible when the loot service fails", async () => {
-  getRunRewards.mockRejectedValue(new Error("unavailable"));
+it("keeps all details private while a service is slow", async () => {
+  let resolve!: (value: unknown) => void;
+  getSession.mockReturnValueOnce(
+    new Promise((r) => {
+      resolve = r;
+    }),
+  );
   finish();
   await flushPromises();
-  expect(report.details.value.combat).not.toBeNull();
-  expect(report.details.value.progress.hero?.level).toBe(2);
-  expect(report.unavailable.value).toEqual(["Loot"]);
-  getRunRewards.mockResolvedValue({ dungeonRunId: fixture.id, distributions: [] });
-  await report.refresh();
-  expect(report.unavailable.value).toEqual([]);
+  expect(report.ready.value).toBe(false);
+  expect(report.details.value.combat).toBeNull();
+  expect(report.details.value.progress).toEqual({});
+  expect(getRunRewards).not.toHaveBeenCalled();
+  resolve(session());
+  await flushPromises();
+  expect(report.ready.value).toBe(true);
 });
 
-it("waits for the run's expected combat credits without treating the last fight's XP as the run total", async () => {
+it("automatically retries a failed loot read without ever showing a partial report", async () => {
+  getRunRewards.mockRejectedValueOnce(new Error("unavailable"));
+  finish();
+  await flushPromises();
+  expect(report.ready.value).toBe(false);
+  expect(report.loading.value).toBe(true);
+  expect(report.details.value.combat).toBeNull();
+  expect(report.unavailable.value).toEqual(["Loot"]);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(report.ready.value).toBe(true);
+  expect(report.unavailable.value).toEqual([]);
+  expect(getSummary).toHaveBeenCalledOnce();
+});
+
+it("waits for all expected XP credits before reading final loot", async () => {
   getRunProgress
     .mockResolvedValueOnce(progress(false))
     .mockResolvedValue(progress(true));
   finish();
   await flushPromises();
   expect(report.xpPending.value).toBe(true);
-  expect(report.details.value.progress.hero?.runXp).toBe(120);
+  expect(report.ready.value).toBe(false);
+  expect(report.details.value.progress).toEqual({});
+  expect(getRunRewards).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1000);
   expect(report.xpPending.value).toBe(false);
+  expect(report.ready.value).toBe(true);
   expect(report.details.value.progress.hero?.runXp).toBe(238);
+  expect(getRunRewards).toHaveBeenCalledOnce();
 });
 
-it("limits automatic XP retries and cancels them when the report closes", async () => {
+it("continues waiting beyond the old 15-second deadline and stops polling after readiness", async () => {
   getRunProgress.mockResolvedValue(progress(false));
   finish();
   await flushPromises();
   await vi.advanceTimersByTimeAsync(20_000);
-  const calls = getRunProgress.mock.calls.length;
-  expect(calls).toBeLessThanOrEqual(16);
-  await vi.advanceTimersByTimeAsync(20_000);
-  expect(getRunProgress).toHaveBeenCalledTimes(calls);
-  scope.stop();
+  expect(report.ready.value).toBe(false);
+  expect(report.details.value.combat).toBeNull();
+  getRunProgress.mockResolvedValue(progress(true));
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(report.ready.value).toBe(true);
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it("ignores a late response from a previous run", async () => {
+it("accepts a settled zero-XP exclusion without waiting for a credit that cannot arrive", async () => {
+  getRunProgress.mockResolvedValue([
+    {
+      ...progress(false)[0]!,
+      runXp: 0,
+      runCombatIds: [],
+      runSettledCombatIds: ["won"],
+    },
+  ]);
+  finish();
+  await flushPromises();
+  expect(report.ready.value).toBe(true);
+  expect(report.details.value.progress.hero?.runXp).toBe(0);
+});
+
+it("waits for the Player session to be terminal and include the whole original roster", async () => {
+  getSession.mockImplementationOnce(async () => ({
+    ...session(),
+    state: "Active",
+    endedAt: null,
+  }));
+  finish();
+  await flushPromises();
+  expect(report.ready.value).toBe(false);
+  expect(getRunRewards).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(report.ready.value).toBe(true);
+});
+
+it("waits for completed combat statistics and discovers any final XP credits", async () => {
+  getSummary.mockImplementationOnce(async (runId: string) => ({
+    runId,
+    isComplete: false,
+    heroes: [],
+  }));
+  getRunProgress
+    .mockResolvedValueOnce(progress(false))
+    .mockResolvedValue(progress(true));
+  finish();
+  await flushPromises();
+  expect(report.ready.value).toBe(false);
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(report.ready.value).toBe(true);
+});
+
+it("ignores late responses after the run changes and aborts all work on leaving", async () => {
   let resolve!: (value: unknown) => void;
   getSummary.mockReturnValueOnce(
     new Promise((r) => {
@@ -121,9 +206,21 @@ it("ignores a late response from a previous run", async () => {
   );
   finish();
   await flushPromises();
+  const oldSignal = getSummary.mock.calls[0]![1] as AbortSignal;
   run.value = { ...run.value!, id: "second-run" };
   await flushPromises();
-  resolve({ runId: fixture.id, heroes: [] });
+  resolve({ runId: fixture.id, isComplete: true, heroes: [] });
   await flushPromises();
+  expect(oldSignal.aborted).toBe(true);
   expect(report.details.value.combat?.runId).toBe("second-run");
+  scope.stop();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("does not wait for service-owned data in an untracked exploration sandbox", async () => {
+  run.value = { ...fixture, status: "won", combatEnabled: false, heroes: [] };
+  await flushPromises();
+  expect(report.ready.value).toBe(true);
+  expect(getSummary).not.toHaveBeenCalled();
+  expect(getRunRewards).not.toHaveBeenCalled();
 });

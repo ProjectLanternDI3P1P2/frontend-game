@@ -10,10 +10,10 @@ const move = vi.fn();
 vi.mock("~/features/dungeon/composables/useRunRecap", () => ({
   useRunRecap: () => ({
     details: ref(undefined),
+    ready: ref(true),
     loading: ref(false),
     unavailable: ref([]),
     xpPending: ref(false),
-    refresh: vi.fn(),
   }),
 }));
 const openChest = vi.fn();

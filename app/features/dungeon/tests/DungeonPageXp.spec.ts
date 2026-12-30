@@ -10,10 +10,10 @@ const runStatus = ref("active");
 vi.mock("../composables/useRunRecap", () => ({
   useRunRecap: () => ({
     details: ref(undefined),
+    ready: ref(true),
     loading: ref(false),
     unavailable: ref([]),
     xpPending: ref(false),
-    refresh: vi.fn(),
   }),
 }));
 const party = ref<

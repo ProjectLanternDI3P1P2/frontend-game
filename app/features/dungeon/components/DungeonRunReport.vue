@@ -141,7 +141,10 @@ const classLabel = (code: SessionHero["classCode"]) =>
       </div>
     </dl>
 
-    <div class="run-report__columns">
+    <div
+      v-if="run.combatEnabled !== false && heroIds.length"
+      class="run-report__columns"
+    >
       <section class="run-report__section" aria-labelledby="run-combat-stats">
         <h3 id="run-combat-stats"><UiPixelIcon name="sword" /> Combat statistics</h3>
         <template v-if="totals">
@@ -221,7 +224,7 @@ const classLabel = (code: SessionHero["classCode"]) =>
             loading
               ? "Loading awarded loot…"
               : details?.rewards
-                ? "No loot recorded yet."
+                ? "No loot was awarded."
                 : "Awarded loot is unavailable."
           }}
         </p>
@@ -229,7 +232,7 @@ const classLabel = (code: SessionHero["classCode"]) =>
     </div>
 
     <section
-      v-if="members.length"
+      v-if="run.combatEnabled !== false && members.length"
       class="run-report__section"
       aria-labelledby="run-party-title"
     >

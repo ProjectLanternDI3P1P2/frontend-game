@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useMotionPreference } from "~/features/combat/composables/useMotionPreference";
 import UiButton from "~/shared/ui/UiButton.vue";
 import UiPixelIcon from "~/shared/ui/UiPixelIcon.vue";
@@ -11,21 +11,20 @@ import DungeonRunReport from "./DungeonRunReport.vue";
 const props = withDefaults(
   defineProps<{
     run: DungeonRunResponse;
+    ready: boolean;
     details?: RunRecapDetails;
-    loading?: boolean;
-    unavailable?: string[];
-    xpPending?: boolean;
     leaving?: boolean;
     error?: string;
   }>(),
-  { leaving: false, error: "", details: undefined, unavailable: () => [] },
+  { leaving: false, error: "", details: undefined },
 );
-defineEmits<{ leave: []; refresh: [] }>();
+defineEmits<{ leave: [] }>();
 
 const { reduced } = useMotionPreference();
 const dialog = ref<HTMLDialogElement | null>(null);
 const action = ref<{ $el: HTMLElement } | null>(null);
-const recap = ref(reduced.value || props.run.status === "abandoned");
+const introFinished = ref(reduced.value || props.run.status === "abandoned");
+const recap = computed(() => introFinished.value && props.ready);
 const won = computed(() => props.run.status === "won");
 const abandoned = computed(() => props.run.status === "abandoned");
 const title = computed(() =>
@@ -46,18 +45,21 @@ const bossesDefeated = computed(() =>
 );
 
 let revealTimer: ReturnType<typeof setTimeout> | undefined;
-async function showRecap() {
-  if (recap.value) return;
+function finishIntro() {
+  if (introFinished.value) return;
   clearTimeout(revealTimer);
-  recap.value = true;
+  introFinished.value = true;
+}
+watch([introFinished, recap], async () => {
+  if (!introFinished.value) return;
   await nextTick();
   action.value?.$el.focus();
-}
+});
 
 onMounted(async () => {
   // The native modal puts the expedition behind it out of the tab order and traps focus.
   dialog.value?.showModal();
-  if (!recap.value) revealTimer = setTimeout(() => void showRecap(), 2600);
+  if (!introFinished.value) revealTimer = setTimeout(finishIntro, 2600);
   await nextTick();
   action.value?.$el.focus();
 });
@@ -75,12 +77,13 @@ onBeforeUnmount(() => {
       'run-outcome--won': won,
       'run-outcome--lost': !won && !abandoned,
       'run-outcome--recap': recap,
+      'run-outcome--settled': introFinished,
       'run-outcome--reduced': reduced,
     }"
     aria-labelledby="run-outcome-title"
     aria-describedby="run-outcome-description"
     data-cy="run-outcome"
-    @cancel.prevent="showRecap"
+    @cancel.prevent="finishIntro"
   >
     <div class="run-outcome__atmosphere" aria-hidden="true">
       <i v-for="n in 16" :key="n" :style="{ '--n': n }" />
@@ -99,6 +102,20 @@ onBeforeUnmount(() => {
           {{ description }}
         </p>
       </header>
+
+      <div
+        v-if="introFinished && !ready"
+        class="run-outcome__waiting"
+        role="status"
+        aria-busy="true"
+      >
+        <UiPixelIcon name="hourglass" />
+        <p>Preparing your recap…</p>
+        <small
+          >Finalizing your results and rewards. Your recap will appear
+          automatically.</small
+        >
+      </div>
 
       <section
         v-if="recap"
@@ -139,30 +156,14 @@ onBeforeUnmount(() => {
           </li>
         </ol>
 
-        <DungeonRunReport
-          :run="run"
-          :details="details"
-          :loading="loading"
-          :xp-pending="xpPending"
-        />
-        <div class="run-outcome__refresh">
-          <p v-if="unavailable?.length" role="status">
-            Some details are unavailable: {{ unavailable.join(", ") }}.
-          </p>
-          <UiButton
-            :variant="ButtonVariant.GHOST"
-            :disabled="loading"
-            @click="$emit('refresh')"
-            >{{ loading ? "Loading details…" : "Refresh details" }}</UiButton
-          >
-        </div>
+        <DungeonRunReport :run="run" :details="details" />
         <p class="run-outcome__seed">
           Seed <code>{{ run.seed }}</code>
         </p>
       </section>
 
       <footer class="run-outcome__footer">
-        <template v-if="recap">
+        <template v-if="introFinished">
           <p v-if="error" role="alert">{{ error }}</p>
           <UiButton
             ref="action"
@@ -179,9 +180,10 @@ onBeforeUnmount(() => {
           ref="action"
           :variant="ButtonVariant.GHOST"
           data-cy="skip-run-outcome"
-          @click="showRecap"
+          @click="finishIntro"
         >
-          View recap <span aria-hidden="true">→</span>
+          {{ ready ? "View recap" : "Skip animation" }}
+          <span aria-hidden="true">→</span>
         </UiButton>
       </footer>
     </div>
@@ -296,7 +298,7 @@ onBeforeUnmount(() => {
     text-wrap: balance;
   }
 
-  &--recap &__seal {
+  &--settled &__seal {
     inline-size: 3rem;
     block-size: 3rem;
     margin-block: var(--space-2);
@@ -305,29 +307,29 @@ onBeforeUnmount(() => {
       block-size: 1.5rem;
     }
   }
-  &--recap &__title {
+  &--settled &__title {
     font-size: clamp(3rem, 5vw, 4.5rem);
   }
-  &--recap &__header {
+  &--settled &__header {
     grid-template-columns: auto auto;
     justify-content: center;
     column-gap: var(--space-4);
   }
-  &--recap &__eyebrow {
+  &--settled &__eyebrow {
     grid-column: 1 / -1;
     font-size: 1.125rem;
   }
-  &--recap &__description {
+  &--settled &__description {
     grid-column: 1 / -1;
   }
-  &--recap &__footer {
+  &--settled &__footer {
     position: sticky;
     bottom: 0;
     padding-block: var(--space-3);
     background: color-mix(in srgb, var(--color-surface-sunken) 96%, transparent);
     border-block-start: var(--pixel) solid var(--color-border-subtle);
   }
-  &--recap &__content {
+  &--settled &__content {
     inline-size: min(74rem, 100%);
   }
 
@@ -396,18 +398,27 @@ onBeforeUnmount(() => {
     outline: var(--pixel) solid currentcolor;
   }
 
-  &__refresh {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
+  &__waiting {
+    display: grid;
+    justify-items: center;
     gap: var(--space-3);
-    margin-block-start: var(--space-4);
+    max-inline-size: 30rem;
+    margin-inline: auto;
+    padding: var(--space-6) var(--space-5);
+    color: var(--color-text-muted);
     p {
-      flex: 1;
       margin: 0;
-      color: var(--color-text-muted);
-      font-size: var(--font-size-sm);
+      color: var(--color-text-primary);
+      font-family: var(--font-family-display);
+      font-size: var(--font-size-xl);
+    }
+    small {
+      text-wrap: balance;
+    }
+    :deep(svg) {
+      inline-size: var(--space-6);
+      block-size: var(--space-6);
+      color: var(--outcome-color);
     }
   }
   &__seed {
@@ -461,7 +472,7 @@ onBeforeUnmount(() => {
       .run-outcome__report {
         animation: outcome-arrive 450ms var(--easing-standard) both;
       }
-      &:not(.run-outcome--recap) .run-outcome__seal {
+      &:not(.run-outcome--settled) .run-outcome__seal {
         animation: outcome-seal 900ms var(--easing-standard) both;
       }
       &.run-outcome--won .run-outcome__atmosphere i {

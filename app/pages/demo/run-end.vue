@@ -211,6 +211,7 @@ function show(status: "won" | "lost" | "abandoned") {
       :key="preview.id"
       :run="preview"
       :details="details"
+      :ready="Boolean(details)"
       @leave="router.replace(PLAY_PATH)"
     />
   </div>

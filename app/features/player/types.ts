@@ -57,6 +57,8 @@ export interface HeroProgress {
   /** Present only when progress was requested for a specific run. */
   runXp?: number;
   runCombatIds?: string[];
+  /** Includes confirmed exclusions, so a leaver does not wait for XP they cannot earn. */
+  runSettledCombatIds?: string[];
 }
 
 /** The open session a hero is engaged in (see `isOpenSessionState`). */

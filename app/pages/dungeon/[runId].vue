@@ -679,13 +679,10 @@ async function copyShareLink() {
         :key="run.id"
         :run="run"
         :details="recapDetails.details.value"
-        :loading="recapDetails.loading.value"
-        :unavailable="recapDetails.unavailable.value"
-        :xp-pending="recapDetails.xpPending.value"
+        :ready="recapDetails.ready.value"
         :leaving="leavingRecap"
         :error="recapLeaveError"
         @leave="leaveRecap"
-        @refresh="recapDetails.refresh"
       />
     </Teleport>
   </div>

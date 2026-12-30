@@ -21,10 +21,10 @@ const recap = {
     session: null,
     progress: {},
   }),
+  ready: vue.ref(true),
   loading: vue.ref(false),
   unavailable: vue.ref<string[]>([]),
   xpPending: vue.ref(false),
-  refresh: vi.fn(),
 };
 vi.mock("../composables/useRunRecap", () => ({
   useRunRecap: () => recap,
@@ -68,6 +68,7 @@ beforeEach(() => {
   replace.mockResolvedValue(undefined);
   run.value = { ...fixture, status: "active" };
   recap.details.value = { combat: null, rewards: null, session: null, progress: {} };
+  recap.ready.value = true;
   recap.loading.value = false;
   recap.unavailable.value = [];
   recap.xpPending.value = false;
@@ -127,10 +128,13 @@ it("renders loaded combat statistics, loot and hero XP through the real dungeon 
     status: "won",
     heroes: [{ heroId: "lyra", currentHp: 42, currentMana: 12 }],
   };
+  recap.ready.value = false;
   recap.loading.value = true;
   const page = await openPage(true);
   const outcome = page.getComponent(DungeonRunOutcome);
-  expect(outcome.props("loading")).toBe(true);
+  expect(outcome.props("ready")).toBe(false);
+  await outcome.get('[data-cy="skip-run-outcome"]').trigger("click");
+  expect(outcome.find('[data-cy="run-recap"]').exists()).toBe(false);
   recap.details.value = {
     session: null,
     combat: {
@@ -201,9 +205,9 @@ it("renders loaded combat statistics, loot and hero XP through the real dungeon 
       ],
     },
   };
+  recap.ready.value = true;
   recap.loading.value = false;
   await vue.nextTick();
-  await outcome.get('[data-cy="skip-run-outcome"]').trigger("click");
   expect(outcome.text()).toContain("120");
   expect(outcome.text()).toContain("Arcane ring");
   expect(outcome.text()).toContain("Lyra");
@@ -211,18 +215,21 @@ it("renders loaded combat statistics, loot and hero XP through the real dungeon 
   expect(outcome.text()).toContain("2680 / 5200 XP");
   expect(outcome.text()).toContain("+238 XP");
   expect(outcome.text()).not.toContain("unavailable");
-  await outcome.get(".run-outcome__refresh button").trigger("click");
-  expect(recap.refresh).toHaveBeenCalledOnce();
+  expect(outcome.text()).not.toContain("Refresh details");
 });
 
-it("shows service failures from the page in the recap and keeps the refresh action available", async () => {
+it("keeps the result waiting when services fail or XP settlement is pending", async () => {
   run.value.status = "lost";
+  recap.ready.value = false;
   recap.unavailable.value = ["Combat statistics", "Loot"];
   recap.xpPending.value = true;
-  const page = await openPage();
+  const page = await openPage(true);
   const outcome = page.getComponent(DungeonRunOutcome);
-  expect(outcome.props("unavailable")).toEqual(["Combat statistics", "Loot"]);
-  expect(outcome.props("xpPending")).toBe(true);
+  await outcome.get('[data-cy="skip-run-outcome"]').trigger("click");
+  expect(outcome.props("ready")).toBe(false);
+  expect(outcome.find('[data-cy="run-recap"]').exists()).toBe(false);
+  expect(outcome.get('[role="status"]').text()).toContain("Preparing your recap");
+  expect(outcome.get('[data-cy="leave-run-recap"]').text()).toBe("Back to camp");
 });
 
 it.each(["won", "lost", "abandoned"] as const)(

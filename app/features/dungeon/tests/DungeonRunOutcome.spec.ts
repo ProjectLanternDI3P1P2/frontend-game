@@ -10,10 +10,11 @@ vi.mock("~/features/combat/composables/useMotionPreference", () => ({
   useMotionPreference: () => ({ reduced }),
 }));
 
-function show(overrides: Partial<DungeonRunResponse> = {}) {
+function show(overrides: Partial<DungeonRunResponse> = {}, ready = true) {
   return mount(DungeonRunOutcome, {
     attachTo: document.body,
     props: {
+      ready,
       run: {
         ...fixture,
         status: "won",
@@ -125,6 +126,34 @@ describe("end of expedition", () => {
     await view.setProps({ run: { ...view.props("run"), party: [] } });
     expect(view.find('[data-cy="run-recap"]').exists()).toBe(true);
     expect(view.get("dl").text()).not.toContain("Heroes standing");
+    view.unmount();
+  });
+
+  it("never reveals a recap before readiness, even after the timer or Escape", async () => {
+    const view = show({}, false);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(view.find('[data-cy="run-recap"]').exists()).toBe(false);
+    expect(view.get('[role="status"]').text()).toContain("Preparing your recap");
+    await view.get("dialog").trigger("cancel");
+    expect(view.find('[data-cy="run-recap"]').exists()).toBe(false);
+    expect(view.text()).not.toContain("Refresh details");
+    expect(view.get('[data-cy="leave-run-recap"]').text()).toBe("Back to camp");
+    await view.setProps({ ready: true });
+    await flushPromises();
+    expect(view.find('[data-cy="run-recap"]').exists()).toBe(true);
+    expect(document.activeElement).toBe(
+      view.get('[data-cy="leave-run-recap"]').element,
+    );
+    view.unmount();
+  });
+
+  it("reduced motion skips the animation but still waits for confirmed data", async () => {
+    reduced.value = true;
+    const view = show({}, false);
+    expect(view.find('[data-cy="run-recap"]').exists()).toBe(false);
+    expect(view.find('[role="status"]').exists()).toBe(true);
+    await view.setProps({ ready: true });
+    expect(view.find('[data-cy="run-recap"]').exists()).toBe(true);
     view.unmount();
   });
 
