@@ -1,16 +1,19 @@
 import Keycloak from "keycloak-js";
-import { isSignInPath, signInRoute } from "~/features/auth/authRedirect";
+import { isSignInPath } from "~/features/auth/authRedirect";
 import {
   requiresGameAuthentication,
-  resolveGameSignInRedirect,
+  signInRoute,
+  takeGameSignInDestination,
 } from "~/features/auth/gameAuthRoutes";
 import { withoutKeycloakCallbackFragment } from "~/features/auth/keycloakCallbackUrl";
 import { keycloakRedirectUrl } from "~/features/auth/keycloakRedirectUrl";
 import { restoreKeycloakSession } from "~/features/auth/keycloakSession";
 import {
-  hasLoginCallback,
+  checkSessionInTopWindow,
   publishLoginNotice,
+  readLoginCallback,
   readLoginNotice,
+  sessionCheckUrl,
   watchLoginNotice,
 } from "~/features/auth/loginNotice";
 import { clearHeroes } from "~/features/player/composables/useHeroes";
@@ -22,7 +25,16 @@ export default defineNuxtPlugin(async (nuxtApp) => {
   const authenticated = useState("lantern.keycloak.authenticated", () => false);
   const storageKey = "lantern.keycloak.tokens";
   const initialNotice = readLoginNotice();
-  const completingLogin = hasLoginCallback();
+  const loginCallback = readLoginCallback();
+  const startupTokens = readPersistedTokens(storageKey);
+  const basePath = new URL(config.app.baseURL, window.location.origin).pathname.replace(
+    /\/$/,
+    "",
+  );
+  const entryPath = window.location.pathname.slice(basePath.length) || "/";
+  const protectedEntry =
+    requiresGameAuthentication(entryPath) ||
+    (isSignInPath(entryPath) && Boolean(initialNotice));
   const settings = {
     url: config.public.keycloakUrl,
     realm: config.public.keycloakRealm,
@@ -44,19 +56,24 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       }
     };
 
-    const tokens = silentOnly ? null : readPersistedTokens(storageKey);
+    const tokens = silentOnly ? null : startupTokens;
+    const checkOnEntry =
+      !silentOnly && protectedEntry && !loginCallback && !tokens?.token;
     const restored = await restoreKeycloakSession(
       () =>
         client.init({
           onLoad: "check-sso",
-          silentCheckSsoRedirectUri: keycloakRedirectUrl(
-            window.location,
-            config.app.baseURL,
-            "silent-check-sso.html",
-          ),
+          redirectUri: checkOnEntry ? sessionCheckUrl() : undefined,
+          silentCheckSsoRedirectUri: checkOnEntry
+            ? undefined
+            : keycloakRedirectUrl(
+                window.location,
+                config.app.baseURL,
+                "silent-check-sso.html",
+              ),
           silentCheckSsoFallback: !silentOnly,
           pkceMethod: "S256",
-          checkLoginIframe: true,
+          checkLoginIframe: !checkOnEntry,
           checkLoginIframeInterval: 1,
           token: tokens?.token,
           refreshToken: tokens?.refreshToken,
@@ -96,8 +113,11 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     return restored;
   }
 
-  await connect(keycloak.value, false);
-  if (completingLogin && authenticated.value) publishLoginNotice();
+  const restored = await connect(keycloak.value, false);
+  if (loginCallback === "code" && restored) publishLoginNotice();
+  if (!restored && protectedEntry && !loginCallback && startupTokens?.token) {
+    await checkSessionInTopWindow(keycloak.value).catch(() => undefined);
+  }
   keycloakReady.value = true;
   // Nuxt restores the initial route while hydrating. Cleaning before this hook
   // would be overwritten with the OAuth fragment captured by the router.
@@ -108,15 +128,19 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     }
 
     nuxtApp.vueApp.onUnmount(
-      watchLoginNotice(initialNotice, async () => {
-        if (authenticated.value || !(await connect(new Keycloak(settings), true)))
-          return;
+      watchLoginNotice(
+        initialNotice,
+        async () => {
+          if (!(await connect(new Keycloak(settings), true))) return;
 
-        const route = router.currentRoute.value;
-        if (isSignInPath(route.path)) {
-          await router.replace(resolveGameSignInRedirect(route.query.redirect));
-        }
-      }),
+          const route = router.currentRoute.value;
+          if (isSignInPath(route.path)) {
+            await router.replace(takeGameSignInDestination(route.query.redirect));
+          }
+        },
+        () => authenticated.value,
+        () => checkSessionInTopWindow(keycloak.value),
+      ),
     );
   });
 

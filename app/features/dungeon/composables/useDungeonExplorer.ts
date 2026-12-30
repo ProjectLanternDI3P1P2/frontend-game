@@ -52,10 +52,8 @@ import type {
   Position,
   RunHeroResponse,
 } from "../types";
-import { successFeedback } from "~/features/reward/inventoryRules";
 import {
   FeedbackTone,
-  InventoryAction,
   type ChestLootInteraction,
   type InventoryFeedback,
   type InventoryItem,
@@ -778,9 +776,10 @@ export function useDungeonExplorer(
       drinks.delete(key);
       run.value = after;
       const gain = potionGain(ownHero(before), ownHero(after));
-      return gain
-        ? { tone: FeedbackTone.SUCCESS, message: `${item.name}: ${gain}.` }
-        : successFeedback(InventoryAction.DRINK, item.name);
+      return {
+        tone: FeedbackTone.SUCCESS,
+        message: gain ? `${item.name}: ${gain}.` : `${item.name} was drunk.`,
+      };
     } catch (error) {
       // Not awaited: a stalled hub must not hold up the movement queue.
       void refresh();

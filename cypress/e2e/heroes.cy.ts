@@ -6,10 +6,13 @@ const preview = () => cy.get('aside[aria-label="Hero preview"]');
 describe("heroes", () => {
   beforeEach(() => cy.login());
 
-  it("US-PLAYER-08 / CA1 — shows an empty roster to a new player", () => {
+  it("US-PLAYER-08 / CA1 — welcomes a new player and links to hero creation", () => {
     cy.visitSignedIn("/players/me/heroes");
-    cy.contains("h2", "No heroes yet").should("be.visible");
-    cy.contains("strong", "0/10").should("be.visible");
+    cy.contains("h1", "Your first hero").should("be.visible");
+    cy.get(".camp__roster").should("not.exist");
+    cy.get('[aria-label="Hero classes"]').find("li").should("have.length", 3);
+    cy.contains("a", "Create a hero").click();
+    cy.location("pathname").should("match", /\/players\/me\/heroes\/new$/);
   });
 
   it("NO-US / resilience — explains an outage of the roster and recovers from it", () => {
@@ -26,7 +29,7 @@ describe("heroes", () => {
         down = false;
       })
       .click();
-    cy.contains("h2", "No heroes yet").should("be.visible");
+    cy.contains("h1", "Your first hero").should("be.visible");
   });
 
   it("US-PLAYER-07 / CA1 — rejects a hero name that is too short", () => {
@@ -60,6 +63,22 @@ describe("heroes", () => {
     preview().should("contain", "Mage");
   });
 
+  it("keeps the creation page fixed when choosing an option at the bottom", () => {
+    cy.viewport(1192, 889);
+    cy.visitSignedIn("/players/me/heroes/new");
+    cy.get('[aria-label="Hair color Azure"]').then(($swatch) => {
+      $swatch.get(0).scrollIntoView({ block: "center" });
+    });
+    cy.get('[aria-label="Hair color Azure"]')
+      .click({ scrollBehavior: false })
+      .should("be.checked");
+    cy.get("body").should("have.prop", "scrollTop", 0);
+    cy.contains("h1", "Create a hero").should("be.visible");
+    cy.get('form[aria-label="Hero customization"]').scrollTo("top");
+    cy.get("#hero-name").should("be.visible").type("Test Hero");
+    preview().find("h2").should("have.text", "Test Hero");
+  });
+
   it("US-PLAYER-07 / CA3 — creates a hero from the form", () => {
     const name = heroName();
     cy.visitSignedIn("/players/me/heroes/new");
@@ -73,32 +92,35 @@ describe("heroes", () => {
   it("US-PLAYER-08 / CA2 — lists a hero in the roster", () => {
     cy.createHero().then(({ name }) => {
       cy.visitSignedIn("/players/me/heroes");
-      cy.get(`a[aria-label^="View ${name}'s hero sheet"]`).should("be.visible");
+      cy.get(".camp__heroes").contains("button", name).should("be.visible");
     });
-    cy.contains("strong", "1/10").should("be.visible");
+    cy.contains("small", "1/10").should("be.visible");
   });
 
-  it("US-PLAYER-08 / CA3 — selects a hero from its sheet", () => {
-    cy.createHero().then(({ id }) => cy.visitSignedIn(`/players/me/heroes/${id}`));
-    cy.get('button[aria-label="Select this hero"]').click();
-    cy.get('button[aria-label="Deselect this hero"]').should(
-      "contain",
-      "Hero selected",
-    );
+  it("keeps the viewed hero and inventory in the Camp workspace", () => {
+    cy.createHero({ select: true }).then((selectedHero) => {
+      cy.createHero().then((viewedHero) => {
+        cy.visitSignedIn("/players/play");
+        cy.get(".camp__heroes").contains("button", viewedHero.name).click();
+        cy.contains("h2", viewedHero.name).should("be.visible");
+        cy.get('nav[aria-label="Hero views"]').contains("a", "Inventory").click();
+        cy.location("search").should("include", `hero=${viewedHero.id}`);
+        cy.location("search").should("include", "tab=inventory");
+        cy.contains("h2", viewedHero.name).should("be.visible");
+        cy.get(".camp__heroes").contains("button", selectedHero.name).click();
+        cy.contains("h2", selectedHero.name).should("be.visible");
+        cy.getByCy("enter-dungeon").should("be.visible");
+      });
+    });
   });
 
-  it("NO-US / shared state — shows on the hero sheet the hero chosen on the home page", () => {
-    cy.createHero({ select: true });
-    cy.createHero().then(({ name }) => {
-      cy.visitSignedIn("/home");
-      cy.get('[aria-label="Your heroes"]').contains("button", name).click();
-      cy.get('[aria-label="Your heroes"]')
-        .contains("button", name)
-        .should("contain", "Selected");
-      // Not the header: it needs the XP of Leaderboard, which this stack leaves out.
-      cy.contains("main a", "Hero sheet").click();
-      cy.contains("h1", name).should("be.visible");
-      cy.get('button[aria-label="Deselect this hero"]').should("be.visible");
+  it("returns from a cancelled creation to the current Camp view", () => {
+    cy.createHero({ select: true }).then(({ id }) => {
+      cy.visitSignedIn(`/players/play?hero=${id}&tab=inventory`);
+      cy.contains("a", "Create a hero").click();
+      cy.location("search").should("eq", "");
+      preview().contains("button", "Cancel").click();
+      cy.location("search").should("eq", `?hero=${id}&tab=inventory`);
     });
   });
 
@@ -112,7 +134,7 @@ describe("heroes", () => {
         cy.contains("button", "Delete permanently").should("be.enabled").click();
       });
     });
-    cy.location("pathname").should("eq", "/game/players/me/heroes");
-    cy.contains("h2", "No heroes yet").should("be.visible");
+    cy.location("pathname").should("eq", "/game/players/play");
+    cy.contains("h1", "Your first hero").should("be.visible");
   });
 });

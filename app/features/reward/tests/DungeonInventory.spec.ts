@@ -11,6 +11,9 @@ import { FeedbackTone, type InventoryFeedback } from "../types";
 const move = vi.fn();
 const drinkPotion = vi.fn();
 const getInventory = vi.fn();
+const equipItem = vi.fn();
+const getHeroSheet = vi.fn();
+const desktopQuery = Object.assign(new EventTarget(), { matches: false });
 const movementBlocked = ref(false);
 const lyra = { heroId: "lyra", currentHp: 57, currentMana: null };
 const run = ref();
@@ -27,14 +30,14 @@ const potion = {
   effects: [{ effect: "RESTORE_HP", valueType: "FLAT", value: 25, durationTurns: 0 }],
 };
 
-vi.mock("../api/inventoryApi", () => ({ useInventoryApi: () => ({ getInventory }) }));
+vi.mock("../api/inventoryApi", () => ({
+  useInventoryApi: () => ({ getInventory, equipItem }),
+}));
 vi.mock("../api/marketplaceApi", () => ({
   useMarketplaceApi: () => ({ listActiveListings: vi.fn().mockResolvedValue([]) }),
 }));
 vi.mock("~/features/player/api/playerApi", () => ({
-  usePlayerApi: () => ({
-    getHeroSheet: async () => ({ id: "lyra", name: "Lyra", maximumHealth: 99 }),
-  }),
+  usePlayerApi: () => ({ getHeroSheet }),
 }));
 vi.mock("~/features/dungeon/audio/useDungeonAudio", () => ({
   useDungeonAudio: () => ({ startAmbience: vi.fn(), stopAmbience: vi.fn() }),
@@ -56,12 +59,24 @@ vi.mock("~/features/dungeon/composables/useDungeonExplorer", () => ({
     movementBlocked,
     start: vi.fn(),
     dispose: vi.fn(),
+    loadHeroAppearance: vi.fn(),
     drinkPotion,
     move,
   }),
 }));
 
 beforeEach(() => {
+  desktopQuery.matches = false;
+  getHeroSheet.mockResolvedValue({
+    id: "lyra",
+    name: "Lyra",
+    level: 7,
+    dungeonLevel: 3,
+    maximumHealth: 99,
+    maximumMana: 24,
+    attack: 20,
+    speed: 10,
+  });
   movementBlocked.value = false;
   run.value = {
     status: "active",
@@ -82,9 +97,10 @@ beforeEach(() => {
     definePageMeta: vi.fn(),
     useNuxtApp: () => ({}),
     useRuntimeConfig: () => ({}),
-    useRouter: () => ({}),
+    useRouter: () => ({ options: { history: { state: {} } } }),
     useHead: vi.fn(),
     useRoute: () => ({ params: { runId: "run-1" }, query: {} }),
+    matchMedia: () => desktopQuery,
   }))
     vi.stubGlobal(name, value);
 });
@@ -121,6 +137,17 @@ const bagButton = (label: string) =>
     (button) => button.textContent.trim() === label,
   )!;
 
+function selectBagItem(name: string) {
+  const scroller = bag()!.querySelector('[aria-label="Inventory bags"]')!;
+  const tile = scroller.querySelector<HTMLButtonElement>(`button[title="${name}"]`)!;
+  vi.spyOn(scroller, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(200, 80, 200, 200),
+  );
+  vi.spyOn(tile, "getBoundingClientRect").mockReturnValue(new DOMRect(210, 90, 50, 50));
+  tile.click();
+  return tile;
+}
+
 describe("The bag in the dungeon", () => {
   it("opens on the button with the bag and the gauges of the own hero", async () => {
     const { page } = await startDungeon();
@@ -129,9 +156,58 @@ describe("The bag in the dungeon", () => {
 
     expect(getInventory).toHaveBeenCalledWith("lyra", expect.any(AbortSignal));
     expect(bag()!.querySelector("header")!.textContent).toContain("HP 57 / 99");
+    expect(bag()!.querySelector("header")!.textContent).toContain("Level 7");
     expect(bag()!.textContent).toContain("Your next fight uses this equipment.");
     expect(bag()!.querySelector("a, nuxt-link-stub")).toBeNull();
     expect(page.get(".dungeon-page").attributes("inert")).toBeDefined();
+    page.unmount();
+  });
+
+  it("shows level, HUD progress and gauges together below the hero on desktop", async () => {
+    desktopQuery.matches = true;
+    const { page, board } = await startDungeon();
+    const hud = page.getComponent(SelectedHeroXp);
+    const progress = {
+      heroId: "lyra",
+      level: 2,
+      xpIntoLevel: 340,
+      xpForNextLevel: 2200,
+      lastCombatId: null,
+      lastCombatXp: null,
+    };
+    hud.vm.$emit("progress", progress);
+    await board.trigger("keydown", { code: "KeyI" });
+    await flushPromises();
+
+    const vitals = bag()!.querySelector(".hero-inventory-modal__vitals")!;
+    const hero = bag()!.querySelector('[aria-label="Worn equipment"]')!;
+    expect(hero.nextElementSibling!.contains(vitals)).toBe(true);
+    expect(vitals.textContent).toContain("Level 7");
+    expect(
+      vitals.querySelector(".hero-xp__level .new-game-plus")?.textContent?.trim(),
+    ).toBe("NG+2");
+    expect(vitals.querySelector("button[aria-controls]")).toBeNull();
+    expect(vitals.textContent).toContain("340 / 2200 XP");
+    expect(vitals.querySelector("progress")!.getAttribute("value")).toBe("340");
+    expect(vitals.querySelector("progress")!.getAttribute("max")).toBe("2200");
+    expect(vitals.textContent).toContain("HP 57 / 99");
+    expect(vitals.textContent).toContain("MP 24 / 24");
+    expect(bag()!.textContent).not.toContain("Back to dungeon");
+    expect(getHeroSheet).toHaveBeenCalledTimes(1);
+
+    desktopQuery.matches = false;
+    desktopQuery.dispatchEvent(new Event("change"));
+    await flushPromises();
+    expect(bag()!.querySelector("header")!.contains(vitals)).toBe(true);
+    hud.vm.$emit("progress", { ...progress, xpIntoLevel: 420 });
+    await nextTick();
+    expect(vitals.textContent).toContain("420 / 2200 XP");
+    expect(getHeroSheet).toHaveBeenCalledTimes(1);
+    bag()!
+      .querySelector<HTMLButtonElement>('header button[aria-label="Close dialog"]')!
+      .click();
+    await nextTick();
+    expect(bag()).toBeNull();
     page.unmount();
   });
 
@@ -162,6 +238,96 @@ describe("The bag in the dungeon", () => {
     page.unmount();
   });
 
+  it("updates the combat stats after equipping a ring through the slot picker", async () => {
+    const first = { id: "jewelry-1", name: "JEWELRY_1" };
+    const second = { id: "jewelry-2", name: "JEWELRY_2" };
+    const ring = {
+      ...potion,
+      id: "ring",
+      name: "Silver ring",
+      type: "RING",
+      quantity: 1,
+      effects: [],
+      stats: [{ stat: "ATTACK", type: "FLAT", value: 4 }],
+      compatibleSlots: [first, second],
+    };
+    const sword = {
+      ...ring,
+      id: "sword",
+      name: "Iron Sword",
+      type: "SWORD",
+      isEquipped: true,
+      equippedSlots: [{ id: "hand", name: "RIGHT_HAND" }],
+      compatibleSlots: [],
+      stats: [
+        { stat: "ATTACK", type: "FLAT", value: 2 },
+        { stat: "DEFENSE", type: "FLAT", value: 5 },
+        { stat: "SPEED", type: "FLAT", value: -2 },
+      ],
+    };
+    const inventory = {
+      heroId: "lyra",
+      items: [sword, ring],
+      consumables: [potion],
+      activeWeaponBaseDamage: 8,
+    };
+    getInventory.mockResolvedValueOnce(inventory).mockResolvedValue({
+      ...inventory,
+      items: [sword, { ...ring, isEquipped: true, equippedSlots: [second] }],
+    });
+    const { page, board } = await startDungeon();
+    await board.trigger("keydown", { code: "KeyI" });
+    await flushPromises();
+    const stats = bag()!.querySelector(".hero-combat-stats")!;
+    expect(stats.previousElementSibling!.classList.contains("hero-gauges")).toBe(true);
+    const values = () =>
+      [...stats.querySelectorAll(".hero-stat-value > span:first-child")].map(
+        (value) => value.textContent,
+      );
+    expect(values()).toEqual(["30", "5", "8"]);
+    expect(
+      stats.querySelector('[title="Weapon damage from Iron Sword"]')!.classList,
+    ).toContain("hero-stat-value__bonus");
+    expect(stats.querySelector(".hero-stat-value__penalty")!.textContent).toContain(
+      "− 2",
+    );
+    const tile = selectBagItem("Silver ring");
+    await nextTick();
+
+    const details = bag()!.querySelector('[aria-label="Item details"]')!;
+    const comparisons = details.querySelectorAll(
+      '[aria-label="Currently equipped"] section',
+    );
+    expect([...comparisons].map((card) => card.getAttribute("aria-label"))).toEqual([
+      "Jewelry 1",
+      "Jewelry 2",
+    ]);
+
+    details.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    await nextTick();
+    expect(bag()).not.toBeNull();
+    expect(bag()!.querySelector('[aria-label="Item details"]')).toBeNull();
+
+    tile.click();
+    await nextTick();
+    bagButton("Equip").click();
+    await nextTick();
+    expect(equipItem).not.toHaveBeenCalled();
+    bag()!
+      .querySelector<HTMLButtonElement>('[data-equipment-slot="JEWELRY_2"]')!
+      .click();
+    await flushPromises();
+
+    expect(equipItem).toHaveBeenCalledExactlyOnceWith("lyra", "ring", second.id);
+    expect(values()).toEqual(["34", "5", "8"]);
+    expect(getInventory).toHaveBeenCalledTimes(2);
+    expect(bag()!.querySelector('[aria-label="Choose a jewelry slot"]')).toBeNull();
+    expect(bag()!.querySelector("header")!.textContent).toContain("HP 57 / 99");
+    page.unmount();
+  });
+
   it.each([
     ["no hero is selected", null, {}],
     ["the hero is not in the run", "other", {}],
@@ -183,7 +349,7 @@ describe("The bag in the dungeon", () => {
     const { page, board } = await startDungeon();
     await board.trigger("keydown", { code: "KeyI" });
     await flushPromises();
-    bag()!.querySelector<HTMLElement>('button[title="Health potion"]')!.click();
+    selectBagItem("Health potion");
     await nextTick();
     bagButton("Drink").click();
     expect(drinkPotion).toHaveBeenCalledExactlyOnceWith("lyra", potion);
@@ -211,7 +377,7 @@ describe("The bag in the dungeon", () => {
     const { page, board } = await startDungeon();
     await board.trigger("keydown", { code: "KeyI" });
     await flushPromises();
-    bag()!.querySelector<HTMLElement>('button[title="Health potion"]')!.click();
+    selectBagItem("Health potion");
     await nextTick();
     bagButton("Drink").click();
     await flushPromises();

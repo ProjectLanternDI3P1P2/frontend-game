@@ -8,6 +8,7 @@
  *   others, so a double click cannot submit twice.
  */
 import {
+  computed,
   getCurrentInstance,
   onBeforeUnmount,
   onMounted,
@@ -16,13 +17,8 @@ import {
   type MaybeRefOrGetter,
 } from "vue";
 import { useInventoryApi, type InventoryApi } from "../api/inventoryApi";
+import { describeActionError, describeLoadError } from "../inventoryRules";
 import {
-  describeActionError,
-  describeLoadError,
-  successFeedback,
-} from "../inventoryRules";
-import {
-  InventoryAction,
   InventoryLoadStatus,
   type DrinkPotion,
   type HeroInventory,
@@ -44,6 +40,19 @@ export function useHeroInventory(
 
   const status = ref<InventoryLoadStatus>(InventoryLoadStatus.LOADING);
   const inventory = ref<HeroInventory | null>(null);
+  const equipped = computed(() => {
+    if (
+      status.value !== InventoryLoadStatus.READY &&
+      status.value !== InventoryLoadStatus.EMPTY
+    )
+      return;
+    return inventory.value?.items.filter((item) => item.isEquipped) ?? [];
+  });
+  const weaponBaseDamage = computed(() => {
+    const items = equipped.value;
+    if (!items) return;
+    return items.length ? inventory.value?.activeWeaponBaseDamage : 0;
+  });
   const errorMessage = ref("");
   const stale = ref(false);
   const pendingItemId = ref<string | null>(null);
@@ -96,20 +105,22 @@ export function useHeroInventory(
 
   async function run(
     item: InventoryItem,
-    call: () => Promise<InventoryFeedback>,
-  ): Promise<void> {
+    call: () => Promise<InventoryFeedback | undefined>,
+  ): Promise<boolean> {
     if (
       pendingItemId.value ||
       stale.value ||
       status.value === InventoryLoadStatus.ERROR
     )
-      return;
+      return false;
     pendingItemId.value = item.id;
     feedback.value = null;
     try {
-      feedback.value = await call();
+      feedback.value = (await call()) ?? null;
+      return true;
     } catch (cause) {
       feedback.value = describeActionError(cause);
+      return false;
     } finally {
       // Success, refusal or uncertain outcome: the service state is re-read.
       await load(true);
@@ -118,22 +129,13 @@ export function useHeroInventory(
   }
 
   const equip = (item: InventoryItem, slotId: string) =>
-    run(item, async () => {
-      await api.equipItem(toValue(heroId), item.id, slotId);
-      return successFeedback(InventoryAction.EQUIP, item.name);
-    });
+    run(item, () => api.equipItem(toValue(heroId), item.id, slotId));
 
   const unequip = (item: InventoryItem) =>
-    run(item, async () => {
-      await api.unequipItem(toValue(heroId), item.id);
-      return successFeedback(InventoryAction.UNEQUIP, item.name);
-    });
+    run(item, () => api.unequipItem(toValue(heroId), item.id));
 
   const remove = (item: InventoryItem) =>
-    run(item, async () => {
-      await api.removeItem(toValue(heroId), item.id);
-      return successFeedback(InventoryAction.REMOVE, item.name);
-    });
+    run(item, () => api.removeItem(toValue(heroId), item.id));
 
   /** The run owns the potion's effect: it drinks, the bag is only read again. */
   const drink = (item: InventoryItem, drinkPotion: DrinkPotion) =>
@@ -155,6 +157,8 @@ export function useHeroInventory(
     status,
     stale,
     inventory,
+    equipped,
+    weaponBaseDamage,
     errorMessage,
     pendingItemId,
     feedback,

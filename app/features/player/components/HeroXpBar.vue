@@ -4,7 +4,7 @@ import UiProgressBar from "~/shared/ui/UiProgressBar.vue";
 import type { HeroProgress } from "../types";
 
 defineProps<{
-  progress: HeroProgress;
+  progress?: HeroProgress;
   /** One small line, wrapping when it lacks room, for tight places. */
   compact?: boolean;
 }>();
@@ -12,16 +12,24 @@ defineProps<{
 
 <template>
   <div class="hero-xp" :class="{ 'hero-xp--compact': compact }">
-    <span class="hero-xp__level">Lv {{ progress.level }}</span>
-    <UiProgressBar
-      class="hero-xp__bar"
-      aria-hidden="true"
-      :value="progress.xpIntoLevel"
-      :max="progress.xpForNextLevel"
-    />
-    <span class="hero-xp__points">
-      {{ progress.xpIntoLevel }} / {{ progress.xpForNextLevel }} XP
+    <span v-if="$slots.level || progress" class="hero-xp__level">
+      <slot name="level">
+        <template v-if="progress">Lv {{ progress.level }}</template>
+      </slot>
     </span>
+    <template v-if="progress">
+      <UiProgressBar
+        class="hero-xp__bar"
+        aria-hidden="true"
+        framed
+        :value="progress.xpIntoLevel"
+        :max="progress.xpForNextLevel"
+      />
+      <span class="hero-xp__points">
+        {{ progress.xpIntoLevel }} / {{ progress.xpForNextLevel }} XP
+      </span>
+    </template>
+    <slot name="heading-action" />
   </div>
 </template>
 
@@ -43,6 +51,10 @@ defineProps<{
   }
 
   &__level {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
     font-weight: var(--font-weight-bold);
   }
 
@@ -53,12 +65,9 @@ defineProps<{
   }
 
   &--compact &__bar {
+    --progress-track-height: var(--space-2);
     flex: 1 1 var(--space-6);
     order: 0;
-  }
-
-  &--compact :deep(progress) {
-    height: var(--space-2);
   }
 }
 </style>

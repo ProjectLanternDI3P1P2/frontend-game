@@ -9,7 +9,6 @@ import {
   drinkBlockReason,
   effectLabel,
   flaskCharges,
-  itemStateLabel,
   rarityTone,
   slotLabel,
   statLabel,
@@ -55,15 +54,7 @@ describe("rarityTone", () => {
   });
 });
 
-describe("itemStateLabel and slotLabel", () => {
-  it("prefers the reserved flag over equipped", () => {
-    expect(itemStateLabel(item({ isReserved: true, isEquipped: true }))).toBe(
-      "Reserved",
-    );
-    expect(itemStateLabel(item({ isEquipped: true }))).toBe("Equipped");
-    expect(itemStateLabel(item())).toBe("In bag");
-  });
-
+describe("slotLabel", () => {
   it("humanises slot codes", () => {
     expect(slotLabel("RIGHT_HAND")).toBe("Right hand");
     expect(slotLabel("JEWELRY_2")).toBe("Jewelry 2");

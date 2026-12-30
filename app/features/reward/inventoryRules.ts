@@ -36,13 +36,6 @@ export function rarityTone(rarity: string): ItemRarity {
   return RARITY_TONES[rarity.trim().toLowerCase()] ?? ItemRarity.COMMON;
 }
 
-/** Human label for an item state, derived from the explicit flags first. */
-export function itemStateLabel(item: InventoryItem): string {
-  if (item.isReserved) return "Reserved";
-  if (item.isEquipped) return "Equipped";
-  return "In bag";
-}
-
 /** Turns `RIGHT_HAND` or `JEWELRY_1` into `Right hand` / `Jewelry 1`. */
 export function slotLabel(slotName: string): string {
   const words = slotName.toLowerCase().split("_").filter(Boolean);
@@ -141,22 +134,71 @@ export function defaultSlot(
   return compatible.find((slot) => !occupied.has(slot.id)) ?? compatible[0]!;
 }
 
-export function isFull(usage: CapacityUsage): boolean {
-  return usage.used >= usage.limit;
+/** Equipment replaced by this choice. Reward equips a two-handed sword in both hands. */
+export function equipmentComparison(
+  item: InventoryItem,
+  slotId: string | undefined,
+  allItems: readonly InventoryItem[],
+) {
+  const compatible = item.compatibleSlots ?? [];
+  const selected = compatible.find((slot) => slot.id === slotId);
+  if (!selected || allItems.some((other) => other.isEquipped && !other.equippedSlots))
+    return;
+
+  const slots =
+    item.type.trim().toUpperCase() === "TWO_HANDED_SWORD" ? compatible : [selected];
+  const targets = new Set(slots.map(({ id }) => id));
+  const replaced = allItems.filter(
+    (other) =>
+      other.id !== item.id &&
+      other.isEquipped &&
+      other.equippedSlots?.some(({ id }) => targets.has(id)),
+  );
+  const emptySlots = slots.filter(
+    ({ id }) =>
+      !replaced.some((other) => other.equippedSlots?.some((slot) => slot.id === id)),
+  );
+  return {
+    slots,
+    replaced,
+    emptySlots,
+    differences: equipmentBonusDifferences(item, replaced),
+  };
 }
 
-const SUCCESS_MESSAGES: Record<InventoryAction, (name: string) => string> = {
-  [InventoryAction.EQUIP]: (name) => `${name} is now equipped.`,
-  [InventoryAction.UNEQUIP]: (name) => `${name} is back in the bag.`,
-  [InventoryAction.REMOVE]: (name) => `${name} was removed from the inventory.`,
-  [InventoryAction.DRINK]: (name) => `${name} was drunk.`,
-};
+/** Flat bonuses and percentage bonuses are compared in separate units. */
+function equipmentBonusDifferences(
+  item: InventoryItem,
+  replaced: readonly InventoryItem[],
+) {
+  if (!item.stats || replaced.some((other) => !other.stats)) return null;
 
-export function successFeedback(
-  action: InventoryAction,
-  itemName: string,
-): InventoryFeedback {
-  return { tone: FeedbackTone.SUCCESS, message: SUCCESS_MESSAGES[action](itemName) };
+  const differences = new Map<string, InventoryItemStat>();
+  const changes = [
+    ...item.stats,
+    ...replaced.flatMap((other) =>
+      (other.stats ?? []).map((stat) => ({ ...stat, value: -stat.value })),
+    ),
+  ];
+  for (const change of changes) {
+    const stat = change.stat.toUpperCase();
+    const type = change.type.toUpperCase();
+    if ((type !== "FLAT" && type !== "PERCENT") || !Number.isFinite(change.value))
+      continue;
+    const key = `${stat}:${type}`;
+    differences.set(key, {
+      stat,
+      type,
+      value: (differences.get(key)?.value ?? 0) + change.value,
+    });
+  }
+  return [...differences.values()]
+    .map((stat) => ({ ...stat, value: Number(stat.value.toFixed(2)) }))
+    .filter(({ value }) => value !== 0);
+}
+
+export function isFull(usage: CapacityUsage): boolean {
+  return usage.used >= usage.limit;
 }
 
 function problemCode(error: GatewayError): string | undefined {
@@ -230,6 +272,64 @@ const STAT_LABELS: Record<string, string> = {
   MAX_MANA: "Mana",
   SPEED: "Speed",
 };
+
+interface EquipmentStatBonus {
+  source: string;
+  value: number;
+}
+
+export interface EquipmentStatBreakdown {
+  total: number;
+  base: number;
+  flat: EquipmentStatBonus[];
+  percent: EquipmentStatBonus[];
+}
+
+function weaponDamageSource(equipped: readonly InventoryItem[]): string {
+  const weapon = equipped.find((item) =>
+    item.equippedSlots?.some(({ name }) => name === "RIGHT_HAND"),
+  );
+  return weapon ? `Weapon damage from ${weapon.name}` : "Weapon damage";
+}
+
+/** Same calculation as Combat's EffectiveStatsCalculator, before temporary effects. */
+export function equipmentStatBreakdown(
+  base: number,
+  code: "ATTACK" | "DEFENSE" | "SPEED",
+  equipped: readonly InventoryItem[],
+  weaponBaseDamage = 0,
+): EquipmentStatBreakdown {
+  const flat: EquipmentStatBonus[] = [];
+  const percent: EquipmentStatBonus[] = [];
+  let flatSum = 0;
+  let percentSum = 0;
+  if (weaponBaseDamage > 0) {
+    flat.push({ source: weaponDamageSource(equipped), value: weaponBaseDamage });
+  }
+  for (const item of equipped) {
+    let itemFlat = 0;
+    let itemPercent = 0;
+    for (const { stat, type, value } of item.stats ?? []) {
+      if (stat.toUpperCase() !== code || !Number.isFinite(value)) continue;
+      switch (type.toUpperCase()) {
+        case "FLAT":
+          flatSum += value;
+          itemFlat += value;
+          break;
+        case "PERCENT":
+          percentSum += value;
+          itemPercent += value;
+          break;
+      }
+    }
+    if (itemFlat) flat.push({ source: item.name, value: itemFlat });
+    if (itemPercent) percent.push({ source: item.name, value: itemPercent });
+  }
+  const value =
+    (Math.max(0, base + weaponBaseDamage + flatSum) * Math.max(0, 100 + percentSum)) /
+    100;
+  return { total: Math.min(2_147_483_647, Math.round(value)), base, flat, percent };
+}
 
 /** "Attack +6", "Speed −1", "Defense +10%". Unknown stats keep a readable code. */
 export function statLabel(stat: InventoryItemStat): string {

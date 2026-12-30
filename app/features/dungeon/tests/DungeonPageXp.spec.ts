@@ -52,9 +52,11 @@ beforeEach(() => {
     definePageMeta: vi.fn(),
     useNuxtApp: () => ({}),
     useRuntimeConfig: () => ({}),
-    useRouter: () => ({}),
+    useRouter: () => ({
+      options: { history: { state: { lanternFinishedCombat: "fight" } } },
+    }),
     useHead: vi.fn(),
-    useRoute: () => ({ params: { runId: "run-1" }, query: { fromCombat: "fight" } }),
+    useRoute: () => ({ params: { runId: "run-1" }, query: {} }),
   }))
     vi.stubGlobal(name, value);
 });
@@ -110,6 +112,20 @@ it("shows the gauges of the player's own hero, up to date with each snapshot", a
   page.getComponent(SelectedHeroXp).vm.$emit("selected", "lyra");
   await nextTick();
   expect(page.getComponent(HeroGauges).props("hero")).toEqual(lyra);
+  const sheet = {
+    id: "lyra",
+    name: "Lyra",
+    classCode: "warrior" as const,
+    level: 9,
+    createdAt: "2026-01-01",
+    attributes: { strength: 10, endurance: 10, agility: 10, intelligence: 10 },
+    maximumHealth: 99,
+    abilities: [],
+  };
+  page.getComponent(HeroGauges).vm.$emit("sheet", sheet);
+  await nextTick();
+  expect(page.getComponent(SelectedHeroXp).props("heroId")).toBe("lyra");
+  expect(page.getComponent(SelectedHeroXp).props("heroSheet")).toEqual(sheet);
 
   const healed = { ...lyra, currentHp: 82 };
   party.value = { combatEnabled: true, heroes: [aldric, healed] };

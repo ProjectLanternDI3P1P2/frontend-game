@@ -18,7 +18,7 @@
 
 <style scoped lang="scss">
 .game-shell {
-  block-size: 100dvh;
+  block-size: 100%;
   overflow: hidden;
 
   &__main {

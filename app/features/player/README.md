@@ -11,11 +11,20 @@ Shared contracts and typed Gateway calls for US-PLAYER-07 to US-PLAYER-11.
 | `renameHero`   | `PUT /api/player/v1/me/heroes/:heroId/name`             | Hero sheet |
 | `startSoloRun` | `POST /api/player/v1/:playerId/heroes/:heroId/sessions` | US-11      |
 
-## From the home to the dungeon
+## Camp
 
-`useQuickRun` opens a solo lobby and starts it at once, or goes back to the run the hero
-is already in. When the run refuses to start, the player lands on the lobby screen, which
-explains and retries. The lobby screen also takes a dungeon code to replay.
+`/players/play` is also available at `/` and `/home`. Solo play
+opens a lobby and starts it at once via `useQuickRun`. A start refusal opens the
+solo retry screen. Creating or joining a multiplayer lobby opens the room without
+starting it. Joining uses a lobby code. Replaying a dungeon uses a dungeon code
+and lets the player choose solo or multiplayer. Resuming a session only opens
+its lobby or dungeon, according to its current state.
+
+Camp contains the roster, hero sheet, inventory and departure controls. The hero
+and tab in the URL survive a return from a lobby via Vue Router history. A lobby
+or hero creation opened directly returns to Camp. Viewing a hero previews their
+loadout. Departing explicitly saves that hero for the next game. Legacy hero URLs
+open the relevant tab in Camp.
 
 ## Hero XP
 
@@ -28,17 +37,17 @@ hero id:
 - `followCombat(combatId, heroIds)` asks every second until the XP of that fight is credited,
   for 15 seconds at most, then sets `isLate`.
 
-`HeroXpBar` draws one hero, in full or `compact`. `SelectedHeroXp` finds the hero selected in
-the roster, with a link to its inventory (hidden in the dungeon HUD: `inventoryLink`
-false, the link would leave the run): site header and dungeon HUD. It tells its parent which
-hero that is (`selected`), so that the dungeon HUD does not look for it again. An XP bar is never
-essential: when a request fails there is no bar and no error message.
+`HeroXpBar` draws one hero, in full or `compact`. In Camp, the sheet shows the Player
+level and its NG+ badge beside the XP from Leaderboard. In the dungeon, `SelectedHeroXp`
+finds the hero selected in the roster and tells the HUD which hero that is (`selected`).
+The dungeon HUD opens its own inventory dialog. An XP request failure hides the bar.
 
 ## Hero stats
 
-Player computes the stats from the level; the client shows them as sent. The class picker
-shows `startingHealth` and `startingMana` (mana only above 0), the hero sheet `maximumMana`,
-`attack` and `speed` beside the health. A field an older Player does not send shows nothing.
+Player provides the base stats. The class picker shows `startingHealth` and `startingMana`
+(mana only above 0). The Camp sheet applies the equipped items from Reward to attack,
+defense and speed. When Reward cannot provide the active weapon damage, the sheet shows
+base attack. A field an older Player does not send is omitted.
 
 `NewGamePlusBadge` shows the NG+ rank, `dungeonLevel - 1`, beside the name, class or level of a hero, and
 nothing at rank 0. The dungeon HUD gives it the level of the run, the highest of the party.
@@ -94,7 +103,7 @@ open states. For an active or paused run, choose **View session**, then
 
 For a terminal state (`Completed`, `Defeated`, `Abandoned` or `Failed`, see
 `sessionState.ts`), the lobby page explains the ending using `failureReason`
-and `endedAt`, then returns to "Join a game" (`lobbyClosure.ts`). For example,
+and `endedAt`, then returns to Play (`lobbyClosure.ts`). For example,
 `HeroDeleted` means that deleting a hero closed the lobby.
 
 A hero can only be in one open session. When `CreateSoloLobby` or `ChangeSessionHero` is refused with

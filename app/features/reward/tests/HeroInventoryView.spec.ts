@@ -72,7 +72,7 @@ async function mountView(
   } = {},
 ) {
   const view = mount(HeroInventoryView, {
-    props: { playerId: "me", heroId: "hero", ...run },
+    props: { heroId: "hero", ...run },
     global: { stubs: { NuxtLink: true, HeroSprite: true } },
   });
   await flushPromises();
@@ -117,6 +117,111 @@ describe("HeroInventoryView", () => {
     );
   });
 
+  it("compares both jewelry slots before equipping a ring", async () => {
+    const first = { id: "jewel-one", name: "JEWELRY_1" };
+    const second = { id: "jewel-two", name: "JEWELRY_2" };
+    const blueRing = item({
+      id: "blue",
+      type: "RING",
+      name: "Blue Ring",
+      isEquipped: true,
+      equippedSlots: [first],
+      stats: [{ stat: "ATTACK", type: "FLAT", value: 4 }],
+    });
+    const redRing = item({
+      id: "red",
+      type: "RING",
+      name: "Red Ring",
+      isEquipped: true,
+      equippedSlots: [second],
+      stats: [
+        { stat: "ATTACK", type: "FLAT", value: 8 },
+        { stat: "DEFENSE", type: "PERCENT", value: 10 },
+      ],
+    });
+    const greenRing = item({
+      id: "green",
+      type: "RING",
+      name: "Green Ring",
+      description: "A green stone set in silver.",
+      compatibleSlots: [second, first],
+      stats: [{ stat: "ATTACK", type: "FLAT", value: 6 }],
+    });
+    const amberRing = { ...greenRing, id: "amber", name: "Amber Ring" };
+    api.getInventory.mockResolvedValue({
+      ...inventory,
+      items: [blueRing, redRing, greenRing, amberRing],
+    });
+    const view = await mountView();
+    const bagItem = view.get('button[title="Green Ring"]');
+    await bagItem.trigger("click");
+    await bagItem.trigger("dblclick");
+    expect(api.equipItem).not.toHaveBeenCalled();
+    const bag = view.get('[aria-label="Inventory bags"]');
+    expect(bag.isVisible()).toBe(true);
+    await bagItem.trigger("click");
+    expect(view.find('[aria-label="Item details"]').exists()).toBe(false);
+    expect(bagItem.attributes("aria-pressed")).toBe("false");
+    await bagItem.trigger("click");
+    expect(view.find('.inventory-item[aria-label="Green Ring"]').exists()).toBe(true);
+    await bag.get('button[title="Amber Ring"]').trigger("click");
+    expect(view.find('.inventory-item[aria-label="Amber Ring"]').exists()).toBe(true);
+    expect(view.find('.inventory-item[aria-label="Green Ring"]').exists()).toBe(false);
+    expect(bag.isVisible()).toBe(true);
+    await bagItem.trigger("click");
+    const reference = view.get('[aria-label="Currently equipped"]');
+    const [jewelryOne, jewelryTwo] = reference.findAll("section");
+    expect(jewelryOne!.attributes("aria-label")).toBe("Jewelry 1");
+    expect(jewelryOne!.text()).toContain("Blue Ring");
+    expect(jewelryOne!.get(".equipment-bonus-changes__gain").text()).toBe("Attack +2");
+    expect(jewelryTwo!.attributes("aria-label")).toBe("Jewelry 2");
+    expect(jewelryTwo!.text()).toContain("Red Ring");
+    expect(
+      jewelryTwo!.findAll(".equipment-bonus-changes__loss").map((row) => row.text()),
+    ).toEqual(["Attack −2", "Defense −10%"]);
+    expect(view.find(".inventory-item__comparison").exists()).toBe(false);
+
+    const info = view.get('button[aria-label="Item description"]');
+    await info.trigger("click");
+    expect(info.attributes("aria-expanded")).toBe("true");
+    await reference.trigger("click");
+    expect(info.attributes("aria-expanded")).toBe("false");
+    expect(bagItem.attributes("aria-pressed")).toBe("true");
+    expect(reference.text()).toContain("Blue Ring");
+
+    const clickEquip = () =>
+      view
+        .findAll("button")
+        .find((button) => button.text() === "Equip")!
+        .trigger("click");
+    expect(view.find("select").exists()).toBe(false);
+    await clickEquip();
+    const picker = view.get('[role="dialog"]');
+    expect(picker.text()).toContain("Click a jewelry slot to equip this item.");
+    expect(api.equipItem).not.toHaveBeenCalled();
+    await picker.trigger("keydown", { key: "Escape" });
+    expect(view.find('[role="dialog"]').exists()).toBe(false);
+    expect(api.equipItem).not.toHaveBeenCalled();
+
+    await clickEquip();
+    await view
+      .get('button[aria-label="Equip in Jewelry 2: Red Ring"]')
+      .trigger("click");
+    expect(api.equipItem).toHaveBeenCalledExactlyOnceWith("hero", "green", second.id);
+    expect(view.find('[role="dialog"]').exists()).toBe(false);
+    await flushPromises();
+
+    await view.get('button[title="Red Ring"]').trigger("click");
+    expect(view.find('[aria-label="Currently equipped"]').exists()).toBe(false);
+    const details = view.get('[aria-label="Red Ring"].inventory-item');
+    expect(
+      details
+        .get(".inventory-item__actions")
+        .findAll("button")
+        .map((button) => button.text()),
+    ).toEqual(["Unequip"]);
+  });
+
   it("does not use a potion outside a run, even on a double click", async () => {
     const view = await mountView();
     await view.get('button[title="Mana potion"]').trigger("dblclick");
@@ -129,8 +234,6 @@ describe("HeroInventoryView", () => {
       "Drink",
     );
     expect(view.text()).not.toContain("Your next fight uses this equipment.");
-    expect(view.get("h1").text()).toBe("Inventory");
-    expect(view.find(".hero-inventory__back").exists()).toBe(true);
   });
 
   describe("during a run", () => {
@@ -196,7 +299,6 @@ describe("HeroInventoryView", () => {
       const view = await mountView({ drink });
 
       expect(view.find("h1").exists()).toBe(false);
-      expect(view.find(".hero-inventory__back").exists()).toBe(false);
       expect(view.text()).toContain("Your next fight uses this equipment.");
     });
 
@@ -240,9 +342,16 @@ describe("HeroInventoryView", () => {
     expect(api.equipItem).not.toHaveBeenCalled();
   });
 
-  it("equips on a double click, in the slot the item fits", async () => {
+  it("equips in the compatible slot after the player uses Equip", async () => {
     const view = await mountView();
-    await view.get('button[title="Gold Sword"]').trigger("dblclick");
+    const sword = view.get('button[title="Gold Sword"]');
+    await sword.trigger("dblclick");
+    expect(api.equipItem).not.toHaveBeenCalled();
+    await sword.trigger("click");
+    await view
+      .findAll("button")
+      .find((button) => button.text() === "Equip")!
+      .trigger("click");
     await flushPromises();
 
     expect(api.equipItem).toHaveBeenCalledWith("hero", "spare", "right");

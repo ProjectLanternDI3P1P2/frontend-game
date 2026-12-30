@@ -218,4 +218,10 @@ watch(
     }
   }
 }
+
+@media (max-width: 23rem) {
+  .account-menu__name {
+    display: none;
+  }
+}
 </style>

@@ -15,13 +15,17 @@ withDefaults(
     label?: string;
     tone?: ProgressTone;
     showValue?: boolean;
+    framed?: boolean;
   }>(),
-  { max: 100, label: "", tone: ProgressTone.ACCENT, showValue: false },
+  { max: 100, label: "", tone: ProgressTone.ACCENT, showValue: false, framed: false },
 );
 </script>
 
 <template>
-  <div class="ui-progress" :class="'ui-progress--' + tone">
+  <div
+    class="ui-progress"
+    :class="['ui-progress--' + tone, { 'ui-progress--framed': framed }]"
+  >
     <div v-if="label || showValue" class="ui-progress__heading">
       <span v-if="label">{{ label }}</span
       ><span v-if="showValue">{{ Math.round((value / max) * 100) }}%</span>
@@ -66,6 +70,16 @@ withDefaults(
 }
 .ui-progress__track::-moz-progress-bar {
   background-color: var(--progress-fill);
+}
+.ui-progress--framed .ui-progress__track {
+  height: var(--progress-track-height, calc(3 * var(--pixel)));
+  margin: var(--pixel);
+  inline-size: calc(100% - 2 * var(--pixel));
+  background-color: var(--color-surface-sunken);
+  box-shadow: var(--frame-subtle);
+}
+.ui-progress--framed .ui-progress__track::-webkit-progress-bar {
+  background-color: var(--color-surface-sunken);
 }
 .ui-progress--success .ui-progress__track {
   --progress-fill: var(--color-success);

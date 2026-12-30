@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useAuth } from "~/features/auth/composables/useAuth";
-import { resolveGameSignInRedirect } from "~/features/auth/gameAuthRoutes";
+import { rememberGameSignInDestination } from "~/features/auth/gameAuthRoutes";
 import { keycloakRedirectUrl } from "~/features/auth/keycloakRedirectUrl";
 
 definePageMeta({
@@ -15,11 +15,10 @@ const { login, register } = useAuth();
 const howToPlayUrl = `${config.public.publicSiteUrl.replace(/\/$/, "")}/how-to-play`;
 
 function redirectUri() {
-  const url = new URL(
-    keycloakRedirectUrl(window.location, config.app.baseURL, "/auth"),
-  );
-  url.searchParams.set("redirect", resolveGameSignInRedirect(route.query.redirect));
-  return url.href;
+  if (typeof route.query.redirect === "string") {
+    rememberGameSignInDestination(route.query.redirect);
+  }
+  return keycloakRedirectUrl(window.location, config.app.baseURL, "/auth");
 }
 </script>
 
