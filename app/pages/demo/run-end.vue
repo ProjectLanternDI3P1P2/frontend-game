@@ -210,8 +210,6 @@ function show(status: "won" | "lost" | "abandoned") {
       v-if="preview"
       :key="preview.id"
       :run="preview"
-      :rooms-visited="5"
-      :rooms-total="8"
       :details="details"
       @leave="router.replace(PLAY_PATH)"
     />

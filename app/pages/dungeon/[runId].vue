@@ -678,8 +678,6 @@ async function copyShareLink() {
         v-if="isEnded && run && loaded"
         :key="run.id"
         :run="run"
-        :rooms-visited="visitedRoomIds.length"
-        :rooms-total="loaded.floor.rooms.length"
         :details="recapDetails.details.value"
         :loading="recapDetails.loading.value"
         :unavailable="recapDetails.unavailable.value"

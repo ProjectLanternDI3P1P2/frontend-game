@@ -8,7 +8,6 @@ neutral recap immediately as well.
 The recap combines confirmed service data:
 
 - Dungeon: floor reached, bosses cleared, exploration turns and the original roster.
-  Rooms explored and chests opened are scoped to the last floor.
 - Combat: all recorded fights of the run, damage dealt/taken, effective healing,
   enemies defeated (boss / sub-boss / ordinary), rounds, critical hits, attacks,
   abilities, items and mana restored in combat. Each hero also shows damage and healing.

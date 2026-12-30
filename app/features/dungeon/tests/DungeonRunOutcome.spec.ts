@@ -27,8 +27,6 @@ function show(overrides: Partial<DungeonRunResponse> = {}) {
         ],
         ...overrides,
       },
-      roomsVisited: 5,
-      roomsTotal: 8,
     },
   });
 }
@@ -54,8 +52,6 @@ describe("end of expedition", () => {
     expect(view.get('[data-cy="run-recap"]').text()).toContain("4 / 4");
     expect(view.get("dl").text()).toContain("428");
     expect(view.text()).toContain("1 / 2 standing");
-    expect(view.text()).toContain("5 / 8 rooms explored");
-    expect(view.text()).toContain("1 chest opened");
     expect(view.text()).toContain(fixture.seed);
     expect(document.activeElement).toBe(
       view.get('[data-cy="leave-run-recap"]').element,

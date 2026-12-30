@@ -11,8 +11,6 @@ import DungeonRunReport from "./DungeonRunReport.vue";
 const props = withDefaults(
   defineProps<{
     run: DungeonRunResponse;
-    roomsVisited: number;
-    roomsTotal: number;
     details?: RunRecapDetails;
     loading?: boolean;
     unavailable?: string[];
@@ -158,13 +156,6 @@ onBeforeUnmount(() => {
             >{{ loading ? "Loading details…" : "Refresh details" }}</UiButton
           >
         </div>
-        <p class="run-outcome__floor-detail">
-          <UiPixelIcon name="map" />
-          Last floor: {{ roomsVisited }} / {{ roomsTotal }} rooms explored
-          <span aria-hidden="true">·</span>
-          {{ run.openedChestElementIds.length }}
-          {{ run.openedChestElementIds.length === 1 ? "chest" : "chests" }} opened
-        </p>
         <p class="run-outcome__seed">
           Seed <code>{{ run.seed }}</code>
         </p>
@@ -418,15 +409,6 @@ onBeforeUnmount(() => {
       color: var(--color-text-muted);
       font-size: var(--font-size-sm);
     }
-  }
-  &__floor-detail {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-    margin-block: var(--space-4);
-    font-size: var(--font-size-sm);
-    color: var(--color-text-muted);
   }
   &__seed {
     margin: 0;
