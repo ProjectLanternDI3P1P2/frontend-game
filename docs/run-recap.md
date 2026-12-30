@@ -72,7 +72,9 @@ npm run test:unit
 `DungeonRunOutcome.spec.ts` covers the animation/recap transition, skip, focus,
 reduced motion, data scope, repeated snapshots, and timer cleanup.
 `DungeonPageOutcome.spec.ts` covers terminal snapshots, reloads, blocked gameplay,
-ambience, navigation without abandonment and retry after a navigation failure.
+ambience, navigation without abandonment and retry after a navigation failure. It
+also mounts the actual result screen through the dungeon page and checks that
+loaded statistics, loot, hero names, XP, loading state and service errors reach it.
 
 ## Service rollout
 
@@ -80,5 +82,8 @@ The detailed report requires the Combat run-summary endpoint and Leaderboard's
 optional `runId` filter on hero progress. Deploy these backends before the frontend.
 The gateway must route `/api/v1/combats/runs/` to Combat; local Compose configuration
 and the GitOps Combat ingress carry this route with the existing authentication.
+After changing local routes, reload the gateway with
+`docker compose -f compose.dev.yaml restart traefik` so its active routing table
+includes the new endpoint.
 Older services leave the optional details unavailable while keeping the result and
 Back to camp usable. No schema migration or new gRPC package is required.

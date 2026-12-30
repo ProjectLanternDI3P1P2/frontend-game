@@ -6,20 +6,28 @@ import type { DungeonRunResponse } from "../types";
 import fixture from "./fixtures/run-DGPEAP9GWJKZF.json";
 import DungeonPage from "~/pages/dungeon/[runId].vue";
 import { PLAY_PATH } from "~/features/player/lobbyClosure";
+import type { RunRecapDetails } from "../composables/useRunRecap";
 
+const pages: { unmount: () => void }[] = [];
 const run = vue.ref<DungeonRunResponse>({ ...fixture, status: "active" });
 const replace = vi.fn().mockResolvedValue(undefined);
 const startAmbience = vi.fn();
 const stopAmbience = vi.fn();
 const playerHub = vi.fn();
-vi.mock("../composables/useRunRecap", () => ({
-  useRunRecap: () => ({
-    details: vue.ref(undefined),
-    loading: vue.ref(false),
-    unavailable: vue.ref([]),
-    xpPending: vue.ref(false),
-    refresh: vi.fn(),
+const recap = {
+  details: vue.shallowRef<RunRecapDetails>({
+    combat: null,
+    rewards: null,
+    session: null,
+    progress: {},
   }),
+  loading: vue.ref(false),
+  unavailable: vue.ref<string[]>([]),
+  xpPending: vue.ref(false),
+  refresh: vi.fn(),
+};
+vi.mock("../composables/useRunRecap", () => ({
+  useRunRecap: () => recap,
 }));
 vi.mock("~/features/dungeon/audio/useDungeonAudio", () => ({
   useDungeonAudio: () => ({ startAmbience, stopAmbience }),
@@ -59,6 +67,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   replace.mockResolvedValue(undefined);
   run.value = { ...fixture, status: "active" };
+  recap.details.value = { combat: null, rewards: null, session: null, progress: {} };
+  recap.loading.value = false;
+  recap.unavailable.value = [];
+  recap.xpPending.value = false;
   for (const name of [
     "ref",
     "computed",
@@ -75,10 +87,15 @@ beforeEach(() => {
   vi.stubGlobal("useRoute", () => ({ params: { runId: fixture.id }, query: {} }));
   vi.stubGlobal("useRouter", () => ({ options: { history: { state: {} } }, replace }));
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  for (const page of pages.splice(0)) page.unmount();
+  vi.unstubAllGlobals();
+  document.body.innerHTML = "";
+});
 
-async function openPage() {
+async function openPage(realOutcome = false) {
   const page = mount(DungeonPage, {
+    attachTo: document.body,
     global: {
       stubs: Object.fromEntries(
         [
@@ -91,13 +108,122 @@ async function openPage() {
           "DungeonRunOutcome",
           "UiModal",
           "UiButton",
-        ].map((name) => [name, true]),
+        ]
+          .filter(
+            (name) => !realOutcome || !["DungeonRunOutcome", "UiButton"].includes(name),
+          )
+          .map((name) => [name, true]),
       ),
     },
   });
+  pages.push(page);
   await flushPromises();
   return page;
 }
+
+it("renders loaded combat statistics, loot and hero XP through the real dungeon result screen", async () => {
+  run.value = {
+    ...fixture,
+    status: "won",
+    heroes: [{ heroId: "lyra", currentHp: 42, currentMana: 12 }],
+  };
+  recap.loading.value = true;
+  const page = await openPage(true);
+  const outcome = page.getComponent(DungeonRunOutcome);
+  expect(outcome.props("loading")).toBe(true);
+  recap.details.value = {
+    session: null,
+    combat: {
+      runId: fixture.id,
+      isComplete: true,
+      lastCombatEndedAt: null,
+      totals: {
+        combats: 2,
+        victories: 2,
+        defeats: 0,
+        rounds: 6,
+        damageDealt: 120,
+        damageTaken: 24,
+        healingDone: 12,
+        manaRestored: 10,
+        enemiesDefeated: 2,
+        bossesDefeated: 1,
+        subBossesDefeated: 0,
+        criticalHits: 2,
+        attacks: 4,
+        abilitiesUsed: 2,
+        itemsUsed: 1,
+      },
+      heroes: [
+        {
+          heroId: "lyra",
+          name: "Lyra",
+          classCode: null,
+          level: 4,
+          damageDealt: 120,
+          healingDone: 12,
+          wonCombatIds: [],
+        },
+      ],
+    },
+    progress: {
+      lyra: {
+        heroId: "lyra",
+        level: 4,
+        xpIntoLevel: 2680,
+        xpForNextLevel: 5200,
+        lastCombatId: "fight",
+        lastCombatXp: 118,
+        runXp: 238,
+        runCombatIds: [],
+      },
+    },
+    rewards: {
+      dungeonRunId: fixture.id,
+      viewerPlayerId: null,
+      distributions: [
+        {
+          sourceType: "BOSS",
+          causeId: "boss",
+          rewards: [
+            {
+              itemId: "ring",
+              name: "Arcane ring",
+              rarity: "MAGIC",
+              kind: "UNIQUE",
+              quantity: 1,
+              recipients: [
+                { heroId: "lyra", playerId: null, itemInstanceId: "ring-instance" },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  };
+  recap.loading.value = false;
+  await vue.nextTick();
+  await outcome.get('[data-cy="skip-run-outcome"]').trigger("click");
+  expect(outcome.text()).toContain("120");
+  expect(outcome.text()).toContain("Arcane ring");
+  expect(outcome.text()).toContain("Lyra");
+  expect(outcome.text()).toContain("Lv 4");
+  expect(outcome.text()).toContain("2680 / 5200 XP");
+  expect(outcome.text()).toContain("+238 XP");
+  expect(outcome.text()).not.toContain("unavailable");
+  await outcome.get(".run-outcome__refresh button").trigger("click");
+  expect(recap.refresh).toHaveBeenCalledOnce();
+});
+
+it("shows service failures from the page in the recap and keeps the refresh action available", async () => {
+  run.value.status = "lost";
+  recap.unavailable.value = ["Combat statistics", "Loot"];
+  recap.xpPending.value = true;
+  const page = await openPage();
+  const outcome = page.getComponent(DungeonRunOutcome);
+  expect(outcome.props("unavailable")).toEqual(["Combat statistics", "Loot"]);
+  expect(outcome.props("xpPending")).toBe(true);
+});
 
 it.each(["won", "lost", "abandoned"] as const)(
   "opens the recap on a live %s snapshot and blocks the board",
@@ -109,7 +235,6 @@ it.each(["won", "lost", "abandoned"] as const)(
     expect(page.getComponent(DungeonRunOutcome).props("run").status).toBe(status);
     expect(page.get(".dungeon-page").attributes("inert")).toBeDefined();
     expect(stopAmbience).toHaveBeenCalled();
-    page.unmount();
   },
 );
 
@@ -120,7 +245,6 @@ it.each(["won", "lost"] as const)(
     const page = await openPage();
     expect(page.findComponent(DungeonRunOutcome).exists()).toBe(true);
     expect(startAmbience).not.toHaveBeenCalled();
-    page.unmount();
   },
 );
 
@@ -131,7 +255,6 @@ it("Leave goes straight to camp without abandoning the already completed run", a
   await flushPromises();
   expect(replace).toHaveBeenCalledWith(PLAY_PATH);
   expect(playerHub).not.toHaveBeenCalled();
-  page.unmount();
 });
 
 it("keeps the recap open and allows a retry if navigation fails", async () => {
@@ -146,5 +269,4 @@ it("keeps the recap open and allows a retry if navigation fails", async () => {
   outcome.vm.$emit("leave");
   await flushPromises();
   expect(replace).toHaveBeenCalledTimes(2);
-  page.unmount();
 });
