@@ -9,10 +9,12 @@ import DungeonControls from "~/features/dungeon/components/DungeonControls.vue";
 import DungeonHud from "~/features/dungeon/components/DungeonHud.vue";
 import DungeonMinimap from "~/features/dungeon/components/DungeonMinimap.vue";
 import DungeonViewport from "~/features/dungeon/components/DungeonViewport.vue";
+import DungeonRunOutcome from "~/features/dungeon/components/DungeonRunOutcome.vue";
 import HeroGauges from "~/features/dungeon/components/HeroGauges.vue";
 import { useBoardViewport } from "~/features/dungeon/composables/useBoardViewport";
 import { useDungeonExplorer } from "~/features/dungeon/composables/useDungeonExplorer";
 import { useHeldMove } from "~/features/dungeon/composables/useHeldMove";
+import { useRunRecap } from "~/features/dungeon/composables/useRunRecap";
 import { directionForKey } from "~/features/dungeon/dungeonRules";
 import { SANDBOX_SEED } from "~/features/dungeon/seed";
 import { useCampNavigation } from "~/features/player/composables/useCampNavigation";
@@ -209,7 +211,8 @@ const leftCombatId = computed(() => {
 watch(
   () => (encounter.value?.status === "active" ? encounter.value.combatId : null),
   (combatId) => {
-    if (!combatId || combatId === leftCombatId.value) return;
+    if (run.value?.status !== "active" || !combatId || combatId === leftCombatId.value)
+      return;
     void router.replace({
       path: `/combat/${encodeURIComponent(combatId)}`,
       state: { lanternDungeonPlayer: selfPlayerId.value, lanternFinishedCombat: null },
@@ -221,6 +224,7 @@ watch(
 /** The fight just left is not settled in the run yet: the page waits for its outcome. */
 const waitingForOutcome = computed(
   () =>
+    run.value?.status === "active" &&
     encounter.value?.status === "active" &&
     encounter.value.combatId !== null &&
     encounter.value.combatId === leftCombatId.value,
@@ -242,21 +246,31 @@ onBeforeUnmount(stopWaiting);
 
 /** The party fell in a fight: the run is lost, nothing can be done in it any more. */
 const isLost = computed(() => run.value?.status === "lost");
-/** Over without this player asking for it: a defeat, or the owner abandoned the run. */
-const isEnded = computed(
-  () => isLost.value || (run.value?.status === "abandoned" && !leaving.value),
+/** Every terminal snapshot opens the recap, including after a fight or a reload. */
+const isEnded = computed(() =>
+  Boolean(run.value && run.value.status !== "active" && !leaving.value),
 );
-const defeatContinue = ref<{ $el: HTMLElement } | null>(null);
-// A lost run blocks every action (the explorer's `runOver`); focus goes to the way out.
-watch(
-  isEnded,
-  async (lost) => {
-    if (!lost) return;
-    await nextTick();
-    defeatContinue.value?.$el.focus();
-  },
-  { immediate: true },
-);
+const leavingRecap = ref(false);
+const recapDetails = useRunRecap(() => (isEnded.value ? run.value : null));
+const recapLeaveError = ref("");
+async function leaveRecap() {
+  if (leavingRecap.value) return;
+  leavingRecap.value = true;
+  recapLeaveError.value = "";
+  try {
+    // The run is already closed by Dungeon. Leaving the report only navigates away.
+    await router.replace(PLAY_PATH);
+  } catch {
+    recapLeaveError.value = "Unable to return to camp. Please try again.";
+  } finally {
+    leavingRecap.value = false;
+  }
+}
+watch(isEnded, (ended) => {
+  if (!ended) return;
+  leaveOpen.value = false;
+  dungeonAudio.stopAmbience();
+});
 
 const encounterMessage = computed(() => {
   const current = encounter.value;
@@ -275,7 +289,9 @@ const board = ref<HTMLElement | null>(null);
 const viewport = useBoardViewport(board);
 const marketplace = useMarketplace();
 const { isOpen: marketplaceOpen, listings, status: marketStatus } = marketplace;
-const canBrowse = computed(() => !movementBlocked.value && !leaveOpen.value);
+const canBrowse = computed(
+  () => !isEnded.value && !movementBlocked.value && !leaveOpen.value,
+);
 const inventoryOpen = ref(false);
 const browsing = computed(() => marketplaceOpen.value || inventoryOpen.value);
 const controlsBlocked = computed(() => !canBrowse.value || browsing.value);
@@ -323,9 +339,9 @@ onMounted(async () => {
   }
   await explorer.start();
   // Waits for the first gesture if there was none yet, and loads after the effects.
-  dungeonAudio.startAmbience();
+  if (!isEnded.value) dungeonAudio.startAmbience();
   await nextTick();
-  board.value?.focus();
+  if (!isEnded.value) board.value?.focus();
 });
 
 /**
@@ -336,7 +352,7 @@ onMounted(async () => {
 watch(
   () => chestLoot.value === null,
   async (closed, wasClosed) => {
-    if (!closed || wasClosed) return;
+    if (!closed || wasClosed || isEnded.value) return;
     await nextTick();
     board.value?.focus();
   },
@@ -424,7 +440,7 @@ async function copyShareLink() {
 </script>
 
 <template>
-  <div class="dungeon-page" :inert="browsing">
+  <div class="dungeon-page" :inert="browsing || isEnded">
     <p v-if="status === 'loading'" class="dungeon-page__status">Opening the dungeon…</p>
 
     <p v-else-if="status === 'error'" class="dungeon-page__status" role="alert">
@@ -537,14 +553,6 @@ async function copyShareLink() {
       </aside>
 
       <div class="dungeon-page__actions">
-        <!-- A live status message, not a form field: it has nothing to label. -->
-        <!-- eslint-disable-next-line vuejs-accessibility/form-control-has-label -->
-        <output
-          v-if="run.status === 'won'"
-          class="dungeon-page__panel dungeon-page__victory"
-        >
-          Victory! The final boss is defeated.
-        </output>
         <div v-if="notice" class="dungeon-page__panel dungeon-page__notice">
           <output aria-label="Reconnection notice" aria-live="polite">{{
             notice
@@ -606,28 +614,6 @@ async function copyShareLink() {
       </p>
       <p class="visually-hidden" aria-live="polite">{{ announcement }}</p>
 
-      <div
-        v-if="isEnded"
-        class="dungeon-page__defeat"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="dungeon-defeat-title"
-        aria-describedby="dungeon-defeat-text"
-      >
-        <div class="dungeon-page__defeat-card">
-          <h1 id="dungeon-defeat-title">{{ isLost ? "Defeat…" : "Run abandoned" }}</h1>
-          <p id="dungeon-defeat-text">
-            {{
-              isLost
-                ? `Your party fell on floor ${run.currentFloor + 1}.`
-                : "The owner ended this run."
-            }}
-            This exploration is over.
-          </p>
-          <UiButton ref="defeatContinue" @click="backToCamp">Back to Camp</UiButton>
-        </div>
-      </div>
-
       <MarketplaceModal
         v-if="marketplaceOpen"
         :status="marketStatus"
@@ -647,7 +633,7 @@ async function copyShareLink() {
         @equipment-changed="explorer.loadHeroAppearance"
       />
       <ChestLootModal
-        v-if="chestLoot"
+        v-if="chestLoot && !isEnded"
         :interaction="chestLoot"
         @claimed="explorer.markChestClaimed"
         @retry="explorer.retryChestLoot"
@@ -687,6 +673,18 @@ async function copyShareLink() {
         </template>
       </UiModal>
     </template>
+    <Teleport to="body">
+      <DungeonRunOutcome
+        v-if="isEnded && run && loaded"
+        :key="run.id"
+        :run="run"
+        :details="recapDetails.details.value"
+        :ready="recapDetails.ready.value"
+        :leaving="leavingRecap"
+        :error="recapLeaveError"
+        @leave="leaveRecap"
+      />
+    </Teleport>
   </div>
 </template>
 
@@ -790,14 +788,6 @@ async function copyShareLink() {
     }
   }
 
-  &__victory {
-    display: block;
-    color: var(--color-text-highlight);
-    font-family: var(--font-family-display);
-    font-size: var(--font-size-lg);
-    box-shadow: var(--frame-accent), var(--shadow-md);
-  }
-
   &__error {
     color: var(--color-danger);
     font-size: var(--font-size-sm);
@@ -872,48 +862,6 @@ async function copyShareLink() {
   &__leave-copy {
     margin: 0;
     color: var(--color-text-primary);
-  }
-
-  // ---- End of the run: the dialog of the menus, in the frame of danger ----------------
-  &__defeat {
-    position: absolute;
-    z-index: calc(var(--z-overlay) + 1);
-    inset: 0;
-    display: grid;
-    grid-template-rows: minmax(0, 1fr);
-    place-items: safe center;
-    padding: var(--space-4);
-    background: rgb(16 13 20 / 72%);
-  }
-
-  &__defeat-card {
-    display: grid;
-    gap: var(--space-4);
-    justify-items: center;
-    max-inline-size: 28rem;
-    max-block-size: 100%;
-    min-block-size: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: var(--space-6) var(--space-5) var(--space-5);
-    background: var(--color-surface-raised);
-    box-shadow: var(--frame-danger), var(--shadow-lg);
-    color: var(--color-text-muted);
-    text-align: center;
-
-    @include bp.from("md") {
-      padding: var(--space-6) var(--space-7) var(--space-5);
-    }
-
-    h1 {
-      margin: 0;
-      color: var(--color-danger);
-      font-size: var(--font-size-2xl);
-    }
-
-    p {
-      margin: 0;
-    }
   }
 }
 </style>

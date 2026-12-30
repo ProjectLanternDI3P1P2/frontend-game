@@ -1,5 +1,8 @@
 # Dungeon explorer
 
+End-of-run animations, recap metrics and manual checks:
+[`docs/run-recap.md`](../../../docs/run-recap.md).
+
 > **Owner squad:** Dungeon (ADR-FE-009)
 
 ### Purpose
