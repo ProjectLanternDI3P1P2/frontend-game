@@ -4,7 +4,7 @@ describe("lobby", () => {
 
   it("US-PLAYER-11 / CA1 — asks for a hero before creating a lobby", () => {
     cy.visitSignedIn("/players/play");
-    cy.contains("h2", "No heroes yet").should("be.visible");
+    cy.contains("h1", "Your first hero").should("be.visible");
     cy.getByCy("create-lobby").should("not.exist");
   });
 

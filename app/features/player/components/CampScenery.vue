@@ -2,7 +2,7 @@
 import { DECORATIONS, gateSprite, itemSprite } from "~/features/dungeon/tiles/sprites";
 import { BANNERS, SHEETS, type SpriteRect } from "~/features/dungeon/tiles/tileset";
 
-type View = "room" | "portrait" | "passage";
+type View = "room" | "welcome" | "portrait" | "passage";
 type Sheet = "props" | "objects" | "fire";
 
 interface Piece {
@@ -38,6 +38,15 @@ const scenery: Record<View, Piece[]> = {
     { sheet: "props", sprite: barrel, left: 92, ground: 80 },
     { sheet: "objects", sprite: itemSprite(1), left: 12, ground: 94 },
     { sheet: "fire", sprite: campfire, left: 96, ground: 96, flame: campfire },
+  ],
+  welcome: [
+    { sheet: "props", sprite: BANNERS[3]!, left: 8, ground: 33 },
+    { sheet: "props", sprite: BANNERS[0]!, left: 92, ground: 32 },
+    { sheet: "objects", sprite: torch, left: 36, ground: 25, flame: torchFlame },
+    { sheet: "objects", sprite: torch, left: 72, ground: 25, flame: torchFlame },
+    { sheet: "props", sprite: supplyTable, left: 8, ground: 83 },
+    { sheet: "props", sprite: barrel, left: 93, ground: 77 },
+    { sheet: "fire", sprite: campfire, left: 69, ground: 76, flame: campfire },
   ],
   portrait: [
     { sheet: "props", sprite: BANNERS[3]!, left: 29, ground: 50 },
@@ -175,6 +184,42 @@ function pieceStyle({ sheet, sprite, left, ground, flame }: Piece) {
   &--portrait {
     --scenery-floor: 31%;
     --scenery-light: 22% 78%;
+  }
+
+  &--welcome {
+    --scenery-floor: 54%;
+    --scenery-light: 69% 71%;
+
+    &::after {
+      background:
+        radial-gradient(
+          ellipse at var(--scenery-light),
+          rgb(255 148 76 / 28%),
+          transparent 50%
+        ),
+        radial-gradient(
+          ellipse at var(--scenery-light),
+          transparent 18%,
+          rgb(13 10 16 / 62%) 78%
+        );
+    }
+
+    @media (min-width: 48rem) {
+      .camp-scenery__piece--fire {
+        --scenery-pixel: 4px;
+      }
+    }
+
+    @media (max-width: 47.99rem) {
+      --scenery-pixel: 2px;
+      --scenery-floor: 43%;
+      --scenery-light: 50% 80%;
+
+      .camp-scenery__piece--fire {
+        inset-inline-start: 50%;
+        inset-block-start: 93%;
+      }
+    }
   }
 
   &--passage {

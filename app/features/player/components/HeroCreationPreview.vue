@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ButtonVariant } from "~/shared/ui/UiButton.vue";
+import { ButtonType, ButtonVariant } from "~/shared/ui/UiButton.vue";
 import type { HeroAppearance } from "../appearance";
 import type { HeroClassOption } from "../types";
 import DungeonHall from "~/components/DungeonHall.vue";
 import HeroSprite from "./HeroSprite.vue";
 
 defineProps<{
+  formId: string;
   name: string;
   heroClass: HeroClassOption | null;
   appearance?: HeroAppearance | null;
@@ -13,7 +14,7 @@ defineProps<{
   busy: boolean;
 }>();
 
-defineEmits<{ cancel: []; confirm: [] }>();
+defineEmits<{ cancel: [] }>();
 </script>
 
 <template>
@@ -46,9 +47,10 @@ defineEmits<{ cancel: []; confirm: [] }>();
       >
       <UiButton
         :variant="ButtonVariant.PRIMARY"
+        :type="ButtonType.SUBMIT"
+        :form="formId"
         :disabled="!canConfirm"
         :busy="busy"
-        @click="$emit('confirm')"
         >Confirm</UiButton
       >
     </div>

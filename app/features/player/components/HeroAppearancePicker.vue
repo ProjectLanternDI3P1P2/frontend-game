@@ -224,6 +224,7 @@ function chooseHairColor(hairColor: number) {
   }
 
   &__style {
+    position: relative;
     display: grid;
     justify-items: center;
     gap: var(--space-1);

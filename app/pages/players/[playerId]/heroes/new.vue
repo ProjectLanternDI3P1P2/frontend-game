@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ButtonType } from "~/shared/ui/UiButton.vue";
 import { GatewayError } from "~/shared/utils/gateway";
 import { createIdempotencyKey } from "~/shared/utils/idempotency";
 import { usePlayerApi } from "~/features/player/api/playerApi";
@@ -145,6 +144,7 @@ onMounted(load);
 
     <div v-else class="hero-creation__grid">
       <form
+        id="hero-creation-form"
         class="hero-creation__form scroll-pane"
         aria-label="Hero customization"
         @submit.prevent="submit"
@@ -189,18 +189,16 @@ onMounted(load);
             @update:model-value="updateAppearance"
           />
         </fieldset>
-
-        <button class="visually-hidden" :type="ButtonType.SUBMIT">Confirm</button>
       </form>
 
       <HeroCreationPreview
+        form-id="hero-creation-form"
         :name="name"
         :hero-class="selectedClass"
         :appearance="appearance"
         :can-confirm="canSubmit"
         :busy="submitting"
         @cancel="backToCamp"
-        @confirm="submit"
       />
     </div>
   </div>
