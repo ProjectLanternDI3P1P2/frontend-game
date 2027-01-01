@@ -32,6 +32,32 @@ export type HeroPage =
   | "pPOL2"
   | "pPOL3";
 
+export type HeroCombatPage = "pONE2" | "pBOW2" | "pPOL2";
+
+/** Every layer follows the weapon's stance, including the body, clothes and headwear. */
+export function heroCombatPage(gear?: Pick<HeroGear, "weapon"> | null): HeroCombatPage {
+  const style = gear?.weapon?.style ?? "";
+  if (Object.hasOwn(HERO_CATALOGUE.pBOW2.weapon, style)) return "pBOW2";
+  if (Object.hasOwn(HERO_CATALOGUE.pPOL2.weapon, style)) return "pPOL2";
+  return "pONE2";
+}
+
+/** The bow is behind the body when seen from the side; its quiver is on the back. */
+export function heroCombatOrder(
+  page: HeroCombatPage,
+  facing: "south" | "north" | "east" | "west",
+): readonly HeroSlot[] {
+  const body: HeroSlot[] = ["body", "outfit", "hair", "hat"];
+  if (page === "pBOW2") {
+    if (facing === "south") return ["shield", ...body, "weapon"];
+    if (facing === "north") return ["weapon", ...body, "shield"];
+    return ["shield", "weapon", ...body];
+  }
+  if (facing === "north") return ["shield", "weapon", ...body];
+  if (page === "pONE2" && facing === "south") return [...body, "weapon", "shield"];
+  return ["shield", ...body, "weapon"];
+}
+
 /** A piece of the art: its style (`humn`, `bob1`, `sw01`…) and its colour (v01, v02…). */
 export interface HeroPiece {
   style: string;
@@ -270,7 +296,7 @@ export function heroLayerPieces(
 }
 
 /**
- * Resolves the armed sprite on page pONE2. Undefined gear is a legacy snapshot;
+ * Resolves the armed sprite on the weapon's page. Undefined gear is a legacy snapshot;
  * an empty object means the hero has no equipment.
  */
 export function heroCombatPieces(
@@ -282,11 +308,21 @@ export function heroCombatPieces(
     ? CLASS_GEAR[classCode!]
     : CLASS_GEAR.warrior;
   const worn = gear ?? fallback;
+  const page = heroCombatPage(worn);
   const layers = heroLayerPieces(classCode, appearance);
   if ("outfit" in worn && worn.outfit) {
     layers[1] = { slot: "outfit", piece: worn.outfit };
   }
   if (worn.weapon) layers.push({ slot: "weapon", piece: worn.weapon });
-  if (worn.shield) layers.push({ slot: "shield", piece: worn.shield });
-  return layers;
+  if (page === "pBOW2") {
+    // A cosmetic quiver, not another inventory item or another set of stat bonuses.
+    layers.push({
+      slot: "shield",
+      piece: { style: "qv01", variant: worn.weapon!.variant },
+    });
+  } else if (page === "pONE2" && worn.shield) {
+    layers.push({ slot: "shield", piece: worn.shield });
+  }
+  const order = heroCombatOrder(page, "south");
+  return layers.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
 }

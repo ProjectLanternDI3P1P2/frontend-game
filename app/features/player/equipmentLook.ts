@@ -5,9 +5,11 @@ export interface EquipmentLook {
   type: string;
   name: string;
   rarity: string;
+  /** Stable catalogue appearance, independent of the display name. */
+  visualKey?: string | null;
 }
 
-/** The pieces an equipment puts on the hero (page `pONE2` of the art). */
+/** The pieces an equipment puts on the hero, on the page chosen by its weapon. */
 export interface HeroGear {
   outfit?: HeroPiece;
   weapon?: HeroPiece;
@@ -36,12 +38,43 @@ function pick<T>(choices: readonly T[], name: string): T {
 
 export const typeOf = (item: EquipmentLook) => item.type.trim().toUpperCase();
 
+const VISUAL_STYLES: Readonly<
+  Record<string, { slot: keyof HeroGear; style: string; types: readonly string[] }>
+> = {
+  sword: { slot: "weapon", style: "sw01", types: ["WEAPON", "SWORD"] },
+  twinblade: { slot: "weapon", style: "sw02", types: ["WEAPON", "TWO_HANDED_SWORD"] },
+  axe: { slot: "weapon", style: "ax01", types: ["WEAPON"] },
+  mace: { slot: "weapon", style: "mc01", types: ["WEAPON"] },
+  wand: { slot: "weapon", style: "wand", types: ["WEAPON"] },
+  shortbow: { slot: "weapon", style: "bo01", types: ["BOW"] },
+  longbow: { slot: "weapon", style: "bo02", types: ["BOW"] },
+  "recurve-bow": { slot: "weapon", style: "bo03", types: ["BOW"] },
+  "hunting-spear": { slot: "weapon", style: "sp01", types: ["SPEAR"] },
+  "sentinel-pike": { slot: "weapon", style: "sp02", types: ["SPEAR"] },
+  halberd: { slot: "weapon", style: "hb01", types: ["HALBERD"] },
+  buckler: { slot: "shield", style: "sh01", types: ["SHIELD"] },
+  "guard-shield": { slot: "shield", style: "sh02", types: ["SHIELD"] },
+  "ward-shield": { slot: "shield", style: "sh03", types: ["SHIELD"] },
+  "forester-tunic": { slot: "outfit", style: "fstr", types: ["ARMOR"] },
+  "traveler-garb": { slot: "outfit", style: "pfpn", types: ["ARMOR"] },
+};
+
 function styleOf(item: EquipmentLook): { slot: keyof HeroGear; style: string } | null {
+  const key = item.visualKey ?? "";
+  const visual = Object.hasOwn(VISUAL_STYLES, key) ? VISUAL_STYLES[key] : undefined;
+  if (visual?.types.includes(typeOf(item))) return visual;
+  // Compatibility with old services and saved fights without a visual key.
   switch (typeOf(item)) {
     case "SWORD":
       return { slot: "weapon", style: "sw01" };
     case "TWO_HANDED_SWORD":
       return { slot: "weapon", style: "sw02" };
+    case "BOW":
+      return { slot: "weapon", style: "bo01" };
+    case "SPEAR":
+      return { slot: "weapon", style: "sp01" };
+    case "HALBERD":
+      return { slot: "weapon", style: "hb01" };
     // Reward does not say which weapon it is: a name that does is trusted first.
     case "WEAPON":
       return {

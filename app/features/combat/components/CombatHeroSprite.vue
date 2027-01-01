@@ -1,16 +1,17 @@
 <script setup lang="ts">
 /**
  * A hero on the combat board, drawn from the Player team's codes (class + appearance) on
- * the Mana Seed combat page (`pONE2`, the page the dungeon hero uses): facing the monsters
+ * the matching Mana Seed combat page, as in the dungeon: facing the monsters
  * (east), on guard, or moving when it runs and strikes. The layers come from the Player
  * catalogue (`heroCombatPieces`, `heroSheetUrl`), which the dungeon draws its hero from too;
  * this file only plays the frames. No image is chosen by path here.
  */
 import {
   heroCombatPieces,
+  heroCombatPage,
+  heroCombatOrder,
   heroSheetUrl,
   type HeroAppearance,
-  type HeroSlot,
 } from "~/features/player/appearance";
 import HeroJewels from "~/features/player/components/HeroJewels.vue";
 import {
@@ -33,20 +34,9 @@ const props = withDefaults(
   { classCode: null, appearance: null, equipment: null, stance: "idle", label: "" },
 );
 
-/** The combat page of the art: on guard and moving, a weapon in one hand. */
-const PAGE = "pONE2";
 const CELL = 64;
 /** Row of the sheets facing east, toward the monsters. */
 const EAST_ROW = 2;
-/** Back to front, facing east: the shield behind, the weapon in front. */
-const EAST_ORDER: readonly HeroSlot[] = [
-  "shield",
-  "body",
-  "outfit",
-  "hair",
-  "hat",
-  "weapon",
-];
 
 /** Idle: the first four cells of the row; move: the last four. */
 const POSES = {
@@ -59,9 +49,12 @@ const FRAMES = 4;
 const canvas = ref<HTMLCanvasElement | null>(null);
 
 const sheets = computed(() => {
-  return heroCombatPieces(props.classCode, props.appearance, heroGear(props.equipment))
-    .sort((a, b) => EAST_ORDER.indexOf(a.slot) - EAST_ORDER.indexOf(b.slot))
-    .map(({ slot, piece }) => heroSheetUrl(PAGE, slot, piece));
+  const gear = heroGear(props.equipment);
+  const page = heroCombatPage(gear);
+  const order = heroCombatOrder(page, "east");
+  return heroCombatPieces(props.classCode, props.appearance, gear)
+    .sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot))
+    .map(({ slot, piece }) => heroSheetUrl(page, slot, piece));
 });
 
 const jewels = computed(() => heroJewels(props.equipment));

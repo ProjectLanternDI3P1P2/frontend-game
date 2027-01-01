@@ -18,6 +18,9 @@ export const RARITY_ORDER: readonly ItemRarity[] = [
 
 const TYPE_NAMES: readonly [RegExp, string][] = [
   [/two.?handed|greatsword|claymore/i, "TWO_HANDED_SWORD"],
+  [/halberd/i, "HALBERD"],
+  [/spear|pike/i, "SPEAR"],
+  [/bow/i, "BOW"],
   [/sword|blade|sabre|saber/i, "SWORD"],
   [/axe|mace|hammer|wand|staff|dagger|spear|bow/i, "WEAPON"],
   [/shield|buckler/i, "SHIELD"],
@@ -29,14 +32,18 @@ const TYPE_NAMES: readonly [RegExp, string][] = [
 ];
 
 /**
- * The icon of a chest item. shortcut: Reward sends no type with the loot yet, so it is read
- * from the name, and an unknown name shows a bag; send the type in the chest loot contract
- * to draw every item.
+ * The same explicit type and visual key as the inventory. Older saved loot falls back
+ * to its English name; an unknown item shows a bag.
  */
 export function lootIcon(item: ChestLootItem): IconCell {
   const type =
     item.type ?? TYPE_NAMES.find(([name]) => name.test(item.name))?.[1] ?? "";
-  return itemIcon({ type, name: item.name, rarity: item.rarity });
+  return itemIcon({
+    type,
+    name: item.name,
+    rarity: item.rarity,
+    visualKey: item.visualKey,
+  });
 }
 
 export const rarityRank = (rarity: string) => RARITY_ORDER.indexOf(rarityTone(rarity));
@@ -59,6 +66,9 @@ const DRAWN_CELLS: readonly IconCell[] = [
   ),
   ...[10, 11].flatMap((row) => [0, 1, 2, 3, 4].map((column) => ({ column, row }))),
   ...[12, 13].flatMap((row) => [0, 1, 2, 3, 4, 5].map((column) => ({ column, row }))),
+  ...[15, 16, 17, 18, 19, 20].flatMap((row) =>
+    [0, 1, 2, 3, 4].map((column) => ({ column, row })),
+  ),
 ];
 
 /**

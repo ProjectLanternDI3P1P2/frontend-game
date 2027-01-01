@@ -39,6 +39,9 @@ def standing_armor(front):
 
 def podium_pose(path, guard):
     """Render the same piece and palette in the front-facing podium pose."""
+    # Bow and polearm layers must keep their matching two-handed body pose.
+    if "_pONE2_" not in path.name:
+        return guard
     slot = path.parent.name
     standing_path = path.with_name(path.name.replace("_pONE2_", "_p1_"))
     if standing_path.is_file():
@@ -78,8 +81,11 @@ def main():
         copyfile(game / "app/features/player" / name, rules / name)
 
     source = game / "app/assets/heroes/mana-seed"
-    sheets = sorted(source.glob("*/char_a_pONE2_*.webp"))
-    left, top, width, height = 8, 8, 48, 40
+    sheets = sorted(
+        path for page in ("pONE2", "pBOW2", "pPOL2")
+        for path in source.glob(f"*/char_a_{page}_*.webp")
+    )
+    left, top, width, height = 8, 8, 48, 48
     crop = (left, top, left + width, top + height)
     columns = 8
     rows_per_pose = (len(sheets) + columns - 1) // columns

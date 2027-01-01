@@ -5,7 +5,8 @@ export interface ChestLootItem {
   name: string;
   rarity: string;
   quantity: number;
-  /** The catalogue type (`SWORD`, `POTION`…): not sent yet, the icon is then read from the name. */
+  visualKey?: string | null;
+  /** Catalogue category; older Dungeon versions may omit it. */
   type?: string;
 }
 
@@ -47,6 +48,7 @@ export interface InventorySlot {
 
 export interface InventoryItem {
   id: string;
+  visualKey?: string | null;
   type: string;
   name: string;
   rarity: string;

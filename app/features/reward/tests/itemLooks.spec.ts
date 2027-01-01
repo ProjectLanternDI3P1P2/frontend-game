@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { HERO_CATALOGUE, heroSheetUrl } from "~/features/player/appearance";
+import {
+  HERO_CATALOGUE,
+  heroCombatPage,
+  heroCombatPieces,
+  heroSheetUrl,
+} from "~/features/player/appearance";
 import {
   consumableEffect,
   heroGear,
@@ -17,6 +22,69 @@ const look = (type: string, name = "Thing", rarity = "Common") => ({
 const RARITIES = ["Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "???"];
 
 describe("item looks", () => {
+  it.each([
+    ["BOW", "shortbow", "bo01", "pBOW2", 15],
+    ["BOW", "longbow", "bo02", "pBOW2", 16],
+    ["BOW", "recurve-bow", "bo03", "pBOW2", 17],
+    ["SPEAR", "hunting-spear", "sp01", "pPOL2", 18],
+    ["SPEAR", "sentinel-pike", "sp02", "pPOL2", 19],
+    ["HALBERD", "halberd", "hb01", "pPOL2", 20],
+  ])(
+    "uses the complete %s/%s stance and its icon",
+    (type, visualKey, style, page, row) => {
+      for (const rarity of RARITIES) {
+        const item = { ...look(type, "Translated name", rarity), visualKey };
+        const gear = heroGear([item, look("ARMOR"), look("SHIELD")]);
+        expect(wornPiece(item)?.piece.style).toBe(style);
+        expect(itemIcon(item)).toEqual({
+          column: wornPiece(item)!.piece.variant - 1,
+          row,
+        });
+        expect(heroCombatPage(gear)).toBe(page);
+        const layers = heroCombatPieces(
+          "warrior",
+          { skinTone: 10, hairStyle: "dap1", hairColor: 13 },
+          gear,
+        );
+        for (const { slot, piece } of layers)
+          expect(heroSheetUrl(heroCombatPage(gear), slot, piece)).toBeTruthy();
+        const offhand = layers.find((layer) => layer.slot === "shield");
+        if (page === "pBOW2") expect(offhand?.piece.style).toBe("qv01");
+        else expect(offhand).toBeUndefined();
+      }
+    },
+  );
+
+  it.each([
+    ["WEAPON", "sword", "sw01"],
+    ["WEAPON", "twinblade", "sw02"],
+    ["WEAPON", "axe", "ax01"],
+    ["WEAPON", "mace", "mc01"],
+    ["WEAPON", "wand", "wand"],
+    ["SHIELD", "buckler", "sh01"],
+    ["SHIELD", "guard-shield", "sh02"],
+    ["SHIELD", "ward-shield", "sh03"],
+    ["ARMOR", "forester-tunic", "fstr"],
+    ["ARMOR", "traveler-garb", "pfpn"],
+  ])("keeps the %s/%s artwork when its name changes", (type, visualKey, style) => {
+    for (const rarity of RARITIES) {
+      const item = { ...look(type, "Before", rarity), visualKey };
+      const renamed = { ...item, name: "Un nom entièrement différent" };
+      expect(wornPiece(item)?.piece.style).toBe(style);
+      expect(itemIcon(item)).toEqual(itemIcon(renamed));
+      const { slot, piece } = wornPiece(item)!;
+      expect(heroSheetUrl("pONE2", slot, piece)).toBeTruthy();
+    }
+  });
+
+  it("ignores unknown keys and keys belonging to another equipment category", () => {
+    const sword = look("SWORD");
+    expect(wornPiece({ ...sword, visualKey: "ward-shield" })).toEqual(wornPiece(sword));
+    expect(wornPiece({ ...sword, visualKey: "does-not-exist" })).toEqual(
+      wornPiece(sword),
+    );
+  });
+
   it("only wears pieces the art has, whatever the name and the rarity", () => {
     const page: Record<string, Record<string, number>> = HERO_CATALOGUE.pONE2;
     for (const type of ["SWORD", "TWO_HANDED_SWORD", "WEAPON", "SHIELD", "ARMOR"])

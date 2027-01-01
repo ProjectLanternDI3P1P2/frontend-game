@@ -16,7 +16,7 @@ export {
   type HeroGear,
 } from "~/features/player/equipmentLook";
 
-type Look = Pick<InventoryItem, "type" | "name" | "rarity" | "effects">;
+type Look = Pick<InventoryItem, "type" | "name" | "rarity" | "effects" | "visualKey">;
 
 /** A cell of the icon sheet. */
 export interface IconCell {
@@ -26,12 +26,7 @@ export interface IconCell {
 
 /** The liquid drawn in a consumable's icon. */
 export type ConsumableEffect =
-  | "health"
-  | "mana"
-  | "regeneration"
-  | "strength"
-  | "protection"
-  | "mystery";
+  "health" | "mana" | "regeneration" | "strength" | "protection" | "mystery";
 
 /** The rows of the sheet that hold a piece the hero wears, in order. */
 const WORN_STYLES = [
@@ -45,7 +40,9 @@ const WORN_STYLES = [
   "sh03",
   "fstr",
   "pfpn",
+  // Rows 10–14 of the existing atlas remain unchanged.
 ];
+const TWO_HANDED_STYLES = ["bo01", "bo02", "bo03", "sp01", "sp02", "hb01"];
 const ROW = { ring: 10, amulet: 11, potion: 12, vial: 13, misc: 14 } as const;
 const BAG: IconCell = { column: 4, row: ROW.misc };
 
@@ -98,7 +95,9 @@ export function itemIcon(item: Look): IconCell {
   if (worn)
     return {
       column: worn.piece.variant - 1,
-      row: WORN_STYLES.indexOf(worn.piece.style),
+      row: TWO_HANDED_STYLES.includes(worn.piece.style)
+        ? 15 + TWO_HANDED_STYLES.indexOf(worn.piece.style)
+        : WORN_STYLES.indexOf(worn.piece.style),
     };
   switch (typeOf(item)) {
     case "RING":
@@ -109,7 +108,10 @@ export function itemIcon(item: Look): IconCell {
       // A flask comes back at each entry: drawn as a flask, not as the round potion.
       return {
         column: LIQUID_COLUMNS[consumableEffect(item)],
-        row: /flask/i.test(item.name) ? ROW.vial : ROW.potion,
+        row:
+          item.visualKey === "flask" || (!item.visualKey && /flask/i.test(item.name))
+            ? ROW.vial
+            : ROW.potion,
       };
     case "VIAL":
       return { column: LIQUID_COLUMNS[consumableEffect(item)], row: ROW.vial };

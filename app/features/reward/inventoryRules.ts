@@ -134,7 +134,7 @@ export function defaultSlot(
   return compatible.find((slot) => !occupied.has(slot.id)) ?? compatible[0]!;
 }
 
-/** Equipment replaced by this choice. Reward equips a two-handed sword in both hands. */
+/** Equipment replaced by this choice, including both hands for a two-handed weapon. */
 export function equipmentComparison(
   item: InventoryItem,
   slotId: string | undefined,
@@ -145,8 +145,11 @@ export function equipmentComparison(
   if (!selected || allItems.some((other) => other.isEquipped && !other.equippedSlots))
     return;
 
-  const slots =
-    item.type.trim().toUpperCase() === "TWO_HANDED_SWORD" ? compatible : [selected];
+  const slots = ["TWO_HANDED_SWORD", "BOW", "SPEAR", "HALBERD"].includes(
+    item.type.trim().toUpperCase(),
+  )
+    ? compatible
+    : [selected];
   const targets = new Set(slots.map(({ id }) => id));
   const replaced = allItems.filter(
     (other) =>

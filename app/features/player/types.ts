@@ -143,7 +143,7 @@ export interface LobbyHeroSheet {
   equipment:
     | Pick<
         InventoryItem,
-        "id" | "type" | "name" | "rarity" | "equippedSlots" | "stats"
+        "id" | "type" | "name" | "rarity" | "equippedSlots" | "stats" | "visualKey"
       >[]
     | null;
 }

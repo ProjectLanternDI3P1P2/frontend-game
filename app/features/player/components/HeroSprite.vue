@@ -14,6 +14,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   heroCombatPieces,
+  heroCombatPage,
   heroLayerUrls,
   heroSheetUrl,
   type HeroAppearance,
@@ -47,6 +48,8 @@ const CELL = 64;
 const UNARMED_VIEW = { x: 16, y: 8, width: 32, height: 40 } as const;
 /** Wider on both sides, for the weapon: the hero keeps its place and its size. */
 const ARMED_VIEW = { x: 8, y: 8, width: 48, height: 40 } as const;
+/** Polearm shafts reach below the one-handed portrait's crop. */
+const TWO_HANDED_VIEW = { x: 8, y: 8, width: 48, height: 48 } as const;
 const STAND = { row: 0, frames: [{ column: 0, ms: 1000 }] };
 const WALK = {
   row: 4,
@@ -64,10 +67,16 @@ const armed = computed(() => Object.values(props.gear ?? {}).some(Boolean));
 const layers = computed(() => {
   if (!armed.value) return heroLayerUrls(props.classCode, props.appearance);
   return heroCombatPieces(props.classCode, props.appearance, props.gear).map(
-    ({ slot, piece }) => heroSheetUrl("pONE2", slot, piece),
+    ({ slot, piece }) => heroSheetUrl(heroCombatPage(props.gear), slot, piece),
   );
 });
-const view = computed(() => (armed.value ? ARMED_VIEW : UNARMED_VIEW));
+const view = computed(() =>
+  !armed.value
+    ? UNARMED_VIEW
+    : heroCombatPage(props.gear) === "pONE2"
+      ? ARMED_VIEW
+      : TWO_HANDED_VIEW,
+);
 const width = computed(() => view.value.width * props.scale);
 const height = computed(() => view.value.height * props.scale);
 

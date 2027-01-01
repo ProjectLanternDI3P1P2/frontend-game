@@ -13,6 +13,8 @@ import {
   HERO_CATALOGUE,
   HERO_SLOTS,
   heroCombatPieces,
+  heroCombatPage,
+  heroCombatOrder,
   heroSheetUrl,
   resolveAppearance,
   type HeroAppearance as PlayerHeroAppearance,
@@ -96,16 +98,17 @@ export function heroAppearanceFromPlayer(
   chosen: ReceivedLook | null | undefined,
   equipment?: readonly EquipmentLook[] | null,
 ): HeroAppearance {
+  const gear = heroGear(equipment);
   const pieces = heroCombatPieces(
     chosen?.classCode as HeroClassCode | undefined,
     chosen as Partial<PlayerHeroAppearance> | null,
-    heroGear(equipment),
+    gear,
   );
   const pieceOf = (slot: HeroSlot) =>
     pieces.find((layer) => layer.slot === slot)?.piece ?? null;
   const jewels = heroJewels(equipment);
   return {
-    stance: "pONE2",
+    stance: heroCombatPage(gear),
     ...(jewels.length ? { jewels } : {}),
     // Every hero has a body and an outfit.
     body: pieceOf("body")!,
@@ -141,38 +144,6 @@ export function isKnownPlayerAppearance(
 /** The rows of the sheets. */
 const FACING_ROWS: Record<Direction, number> = { south: 0, north: 1, east: 2, west: 3 };
 
-/**
- * The layers from back to front, by fighting style and facing, as the art's layer order
- * guides draw the idle and move rows:
- * - one hand (a sword, an axe, a mace or a wand): the weapon in the right hand, the shield
- *   on the left arm. Facing south both
- *   are in front, the shield over the weapon; facing north both are behind, the weapon over
- *   the shield; sideways the weapon is in front and the shield behind;
- * - bow: the bow is in front facing south only; the quiver, on the back, in front facing
- *   north only;
- * - polearm: behind facing north, in front otherwise.
- */
-const LAYER_ORDER: Record<HeroStance, Record<Direction, readonly HeroSlot[]>> = {
-  pONE2: {
-    south: ["body", "outfit", "hair", "hat", "weapon", "shield"],
-    north: ["shield", "weapon", "body", "outfit", "hair", "hat"],
-    east: ["shield", "body", "outfit", "hair", "hat", "weapon"],
-    west: ["shield", "body", "outfit", "hair", "hat", "weapon"],
-  },
-  pBOW2: {
-    south: ["shield", "body", "outfit", "hair", "hat", "weapon"],
-    north: ["weapon", "body", "outfit", "hair", "hat", "shield"],
-    east: ["shield", "weapon", "body", "outfit", "hair", "hat"],
-    west: ["shield", "weapon", "body", "outfit", "hair", "hat"],
-  },
-  pPOL2: {
-    south: ["shield", "body", "outfit", "hair", "hat", "weapon"],
-    north: ["shield", "weapon", "body", "outfit", "hair", "hat"],
-    east: ["shield", "body", "outfit", "hair", "hat", "weapon"],
-    west: ["shield", "body", "outfit", "hair", "hat", "weapon"],
-  },
-};
-
 export interface HeroLayer {
   slot: HeroSlot;
   /** The URL of its sheet. */
@@ -199,7 +170,7 @@ export function heroLayers(appearance: HeroAppearance, facing: Direction): HeroL
       {
         slot,
         sheet: heroSheetUrl(appearance.stance, slot, piece),
-        depth: LAYER_ORDER[appearance.stance][facing].indexOf(slot),
+        depth: heroCombatOrder(appearance.stance, facing).indexOf(slot),
       },
     ];
   });

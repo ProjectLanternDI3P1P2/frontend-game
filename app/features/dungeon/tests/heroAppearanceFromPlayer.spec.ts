@@ -39,6 +39,35 @@ function lookOf(appearance: HeroAppearance) {
 }
 
 describe("heroAppearanceFromPlayer", () => {
+  it.each([
+    ["BOW", "longbow", "pBOW2"],
+    ["SPEAR", "sentinel-pike", "pPOL2"],
+    ["HALBERD", "halberd", "pPOL2"],
+  ])(
+    "keeps every %s layer on its weapon's page when moving in any direction",
+    (type, visualKey, page) => {
+      const hero = heroAppearanceFromPlayer({ classCode: "warrior", skinTone: 7 }, [
+        { type, visualKey, name: "Renamed weapon", rarity: "Legendary" },
+        {
+          type: "SHIELD",
+          visualKey: "buckler",
+          name: "Old saved shield",
+          rarity: "Rare",
+        },
+      ]);
+      expect(hero.stance).toBe(page);
+      for (const facing of FACINGS) {
+        const layers = heroLayers(hero, facing);
+        expect(layers.length).toBeGreaterThan(2);
+        for (const layer of layers) {
+          expect(layer.sheet).toContain(`_${page}_`);
+          expect(layer.depth).toBeGreaterThanOrEqual(0);
+        }
+      }
+      expect(hero.shield?.style ?? null).toBe(page === "pBOW2" ? "qv01" : null);
+    },
+  );
+
   it("draws the skin and hair chosen in the hero editor", () => {
     const appearance = heroAppearanceFromPlayer({
       skinTone: 7,

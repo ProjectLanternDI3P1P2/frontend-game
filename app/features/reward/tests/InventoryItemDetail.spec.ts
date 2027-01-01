@@ -57,33 +57,36 @@ describe("InventoryItemDetail", () => {
     expect(wrapper.emitted("equip")).toEqual([["right"]]);
   });
 
-  it("compares a two-handed weapon with both hands and counts a displaced item once", () => {
-    const right = { id: "right", name: "RIGHT_HAND" };
-    const left = { id: "left", name: "LEFT_HAND" };
-    const inspected = {
-      ...sword,
-      type: "TWO_HANDED_SWORD",
-      compatibleSlots: [right, left],
-      stats: [{ stat: "ATTACK", type: "FLAT", value: 8 }],
-    };
-    const equipped = {
-      ...inspected,
-      id: "old",
-      name: "Steel Greatsword",
-      isEquipped: true,
-      equippedSlots: [right, left],
-      stats: [{ stat: "ATTACK", type: "FLAT", value: 6 }],
-    };
-    const wrapper = mountRow(inspected, {
-      allItems: [inspected, equipped],
-    });
+  it.each(["TWO_HANDED_SWORD", "BOW", "SPEAR", "HALBERD"])(
+    "compares %s with both hands and counts a displaced item once",
+    (type) => {
+      const right = { id: "right", name: "RIGHT_HAND" };
+      const left = { id: "left", name: "LEFT_HAND" };
+      const inspected = {
+        ...sword,
+        type,
+        compatibleSlots: [right, left],
+        stats: [{ stat: "ATTACK", type: "FLAT", value: 8 }],
+      };
+      const equipped = {
+        ...inspected,
+        id: "old",
+        name: "Steel Greatsword",
+        isEquipped: true,
+        equippedSlots: [right, left],
+        stats: [{ stat: "ATTACK", type: "FLAT", value: 6 }],
+      };
+      const wrapper = mountRow(inspected, {
+        allItems: [inspected, equipped],
+      });
 
-    expect(wrapper.find("select").exists()).toBe(false);
-    const reference = wrapper.get('[aria-label="Currently equipped"]');
-    expect(reference.findAll(".inventory-item-reference__item")).toHaveLength(1);
-    expect(reference.text()).toContain("Right hand + Left hand");
-    expect(wrapper.get(".equipment-bonus-changes__gain").text()).toBe("Attack +2");
-  });
+      expect(wrapper.find("select").exists()).toBe(false);
+      const reference = wrapper.get('[aria-label="Currently equipped"]');
+      expect(reference.findAll(".inventory-item-reference__item")).toHaveLength(1);
+      expect(reference.text()).toContain("Right hand + Left hand");
+      expect(wrapper.get(".equipment-bonus-changes__gain").text()).toBe("Attack +2");
+    },
+  );
 
   it("identifies a free slot in the comparison", () => {
     const inspected = { ...sword, stats: [{ stat: "ATTACK", type: "FLAT", value: 4 }] };

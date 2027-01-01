@@ -12,6 +12,15 @@ const loot = (name: string, rarity = "Common", type?: string) => ({
 });
 
 describe("chestReveal", () => {
+  it("uses the inventory artwork for a named boss reward without guessing from its name", () => {
+    const item = {
+      ...loot("The Last Veil", "Legendary", "SHIELD"),
+      visualKey: "ward-shield",
+    };
+    expect(lootIcon(item)).toEqual(itemIcon(item as typeof item & { type: string }));
+    expect(lootIcon({ ...item, name: "Le Dernier Voile" })).toEqual(lootIcon(item));
+  });
+
   it("draws a chest item from its type, else from its name, else as a bag", () => {
     expect(lootIcon(loot("Red Granite Chair", "Rare", "SHIELD"))).toEqual(
       itemIcon({ type: "SHIELD", name: "Red Granite Chair", rarity: "Rare" }),

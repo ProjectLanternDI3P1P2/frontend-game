@@ -29,7 +29,7 @@ withDefaults(
   inline-size: var(--cell);
   block-size: var(--cell);
   background: url("~/assets/items/icons.png") calc(-1 * var(--column) * var(--cell))
-    calc(-1 * var(--row) * var(--cell)) / calc(6 * var(--cell)) calc(15 * var(--cell));
+    calc(-1 * var(--row) * var(--cell)) / calc(6 * var(--cell)) calc(21 * var(--cell));
   image-rendering: pixelated;
 }
 </style>
