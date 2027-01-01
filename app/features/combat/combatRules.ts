@@ -43,13 +43,15 @@ export function allCombatants(fight: FightResponse): Combatant[] {
  */
 // shortcut: mirrors CombatInstance's round order; send it in the snapshot if that rule changes.
 export function nextRoundOrder(fight: FightResponse): string[] {
+  const initiative = (combatant: Combatant) =>
+    combatant.speed + (combatant.traits?.initiative ?? 0);
   const isMonster = (combatant: Combatant) => Number(combatant.side !== "Hero");
   return allCombatants(fight)
     .map((combatant, index) => ({ combatant, index }))
     .filter(({ combatant }) => !combatant.isKnockedOut)
     .sort(
       (a, b) =>
-        b.combatant.speed - a.combatant.speed ||
+        initiative(b.combatant) - initiative(a.combatant) ||
         isMonster(a.combatant) - isMonster(b.combatant) ||
         a.index - b.index,
     )
@@ -100,12 +102,18 @@ export function targetsFor(
  * none is known.
  */
 export function describeOdds({
+  traits,
   criticalChance,
   dodgeChance,
   heroDodgeChance,
-}: Pick<Combatant, "criticalChance" | "dodgeChance" | "heroDodgeChance">): string {
+}: Pick<
+  Combatant,
+  "traits" | "criticalChance" | "dodgeChance" | "heroDodgeChance"
+>): string {
   const words = [
     criticalChance !== null && `critical ${criticalChance}%`,
+    traits?.blockChance &&
+      `block ${traits.blockChance}% for ${traits.blockPower}% reduction`,
     dodgeChance !== null && `dodge ${dodgeChance}%`,
     heroDodgeChance !== null && `you dodge ${heroDodgeChance}%`,
   ]
@@ -145,15 +153,23 @@ export function describeItem(item: CombatItem, hero: Combatant): string {
 }
 
 function describeItemEffect(effect: ItemEffect, hero: Combatant): string | null {
-  const duration = `for ${effect.turns} turn${effect.turns === 1 ? "" : "s"}`;
+  const turns = Math.round(
+    (effect.turns * (100 + (hero.traits?.effectDuration ?? 0))) / 100,
+  );
+  const duration = `for ${turns} turn${turns === 1 ? "" : "s"}`;
+  const heal = () =>
+    Math.floor(
+      (effectAmount(effect, hero.maxHp) * (100 + (hero.traits?.healingReceived ?? 0))) /
+        100,
+    );
   const buff = effect.percent ? `${effect.value}%` : effectAmount(effect, 0);
   switch (effect.kind) {
     case "RestoreHp":
-      return `+${effectAmount(effect, hero.maxHp)} HP`;
+      return `+${heal()} HP`;
     case "RestoreMana":
       return `+${effectAmount(effect, hero.maxMana)} MP`;
     case "RegenHp":
-      return `+${effectAmount(effect, hero.maxHp)} HP ${duration}`;
+      return `+${heal()} HP ${duration}`;
     case "BuffAttack":
       return `+${buff} attack ${duration}`;
     case "BuffDefense":
@@ -248,6 +264,10 @@ export function describeEvent(
         ? `${actor} drinks a ${event.label}.`
         : `${actor} gives a ${event.label} to ${target}.`;
     case "Damaged":
+      if (event.label === "Block")
+        return `${target} blocks ${event.isCritical ? "a critical hit" : "the hit"} and loses ${event.amount} HP.`;
+      if (event.label === "Thorns")
+        return `${target} loses ${event.amount} HP to thorns.`;
       return event.isCritical
         ? `Critical hit! ${target} loses ${event.amount} HP.`
         : `${target} loses ${event.amount} HP.`;

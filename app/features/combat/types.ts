@@ -106,7 +106,8 @@ export interface Combatant {
   attack: number;
   defense: number;
   speed: number;
-  /** Chance of a critical blow, in percent; null when the service does not send it. */
+  traits?: CombatTraits;
+  /** Chance of a critical blow in percent, null if absent. */
   criticalChance: number | null;
   /** Chance that the active hero's blow misses this monster, in percent; null when there is none. */
   dodgeChance: number | null;
@@ -207,6 +208,16 @@ export interface CombatSnapshotWire {
   log: CombatEventWire[];
 }
 
+export interface CombatTraits {
+  blockChance: number;
+  blockPower: number;
+  critDamage: number;
+  magicPower: number;
+  spellCaster: boolean;
+  initiative: number;
+  healingReceived: number;
+  effectDuration: number;
+}
 export interface CombatFighterWire {
   id: string;
   side: "hero" | "monster";
@@ -226,6 +237,7 @@ export interface CombatFighterWire {
   /** Absent from a Combat service older than this field. */
   effects?: FighterEffect[];
   /** All absent from a Combat service older than these fields. */
+  traits?: CombatTraits;
   criticalChance?: number;
   dodgeChance?: number | null;
   heroDodgeChance?: number | null;

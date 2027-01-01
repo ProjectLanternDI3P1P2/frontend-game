@@ -87,7 +87,22 @@ describe("activeHero", () => {
   });
 });
 
+const traits = {
+  blockChance: 20,
+  blockPower: 40,
+  critDamage: 150,
+  magicPower: 0,
+  spellCaster: false,
+  initiative: 4,
+  healingReceived: 20,
+  effectDuration: 25,
+};
+
 describe("nextRoundOrder", () => {
+  it("adds initiative to speed before breaking ties", () => {
+    const slow = { ...combatant("aldric", "Hero"), speed: 3, traits };
+    expect(nextRoundOrder(fight({ heroes: [slow] }))[0]).toBe("aldric");
+  });
   it("orders the standing fighters fastest first, a hero before a monster as fast", () => {
     const slow = { ...combatant("aldric", "Hero"), speed: 0 };
     const quick = { ...combatant("mira", "Hero"), speed: 6 };
@@ -223,6 +238,14 @@ describe("describeItem", () => {
     expect(describeEffects([itemEffect])).toBe(text);
   });
 
+  it("previews healing received and duration after equipment", () => {
+    expect(
+      describeEffects([effect("RestoreHp", 25), effect("RegenHp", 10, 3)], {
+        ...hero,
+        traits,
+      }),
+    ).toBe("+30 HP, +12 HP for 4 turns");
+  });
   it("joins several effects with a comma", () => {
     expect(
       describeEffects([effect("RestoreHp", 25), effect("BuffAttack", 20, 3)]),

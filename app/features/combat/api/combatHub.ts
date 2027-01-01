@@ -172,6 +172,7 @@ function toCombatant(fighter: CombatFighterWire): Combatant {
     attack: fighter.attack,
     defense: fighter.defense,
     speed: fighter.speed,
+    traits: fighter.traits,
     criticalChance: fighter.criticalChance ?? null,
     dodgeChance: fighter.dodgeChance ?? null,
     heroDodgeChance: fighter.heroDodgeChance ?? null,

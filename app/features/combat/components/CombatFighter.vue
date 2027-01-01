@@ -50,7 +50,7 @@ const playerLook = computed(() =>
 );
 const isDown = computed(() => props.stance === "down" || props.hp <= 0);
 
-/** In words; the service sends no dodge chance for a hero, so a hero shows its critical alone. */
+/** Read out the chances available for this fighter. */
 const odds = computed(() => describeOdds(props.combatant));
 
 /**
@@ -195,6 +195,12 @@ const style = computed(() => {
           </svg>
           {{ combatant.criticalChance }}%
         </span>
+        <span
+          v-if="combatant.traits?.blockChance"
+          class="combat-fighter__odd"
+          :title="`Block reduces damage by ${combatant.traits.blockPower}%`"
+          >Block {{ combatant.traits.blockChance }}%</span
+        >
         <span v-if="combatant.dodgeChance !== null" class="combat-fighter__odd">
           <!-- An arrow curving around. -->
           <svg viewBox="0 0 12 12" aria-hidden="true">
