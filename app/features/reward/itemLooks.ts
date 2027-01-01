@@ -3,7 +3,8 @@
  * rules, no framework. Reward sends a type, a name and a rarity, never a picture.
  *
  * The icons are cells of `assets/items/icons.png`, drawn by `scripts/item-icons/build.py`
- * from the sheets the hero wears: an icon and its piece are the same drawing.
+ * from the sheets the hero wears. Inventory-only grips complete the parts hidden
+ * by the hero's hands; animation layers retain the artist's original hand masks.
  */
 import { rarityRank, typeOf, wornPiece } from "~/features/player/equipmentLook";
 

@@ -22,7 +22,7 @@ withDefaults(
 
 <style scoped lang="scss">
 .item-icon {
-  --cell: calc(24px * var(--scale));
+  --cell: calc(24px * min(var(--scale), var(--icon-max-scale, var(--scale))));
 
   display: inline-block;
   flex: none;
@@ -31,5 +31,6 @@ withDefaults(
   background: url("~/assets/items/icons.png") calc(-1 * var(--column) * var(--cell))
     calc(-1 * var(--row) * var(--cell)) / calc(6 * var(--cell)) calc(21 * var(--cell));
   image-rendering: pixelated;
+  background-repeat: no-repeat;
 }
 </style>

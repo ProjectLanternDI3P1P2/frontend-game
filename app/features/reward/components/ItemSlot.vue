@@ -88,6 +88,7 @@ const label = computed(() => {
 .item-slot {
   --slot-tint: transparent;
 
+  container: item-slot / inline-size;
   position: relative;
   display: grid;
   inline-size: 100%;
@@ -160,7 +161,7 @@ const label = computed(() => {
     }
   }
 
-  // The cells of the sheet have a margin: centred, it may stick out of a small square.
+  // The entire 24px cell must fit, including long weapon grips and tips.
   &__icon {
     position: absolute;
     inset-block-start: 50%;
@@ -184,6 +185,18 @@ const label = computed(() => {
     font-size: 1.25rem;
     line-height: 1;
     text-shadow: 2px 2px var(--color-surface-sunken);
+  }
+}
+
+@container item-slot (width < 72px) {
+  .item-slot__icon {
+    --icon-max-scale: 2;
+  }
+}
+
+@container item-slot (width < 48px) {
+  .item-slot__icon {
+    --icon-max-scale: 1;
   }
 }
 </style>
