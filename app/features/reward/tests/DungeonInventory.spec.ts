@@ -280,10 +280,13 @@ describe("The bag in the dungeon", () => {
       consumables: [potion],
       activeWeaponBaseDamage: 8,
     };
-    getInventory.mockResolvedValueOnce(inventory).mockResolvedValue({
-      ...inventory,
-      items: [sword, { ...ring, isEquipped: true, equippedSlots: [second] }],
-    });
+    getInventory
+      .mockResolvedValueOnce(inventory)
+      .mockResolvedValueOnce(inventory)
+      .mockResolvedValue({
+        ...inventory,
+        items: [sword, { ...ring, isEquipped: true, equippedSlots: [second] }],
+      });
     const { page, board } = await startDungeon();
     await board.trigger("keydown", { code: "KeyI" });
     await flushPromises();
@@ -331,7 +334,7 @@ describe("The bag in the dungeon", () => {
 
     expect(equipItem).toHaveBeenCalledExactlyOnceWith("lyra", "ring", second.id);
     expect(values()).toEqual(["34", "5", "8"]);
-    expect(getInventory).toHaveBeenCalledTimes(2);
+    expect(getInventory).toHaveBeenCalledTimes(3); // HUD, bag, refreshed bag
     expect(bag()!.querySelector('[aria-label="Choose a jewelry slot"]')).toBeNull();
     expect(bag()!.querySelector("header")!.textContent).toContain("HP 57 / 99");
     page.unmount();
@@ -393,7 +396,7 @@ describe("The bag in the dungeon", () => {
 
     expect(bag()!.textContent).toContain("Health potion: +25 HP.");
     expect(bag()!.querySelector("header")!.textContent).toContain("HP 82 / 99");
-    expect(getInventory).toHaveBeenCalledTimes(2);
+    expect(getInventory).toHaveBeenCalledTimes(3); // HUD, bag, refreshed bag
     page.unmount();
   });
 });

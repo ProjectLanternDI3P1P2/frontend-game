@@ -20,7 +20,11 @@ defineProps<{
   unconfirmedDrinks: InventoryItem[];
   gauges: HeroGaugeLevels | null;
 }>();
-const emit = defineEmits<{ close: []; equipmentChanged: [] }>();
+const emit = defineEmits<{
+  close: [];
+  equipmentChanged: [];
+  equipmentRead: [items: InventoryItem[]];
+}>();
 
 const content = ref<HTMLElement | null>(null);
 const heroFooter = ref<HTMLElement | null>(null);
@@ -34,6 +38,7 @@ function onEquipmentRead(
   damage: number | undefined,
 ) {
   equipped.value = items;
+  if (items) emit("equipmentRead", items);
   weaponBaseDamage.value = damage;
 }
 

@@ -7,6 +7,11 @@ import UiIconButton from "~/shared/ui/UiIconButton.vue";
 import UiModal from "~/shared/ui/UiModal.vue";
 
 const move = vi.fn();
+vi.mock("~/features/reward/api/inventoryApi", () => ({
+  useInventoryApi: () => ({
+    getInventory: async (heroId: string) => ({ heroId, items: [] }),
+  }),
+}));
 vi.mock("~/features/dungeon/composables/useRunRecap", () => ({
   useRunRecap: () => ({
     details: ref(undefined),

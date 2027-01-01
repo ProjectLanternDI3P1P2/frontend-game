@@ -10,6 +10,8 @@ import DungeonHud from "~/features/dungeon/components/DungeonHud.vue";
 import DungeonMinimap from "~/features/dungeon/components/DungeonMinimap.vue";
 import DungeonViewport from "~/features/dungeon/components/DungeonViewport.vue";
 import DungeonRunOutcome from "~/features/dungeon/components/DungeonRunOutcome.vue";
+import { maximums } from "~/features/reward/equipmentStats";
+import { useHeroEquipment } from "~/features/reward/composables/useHeroEquipment";
 import HeroGauges from "~/features/dungeon/components/HeroGauges.vue";
 import { useBoardViewport } from "~/features/dungeon/composables/useBoardViewport";
 import { useDungeonExplorer } from "~/features/dungeon/composables/useDungeonExplorer";
@@ -122,10 +124,19 @@ const inventoryProgress = computed(() =>
   hudProgress.value?.heroId === ownHero.value?.heroId ? hudProgress.value : undefined,
 );
 /** What the gauges show, read the same way: the bag blocks a potion that would do nothing. */
+const equippedByHero = useHeroEquipment(() =>
+  ownHero.value ? [ownHero.value.heroId] : [],
+);
+function onGearRead(items: InventoryItem[]) {
+  if (ownHero.value)
+    equippedByHero.value = { ...equippedByHero.value, [ownHero.value.heroId]: items };
+}
 const ownGauges = computed(() => {
   if (!ownHero.value || !heroSheet.value) return null;
-  const maxHp = heroSheet.value.maximumHealth;
-  const maxMana = heroSheet.value.maximumMana ?? 0;
+  const { maxHp, maxMana = 0 } = maximums(
+    heroSheet.value,
+    equippedByHero.value[ownHero.value.heroId],
+  );
   const { currentHp, currentMana } = ownHero.value;
   return {
     hp: Math.min(currentHp ?? maxHp, maxHp),
@@ -535,6 +546,7 @@ async function copyShareLink() {
             v-if="ownHero"
             :key="ownHero.heroId"
             :hero="ownHero"
+            :gauges="ownGauges"
             @sheet="loadedHeroSheet = $event"
           />
         </template>
@@ -630,6 +642,7 @@ async function copyShareLink() {
         :unconfirmed-drinks="unconfirmedDrinks"
         :gauges="ownGauges"
         @close="closeInventory"
+        @equipment-read="onGearRead"
         @equipment-changed="explorer.loadHeroAppearance"
       />
       <ChestLootModal

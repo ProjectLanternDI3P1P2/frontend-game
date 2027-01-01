@@ -8,7 +8,10 @@ import HeroVitalGauges from "~/features/player/components/HeroVitalGauges.vue";
 import type { HeroSheet } from "~/features/player/types";
 import type { DungeonHeroState } from "../types";
 
-const props = defineProps<{ hero: DungeonHeroState }>();
+const props = defineProps<{
+  hero: DungeonHeroState;
+  gauges?: { maxHp: number; maxMana: number } | null;
+}>();
 const emit = defineEmits<{
   /** The sheet just read: the page also draws the hero from it. */
   sheet: [sheet: HeroSheet];
@@ -31,8 +34,8 @@ onBeforeMount(async () => {
 <template>
   <HeroVitalGauges
     v-if="sheet"
-    :maximum-health="sheet.maximumHealth"
-    :maximum-mana="sheet.maximumMana"
+    :maximum-health="gauges?.maxHp ?? sheet.maximumHealth"
+    :maximum-mana="gauges?.maxMana ?? sheet.maximumMana"
     :current-hp="hero.currentHp"
     :current-mana="hero.currentMana"
   />

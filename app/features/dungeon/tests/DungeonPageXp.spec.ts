@@ -7,6 +7,11 @@ import SelectedHeroXp from "~/features/player/components/SelectedHeroXp.vue";
 import DungeonPage from "~/pages/dungeon/[runId].vue";
 
 const runStatus = ref("active");
+vi.mock("~/features/reward/api/inventoryApi", () => ({
+  useInventoryApi: () => ({
+    getInventory: async (heroId: string) => ({ heroId, items: [] }),
+  }),
+}));
 vi.mock("../composables/useRunRecap", () => ({
   useRunRecap: () => ({
     details: ref(undefined),
