@@ -1,5 +1,8 @@
 # Extension : arcs, lances et hallebardes
 
+> Cette note décrit la première extension. Les [règles V1](../item-stats-v1.md)
+> détaillent les bonus actuels et le passage de l’arc court à une main.
+
 **36 équipements ajoutés**, soit **106 équipements** au total : 95 standards et
 11 objets de boss. Avec les 7 consommables existants, le catalogue de jeu compte
 113 objets. Les anciennes définitions et les objets déjà possédés sont conservés.

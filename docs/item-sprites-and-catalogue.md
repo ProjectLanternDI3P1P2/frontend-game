@@ -59,10 +59,12 @@ The catalogue now supplies a `visualKey`, independent of the display name:
 | `ward-shield`               | `sh03`          | Shield                    |
 | `forester-tunic`            | `fstr`          | Armor                     |
 | `traveler-garb`             | `pfpn`          | Armor                     |
-| `ring` / `amulet`           | Jewelry icon    | Ring / amulet             |
+| `ring-*` / `amulet-*`       | Jewelry icon    | Ring / amulet             |
 | `potion` / `vial` / `flask` | Consumable icon | Potion / vial             |
 
-Rarity still selects the equipment palette. The key must belong to the item's
+The weapon, armor and shield palettes follow rarity. A jewel's stone follows its
+catalogue key, e.g. `ring-emerald` or `amulet-sapphire`. Older generic keys use the
+first atlas column for all rarities. The key must belong to the item's
 category, and never names a file. Unknown or absent keys retain the legacy behavior
 for compatibility with old services and saved fights. New chest results carry both
 `type` and `visualKey`, captured with the reward for stable replay.
@@ -76,11 +78,9 @@ filter also retains `visualKey`. Its shared equipment rules must stay identical 
 
 `reward-backend/Reward.Infrastructure/Persistence/Seeding/EquipmentCatalogue.cs`
 defines 95 ordinary equipment entries (19 profiles across five rarities), plus eleven
-named boss rewards. Names stay in English like the current game. Profiles use the
-three stats applied by the current combat contract: attack, defense and speed,
-with different weapon damage, flat and percentage bonuses, and explicit tradeoffs. Existing HP/mana modifiers
-are not extended by this change; supporting those in combat needs its own resource
-calculation work.
+named boss rewards. Names stay in English like the current game. Profiles define weapon
+coefficients, attributes, resources and secondary combat stats. See the
+[V1 rules](item-stats-v1.md) for formulas, caps and upgrade steps.
 
 Every definition has a permanent UUID, a catalogue code, its visual key, description,
 stats and rarity. Boss rewards are confined to the seeded boss loot table. All
@@ -101,15 +101,14 @@ without changing shared modifier rows or touching another object's bonuses.
 Repeated starts must not create duplicate definitions, loot entries or inventory
 instances. PostgreSQL upgrade and in-memory ownership tests cover these guarantees.
 
-For deployment, publish Reward.Contracts 15.1.0 before building its four consumers,
-apply Reward's migration, and start Reward to upgrade its catalogue. Then roll out
-the consumers and fronts so the explicit appearance key reaches every screen.
+V1 requires Player.Contracts 9.1.0 and Reward.Contracts 15.2.1. Keep the two
+frontend copies of the hero sprite catalogue in sync on each release.
 
 ## Bows and polearms
 
-The additive extension introduces `BOW`, `SPEAR` and `HALBERD` categories. Each is a
-weapon and occupies both hands; equipping it releases the former weapon and shield
-back into the bag. Bonuses and weapon damage are counted once. Existing item UUIDs,
+The additive extension introduces `BOW`, `SPEAR` and `HALBERD` categories. Shortbows take
+the right hand only. Other bows and all polearms occupy both hands, returning the
+former weapon and shield to the bag. Bonuses and weapon damage are counted once. Existing item UUIDs,
 catalogue codes and inventory instances are retained. The categories and 36 new
 definitions are inserted by the idempotent catalogue initializer; this extension
 requires no additional schema migration or contract version.
@@ -123,9 +122,10 @@ requires no additional schema migration or contract version.
 | `sentinel-pike` | `sp02` | `pPOL2`     |
 | `halberd`       | `hb01` | `pPOL2`     |
 
-`heroCombatPage` selects the page from the weapon style. Every layer uses the same
-page in the hero preview, dungeon, combat and public ranking. Bows show a cosmetic
-quiver without adding inventory bonuses; polearms have no offhand layer. Shared layer
+`heroCombatPage` selects the page from the weapon style. The hero preview, dungeon,
+combat and public ranking follow this page. A shortbow with a shield uses a
+translated one-handed shield layer. Other bow poses use a cosmetic quiver.
+Polearms have no offhand layer. Shared layer
 ordering handles all four directions. The public portrait synchronization script
 includes all three pages and retains the matching guard pose for two-handed weapons
 on the podium. Its 48×48 crop includes polearm shafts.
