@@ -70,7 +70,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -85,7 +85,7 @@ jobs:
           NUXT_PUBLIC_COMMIT_SHA: ${{ github.sha }}
           NUXT_PUBLIC_BUILT_AT: ${{ github.event.repository.updated_at }}
       - run: tar -czf /tmp/nuxt-e2e-build.tar.gz .output
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuxt-e2e-build
           path: /tmp/nuxt-e2e-build.tar.gz
@@ -124,7 +124,7 @@ jobs:
         # Explicit bash adds pipefail: a failed save must not ship an empty archive.
         shell: bash
         run: docker save $(printf 'lantern-local-dev-%s ' $BACKENDS) | gzip > /tmp/backend-images.tar.gz
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: backend-images
           path: /tmp/backend-images.tar.gz
@@ -150,7 +150,7 @@ jobs:
           path: frontend-game
           persist-credentials: false
 
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: backend-images
           path: /tmp
@@ -164,7 +164,7 @@ jobs:
       - name: Start the backend stack in the background
         run: python3 scripts/e2e/e2e_parallel.py backends --spec "$SPECS"
 
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       # node_modules and the Cypress binary together: a lockfile hit skips both installs.
@@ -188,7 +188,7 @@ jobs:
             frontend-game/node_modules
             ~/.cache/Cypress
           key: ${{ steps.e2e-deps.outputs.cache-primary-key }}
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: nuxt-e2e-build
           path: /tmp
@@ -196,7 +196,7 @@ jobs:
 
       - name: Run Cypress E2E tests (runner ${{ matrix.runner }})
         run: python3 scripts/e2e/e2e_parallel.py tests --spec "$SPECS"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: cypress-results-runner-${{ matrix.runner }}
