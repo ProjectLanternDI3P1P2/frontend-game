@@ -15,6 +15,7 @@ import {
   type InventoryItemStat,
   type InventorySlot,
 } from "./types";
+import { normalizeRarity } from "../rewards/rewardRules";
 import { ItemRarity } from "~/shared/ui/ui.types";
 import { GatewayError } from "~/shared/utils/gateway";
 
@@ -23,17 +24,15 @@ export const CAPACITY_ERROR_CODE = "INVENTORY_CAPACITY_INSUFFICIENT";
 
 const RARITY_TONES: Record<string, ItemRarity> = {
   common: ItemRarity.COMMON,
-  uncommon: ItemRarity.MAGIC,
-  magic: ItemRarity.MAGIC,
+  uncommon: ItemRarity.UNCOMMON,
   rare: ItemRarity.RARE,
-  epic: ItemRarity.LEGENDARY,
+  epic: ItemRarity.EPIC,
   legendary: ItemRarity.LEGENDARY,
-  mythic: ItemRarity.MYTHIC,
 };
 
 /** Maps a catalogue rarity label to a design-system tone; unknown labels stay neutral. */
 export function rarityTone(rarity: string): ItemRarity {
-  return RARITY_TONES[rarity.trim().toLowerCase()] ?? ItemRarity.COMMON;
+  return RARITY_TONES[normalizeRarity(rarity)] ?? ItemRarity.COMMON;
 }
 
 /** Turns `RIGHT_HAND` or `JEWELRY_1` into `Right hand` / `Jewelry 1`. */

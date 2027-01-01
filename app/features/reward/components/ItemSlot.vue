@@ -123,8 +123,11 @@ const label = computed(() => {
   }
 
   // Never the only cue: the rarity is written in the item's details and its label.
-  &--magic {
-    --slot-tint: color-mix(in srgb, var(--color-rarity-magic) 24%, transparent);
+  &--common {
+    --slot-tint: color-mix(in srgb, var(--color-rarity-common) 14%, transparent);
+  }
+  &--uncommon {
+    --slot-tint: color-mix(in srgb, var(--color-rarity-uncommon) 24%, transparent);
   }
   &--rare {
     --slot-tint: color-mix(in srgb, var(--color-rarity-rare) 24%, transparent);
@@ -132,8 +135,8 @@ const label = computed(() => {
   &--legendary {
     --slot-tint: color-mix(in srgb, var(--color-rarity-legendary) 34%, transparent);
   }
-  &--mythic {
-    --slot-tint: color-mix(in srgb, var(--color-rarity-mythic) 34%, transparent);
+  &--epic {
+    --slot-tint: color-mix(in srgb, var(--color-rarity-epic) 34%, transparent);
   }
 
   &--reserved,

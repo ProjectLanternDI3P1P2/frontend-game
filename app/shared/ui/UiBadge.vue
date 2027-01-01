@@ -70,7 +70,7 @@ withDefaults(
     color: var(--color-text-inverse);
   }
   &--rarity {
-    background-color: var(--color-rarity-rare);
+    background-color: var(--item-tone, var(--color-rarity-rare));
     color: var(--color-text-inverse);
   }
 
@@ -89,7 +89,7 @@ withDefaults(
       color: var(--color-arcane);
     }
     &.ui-badge--rarity {
-      color: var(--color-rarity-rare);
+      color: var(--item-tone, var(--color-rarity-rare));
     }
   }
 }

@@ -1,3 +1,4 @@
+import { normalizeRarity } from "../rewards/rewardRules";
 import type { RunRewardSummary } from "~/features/rewards/types";
 
 export interface RunLoot {
@@ -15,11 +16,12 @@ export function summarizeRunLoot(summary: RunRewardSummary | null): RunLoot[] {
     for (const reward of distribution.rewards) {
       const quantity = reward.quantity * reward.recipients.length;
       if (!quantity) continue;
-      const key = `${reward.itemId}:${reward.rarity.toLowerCase()}`;
+      const rarity = normalizeRarity(reward.rarity);
+      const key = `${reward.itemId}:${rarity}`;
       const item = items.get(key) ?? {
         itemId: reward.itemId,
         name: reward.name,
-        rarity: reward.rarity.toLowerCase(),
+        rarity,
         quantity: 0,
         recipients: [],
       };

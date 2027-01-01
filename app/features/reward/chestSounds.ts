@@ -54,10 +54,10 @@ const tick =
 /** Major arpeggios, longer and higher with the rarity. */
 const ARPEGGIOS: Record<ItemRarity, number[]> = {
   [ItemRarity.COMMON]: [0],
-  [ItemRarity.MAGIC]: [3, 10],
+  [ItemRarity.UNCOMMON]: [3, 10],
   [ItemRarity.RARE]: [3, 7, 10, 15],
-  [ItemRarity.LEGENDARY]: [3, 7, 10, 15, 19, 22],
-  [ItemRarity.MYTHIC]: [3, 7, 10, 15, 19, 22, 27, 31],
+  [ItemRarity.EPIC]: [3, 7, 10, 15, 19, 22],
+  [ItemRarity.LEGENDARY]: [3, 7, 10, 15, 19, 22, 27, 31],
 };
 
 const land =

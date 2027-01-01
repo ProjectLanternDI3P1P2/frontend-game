@@ -33,5 +33,8 @@ export function describeRecipient(
 
 /** Rarity casing is not guaranteed by the API. */
 export function normalizeRarity(rarity: string): string {
-  return rarity.trim().toLowerCase();
+  const name = rarity.trim().toLowerCase();
+  if (name === "magic") return "uncommon";
+  if (name === "mythic") return "legendary";
+  return name;
 }

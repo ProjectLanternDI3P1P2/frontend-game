@@ -39,7 +39,7 @@ describe("chestReveal", () => {
   it("names the rarest find and spins it longer", () => {
     expect(
       bestRarity([loot("a", "Common"), loot("b", "Epic"), loot("c", "Rare")]),
-    ).toBe(ItemRarity.LEGENDARY);
+    ).toBe(ItemRarity.EPIC);
     expect(bestRarity([])).toBe(ItemRarity.COMMON);
     expect(spinDuration("Legendary")).toBeGreaterThan(spinDuration("Common"));
   });

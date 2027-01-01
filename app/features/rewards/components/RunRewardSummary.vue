@@ -39,7 +39,12 @@ const groups = computed(() =>
           :key="`${reward.itemId}-${index}`"
           class="reward"
         >
-          <p class="reward__title">
+          <p
+            class="reward__title"
+            :style="{
+              color: `var(--color-rarity-${reward.rarityKey}, var(--color-rarity-common))`,
+            }"
+          >
             <strong>{{ reward.name }}</strong> ×{{ reward.quantity }}
             <span :class="`reward__rarity reward__rarity--${reward.rarityKey}`">{{
               reward.rarity
@@ -94,7 +99,7 @@ const groups = computed(() =>
   color: var(--color-text-primary);
 }
 .reward__rarity {
-  color: var(--color-text-muted);
+  color: inherit;
   font-size: var(--font-size-sm);
 }
 .reward__recipients {

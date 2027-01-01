@@ -42,6 +42,10 @@ same torches as the game: take a new colour from the sheets before inventing one
 | Layout               | `--layout-max-width`, `--layout-gutter`, `--z-*`                         |                                                                                                                             |
 | Breakpoints          | `--breakpoint-*` (mirror) + `$sm/$md/$lg/$xl`                            |                                                                                                                             |
 
+Item rarity uses the same five tokens in both clients. Common is grey `#B8B8B8`,
+uncommon green `#4ADE80`, rare blue `#549CFF`, epic violet `#B66BFF` and legendary
+orange `#FF9238`. Gem colours come from the visual key independently of rarity.
+
 ## BEM
 
 ```scss

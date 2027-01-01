@@ -80,11 +80,11 @@
   --color-focus-ring: var(--palette-flame-300);
 
   // ---- Colour: item rarity (shared game vocabulary) ----
-  --color-rarity-common: var(--palette-stone-300);
-  --color-rarity-magic: #86bdf2;
-  --color-rarity-rare: var(--palette-flame-300);
-  --color-rarity-legendary: #e88346;
-  --color-rarity-mythic: var(--palette-arcane-300);
+  --color-rarity-common: #b8b8b8;
+  --color-rarity-uncommon: #4ade80;
+  --color-rarity-rare: #549cff;
+  --color-rarity-epic: #b66bff;
+  --color-rarity-legendary: #ff9238;
 
   // ---- Spacing (4px base scale) ----
   --space-0: 0;

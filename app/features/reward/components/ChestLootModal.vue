@@ -389,10 +389,10 @@ async function claim(): Promise<void> {
 // Rarity colours, shared by the glow, the rays, the slots and the labels.
 $rarities: (
   common: var(--color-rarity-common),
-  magic: var(--color-rarity-magic),
+  uncommon: var(--color-rarity-uncommon),
   rare: var(--color-rarity-rare),
   legendary: var(--color-rarity-legendary),
-  mythic: var(--color-rarity-mythic),
+  epic: var(--color-rarity-epic),
 );
 
 .chest-loot {
@@ -624,6 +624,7 @@ $rarities: (
       translate var(--duration-slow) var(--easing-standard);
 
     strong {
+      color: var(--tone);
       overflow: hidden;
       font-family: var(--font-family-display);
       font-size: 1.375rem;
@@ -699,7 +700,7 @@ $rarities: (
 
   // The rarest finds keep glowing.
   &__item--landed.chest-loot__item--legendary .chest-loot__slot,
-  &__item--landed.chest-loot__item--mythic .chest-loot__slot {
+  &__item--landed.chest-loot__item--epic .chest-loot__slot {
     box-shadow:
       inset 0 0 var(--space-4) color-mix(in srgb, var(--tone) 70%, transparent),
       inset var(--pixel) var(--pixel) rgb(0 0 0 / 40%);

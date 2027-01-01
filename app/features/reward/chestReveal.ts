@@ -10,10 +10,10 @@ import { ItemRarity } from "~/shared/ui/ui.types";
 /** From the most common to the rarest. */
 export const RARITY_ORDER: readonly ItemRarity[] = [
   ItemRarity.COMMON,
-  ItemRarity.MAGIC,
+  ItemRarity.UNCOMMON,
   ItemRarity.RARE,
+  ItemRarity.EPIC,
   ItemRarity.LEGENDARY,
-  ItemRarity.MYTHIC,
 ];
 
 const TYPE_NAMES: readonly [RegExp, string][] = [

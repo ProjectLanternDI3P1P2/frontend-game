@@ -25,10 +25,10 @@ defineEmits<{ select: [] }>();
 <script lang="ts">
 export enum ItemRarity {
   COMMON = "common",
-  MAGIC = "magic",
+  UNCOMMON = "uncommon",
   RARE = "rare",
+  EPIC = "epic",
   LEGENDARY = "legendary",
-  MYTHIC = "mythic",
 }
 </script>
 
@@ -105,17 +105,14 @@ export enum ItemRarity {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 }
-.ui-item-card--magic {
-  border-color: var(--color-rarity-magic);
-}
-.ui-item-card--rare {
-  border-color: var(--color-rarity-rare);
-}
-.ui-item-card--legendary {
-  border-color: var(--color-rarity-legendary);
-}
-.ui-item-card--mythic {
-  border-color: var(--color-rarity-mythic);
+@each $rarity in common, uncommon, rare, epic, legendary {
+  .ui-item-card--#{$rarity} {
+    --item-tone: var(--color-rarity-#{$rarity});
+    border-color: var(--item-tone);
+    strong {
+      color: var(--item-tone);
+    }
+  }
 }
 .ui-item-card--selected {
   outline: 2px solid var(--color-focus-ring);

@@ -45,8 +45,8 @@ const problem = (status: number, code?: string) =>
 describe("rarityTone", () => {
   it("maps known rarities case-insensitively", () => {
     expect(rarityTone("Rare")).toBe(ItemRarity.RARE);
-    expect(rarityTone(" EPIC ")).toBe(ItemRarity.LEGENDARY);
-    expect(rarityTone("mythic")).toBe(ItemRarity.MYTHIC);
+    expect(rarityTone(" EPIC ")).toBe(ItemRarity.EPIC);
+    expect(rarityTone("mythic")).toBe(ItemRarity.LEGENDARY);
   });
 
   it("falls back to common for an unknown rarity", () => {

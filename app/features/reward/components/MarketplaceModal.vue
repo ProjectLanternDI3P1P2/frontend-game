@@ -191,13 +191,13 @@ useDialogFocus(content);
   }
 
   h3 {
-    color: var(--color-text-primary);
+    color: var(--rarity);
     font-size: var(--font-size-md);
     margin-block-end: var(--space-1);
   }
 
   &__rarity {
-    color: var(--color-text-primary);
+    color: var(--rarity);
   }
   dl {
     display: flex;

@@ -63,7 +63,7 @@ const selectedItem = ref("Azure Scepter");
         <UiItemCard
           name="Azure Scepter"
           description="Channels arcane energy."
-          :rarity="ItemRarity.MAGIC"
+          :rarity="ItemRarity.UNCOMMON"
           :selected="selectedItem === 'Azure Scepter'"
           @select="selectedItem = 'Azure Scepter'"
         /><UiItemCard
@@ -74,8 +74,8 @@ const selectedItem = ref("Azure Scepter");
           @select="selectedItem = 'Sunblade'"
         /><UiItemCard
           name="Forgotten Ring"
-          description="A mythic relic."
-          :rarity="ItemRarity.MYTHIC"
+          description="An epic relic."
+          :rarity="ItemRarity.EPIC"
           :selected="selectedItem === 'Forgotten Ring'"
           @select="selectedItem = 'Forgotten Ring'"
         />

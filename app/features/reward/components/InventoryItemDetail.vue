@@ -426,8 +426,8 @@ function onConfirmRemoval() {
   align-items: start;
   gap: var(--space-3) var(--space-4);
 
-  &--magic {
-    --rarity-color: var(--color-rarity-magic);
+  &--uncommon {
+    --rarity-color: var(--color-rarity-uncommon);
   }
 
   &--rare {
@@ -438,8 +438,8 @@ function onConfirmRemoval() {
     --rarity-color: var(--color-rarity-legendary);
   }
 
-  &--mythic {
-    --rarity-color: var(--color-rarity-mythic);
+  &--epic {
+    --rarity-color: var(--color-rarity-epic);
   }
 
   &__identity,

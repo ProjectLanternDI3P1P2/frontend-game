@@ -517,7 +517,7 @@ const classLabel = (code: SessionHero["classCode"]) =>
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
   }
-  @each $rarity in common, magic, rare, legendary, mythic {
+  @each $rarity in common, uncommon, rare, epic, legendary {
     &__rarity--#{$rarity} {
       color: var(--color-rarity-#{$rarity});
     }
