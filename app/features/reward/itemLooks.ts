@@ -6,7 +6,7 @@
  * from the sheets the hero wears. Inventory-only grips complete the parts hidden
  * by the hero's hands; animation layers retain the artist's original hand masks.
  */
-import { rarityRank, typeOf, wornPiece } from "~/features/player/equipmentLook";
+import { gemColumn, typeOf, wornPiece } from "~/features/player/equipmentLook";
 
 import type { InventoryItem } from "./types";
 
@@ -102,9 +102,9 @@ export function itemIcon(item: Look): IconCell {
     };
   switch (typeOf(item)) {
     case "RING":
-      return { column: rarityRank(item.rarity), row: ROW.ring };
+      return { column: gemColumn(item), row: ROW.ring };
     case "AMULET":
-      return { column: rarityRank(item.rarity), row: ROW.amulet };
+      return { column: gemColumn(item), row: ROW.amulet };
     case "POTION":
       // A flask comes back at each entry: drawn as a flask, not as the round potion.
       return {

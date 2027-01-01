@@ -15,6 +15,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   heroCombatPieces,
   heroCombatPage,
+  shieldShift,
   heroLayerUrls,
   heroSheetUrl,
   type HeroAppearance,
@@ -65,9 +66,17 @@ const GUARD = {
 const canvas = ref<HTMLCanvasElement | null>(null);
 const armed = computed(() => Object.values(props.gear ?? {}).some(Boolean));
 const layers = computed(() => {
-  if (!armed.value) return heroLayerUrls(props.classCode, props.appearance);
+  if (!armed.value)
+    return heroLayerUrls(props.classCode, props.appearance).map((url) => ({
+      url,
+      dx: 0,
+    }));
   return heroCombatPieces(props.classCode, props.appearance, props.gear).map(
-    ({ slot, piece }) => heroSheetUrl(heroCombatPage(props.gear), slot, piece),
+    ({ slot, piece }) => ({
+      url: heroSheetUrl(heroCombatPage(props.gear), slot, piece),
+      dx:
+        slot === "shield" ? shieldShift(heroCombatPage(props.gear), "south", piece) : 0,
+    }),
   );
 });
 const view = computed(() =>
@@ -112,7 +121,7 @@ async function play(): Promise<void> {
 
   let images: HTMLImageElement[];
   try {
-    images = await Promise.all(layers.value.map(loadSheet));
+    images = await Promise.all(layers.value.map((layer) => loadSheet(layer.url)));
   } catch {
     return;
   }
@@ -129,14 +138,14 @@ async function play(): Promise<void> {
     const { width: w, height: h } = context.canvas;
     context.imageSmoothingEnabled = false;
     context.clearRect(0, 0, w, h);
-    for (const image of images) {
+    for (const [layer, image] of images.entries()) {
       context.drawImage(
         image,
         frame.column * CELL + window.x,
         animation.row * CELL + window.y,
         window.width,
         window.height,
-        0,
+        layers.value[layer]!.dx * props.scale,
         0,
         w,
         h,

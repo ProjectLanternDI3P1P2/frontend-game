@@ -49,7 +49,8 @@ describe("item looks", () => {
         for (const { slot, piece } of layers)
           expect(heroSheetUrl(heroCombatPage(gear), slot, piece)).toBeTruthy();
         const offhand = layers.find((layer) => layer.slot === "shield");
-        if (page === "pBOW2") expect(offhand?.piece.style).toBe("qv01");
+        if (style === "bo01") expect(offhand?.piece.style).toBe(gear.shield?.style);
+        else if (page === "pBOW2") expect(offhand?.piece.style).toBe("qv01");
         else expect(offhand).toBeUndefined();
       }
     },
@@ -108,6 +109,16 @@ describe("item looks", () => {
     expect(gear.weapon).toEqual({ style: "sw01", variant: 5 });
     expect(heroGear([])).toEqual({});
     expect(isJewel(look("AMULET"))).toBe(true);
+  });
+
+  it("keeps a sapphire on the same cell in all five rarities", () => {
+    for (const rarity of RARITIES)
+      expect(
+        itemIcon({
+          ...look("AMULET", "Pendant", rarity),
+          visualKey: "amulet-sapphire",
+        }),
+      ).toEqual({ row: 11, column: 2 });
   });
 
   it("gives two copies of an item the same icon", () => {

@@ -126,18 +126,24 @@ export function heroGear(
 export const isJewel = (item: EquipmentLook) =>
   ["RING", "AMULET"].includes(typeOf(item));
 
-const JEWEL_TONES = ["common", "magic", "rare", "legendary", "legendary"] as const;
-export type JewelTone = (typeof JEWEL_TONES)[number] | "mythic";
+// Atlas columns encode the gem, not the item's rarity. Old snapshots use the neutral stone.
+const GEMS = ["ruby", "emerald", "sapphire", "amethyst", "topaz"] as const;
+const GLINTS = ["#f48686", "#98cf76", "#71b5fa", "#b698fa", "#ffd56d"] as const;
+export type JewelTone = (typeof GLINTS)[number];
+
+export function gemColumn(item: EquipmentLook): number {
+  const key = item.visualKey?.split("-").at(-1);
+  return Math.max(
+    0,
+    GEMS.findIndex((gem) => gem === key),
+  );
+}
 
 export function heroJewels(
   equipment: readonly EquipmentLook[] | null | undefined,
 ): JewelTone[] {
   return (equipment ?? [])
     .filter(isJewel)
-    .map(({ rarity }) =>
-      rarity.trim().toLowerCase() === "mythic"
-        ? "mythic"
-        : JEWEL_TONES[rarityRank(rarity)]!,
-    )
-    .sort((first, second) => first.localeCompare(second));
+    .map((item) => GLINTS[gemColumn(item)]!)
+    .sort();
 }

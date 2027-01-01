@@ -96,7 +96,7 @@ describe("heroAppearanceFromPlayer", () => {
     const appearance = heroAppearanceFromPlayer(look, items);
 
     expect(appearance.weapon).toEqual({ style: "sw01", variant: 5 });
-    expect(appearance.jewels).toEqual(["mythic"]);
+    expect(appearance.jewels).toEqual(["#f48686"]);
     expect(sheetsOf(appearance)).toEqual(
       heroCombatPieces(look.classCode, look, heroGear(items)).map(({ slot, piece }) =>
         fileOf(heroSheetUrl("pONE2", slot, piece)),

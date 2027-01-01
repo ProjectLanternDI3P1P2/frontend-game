@@ -15,6 +15,7 @@ import {
   heroCombatPieces,
   heroCombatPage,
   heroCombatOrder,
+  shieldShift,
   heroSheetUrl,
   resolveAppearance,
   type HeroAppearance as PlayerHeroAppearance,
@@ -150,6 +151,7 @@ export interface HeroLayer {
   sheet: string;
   /** 0 at the back. */
   depth: number;
+  shift?: number;
 }
 
 /**
@@ -170,7 +172,12 @@ export function heroLayers(appearance: HeroAppearance, facing: Direction): HeroL
       {
         slot,
         sheet: heroSheetUrl(appearance.stance, slot, piece),
-        depth: heroCombatOrder(appearance.stance, facing).indexOf(slot),
+        depth: heroCombatOrder(appearance.stance, facing, appearance.shield).indexOf(
+          slot,
+        ),
+        ...(slot === "shield" && shieldShift(appearance.stance, facing, piece)
+          ? { shift: shieldShift(appearance.stance, facing, piece) }
+          : {}),
       },
     ];
   });

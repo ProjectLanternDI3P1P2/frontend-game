@@ -326,9 +326,11 @@ const heroStyle = computed(() =>
 
 /** The paper doll: one sheet per layer, stacked by depth for the way the hero faces. */
 const heroLayerStyles = computed(() =>
-  heroLayers(props.appearance, props.facing).map(({ slot, sheet, depth }) => ({
+  heroLayers(props.appearance, props.facing).map(({ slot, sheet, depth, shift }) => ({
     key: slot,
-    style: `background-image:url("${sheet}");z-index:${depth}`,
+    style:
+      `background-image:url("${sheet}");z-index:${depth}` +
+      (shift ? `;translate:${(100 * shift) / 64}% 0` : ""),
   })),
 );
 
@@ -345,9 +347,11 @@ const teammateTokens = computed(() =>
       jewels: mate.appearance?.jewels,
       style: spriteStyle(heroSprite(pose, facing), { x: 0, y: 0 }),
       layers: heroLayers(mate.appearance ?? heroAppearanceFromPlayer(null), facing).map(
-        ({ slot, sheet, depth }) => ({
+        ({ slot, sheet, depth, shift }) => ({
           key: slot,
-          style: `background-image:url("${sheet}");z-index:${depth}`,
+          style:
+            `background-image:url("${sheet}");z-index:${depth}` +
+            (shift ? `;translate:${(100 * shift) / 64}% 0` : ""),
         }),
       ),
     };

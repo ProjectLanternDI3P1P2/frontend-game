@@ -42,13 +42,30 @@ export function heroCombatPage(gear?: Pick<HeroGear, "weapon"> | null): HeroComb
   return "pONE2";
 }
 
+type Facing = "south" | "north" | "east" | "west";
+
+/** Align the one-handed shield with the archer's free wrist in source pixels (64px frames). */
+export function shieldShift(
+  page: HeroCombatPage,
+  facing: Facing,
+  piece?: HeroPiece | null,
+) {
+  if (page !== "pBOW2" || !piece?.style.startsWith("sh")) return 0;
+  return { south: 13, north: -13, east: -15, west: 15 }[facing];
+}
+
 /** The bow is behind the body when seen from the side; its quiver is on the back. */
 export function heroCombatOrder(
   page: HeroCombatPage,
-  facing: "south" | "north" | "east" | "west",
+  facing: Facing,
+  offhand?: HeroPiece | null,
 ): readonly HeroSlot[] {
   const body: HeroSlot[] = ["body", "outfit", "hair", "hat"];
   if (page === "pBOW2") {
+    if (shieldShift(page, facing, offhand)) {
+      if (facing === "south" || facing === "west") return [...body, "weapon", "shield"];
+      return ["shield", "weapon", ...body];
+    }
     if (facing === "south") return ["shield", ...body, "weapon"];
     if (facing === "north") return ["weapon", ...body, "shield"];
     return ["shield", "weapon", ...body];
@@ -126,6 +143,8 @@ export function heroSheetPath(
   slot: HeroSlot,
   { style, variant }: HeroPiece,
 ): string {
+  // The archer page has only a quiver. Use the existing shield layer on the same frame grid.
+  if (page === "pBOW2" && slot === "shield" && style.startsWith("sh")) page = "pONE2";
   const colour = String(variant).padStart(2, "0");
   return `${slot}/char_a_${page}_${HERO_LAYER_CODES[slot]}_${style}_v${colour}.webp`;
 }
@@ -318,11 +337,18 @@ export function heroCombatPieces(
     // A cosmetic quiver, not another inventory item or another set of stat bonuses.
     layers.push({
       slot: "shield",
-      piece: { style: "qv01", variant: worn.weapon!.variant },
+      piece:
+        worn.weapon!.style === "bo01" && worn.shield
+          ? worn.shield
+          : { style: "qv01", variant: worn.weapon!.variant },
     });
   } else if (page === "pONE2" && worn.shield) {
     layers.push({ slot: "shield", piece: worn.shield });
   }
-  const order = heroCombatOrder(page, "south");
+  const order = heroCombatOrder(
+    page,
+    "south",
+    layers.find((layer) => layer.slot === "shield")?.piece,
+  );
   return layers.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
 }

@@ -15,7 +15,7 @@ defineProps<{ tones?: readonly JewelTone[]; cropped?: boolean }>();
       v-for="(tone, index) in tones"
       :key="index"
       class="hero-jewels__glint"
-      :style="{ '--glint': `var(--color-rarity-${tone})`, '--index': index }"
+      :style="{ '--glint': tone, '--index': index }"
     />
   </span>
 </template>

@@ -10,6 +10,7 @@ import {
   heroCombatPieces,
   heroCombatPage,
   heroCombatOrder,
+  shieldShift,
   heroSheetUrl,
   type HeroAppearance,
 } from "~/features/player/appearance";
@@ -51,10 +52,13 @@ const canvas = ref<HTMLCanvasElement | null>(null);
 const sheets = computed(() => {
   const gear = heroGear(props.equipment);
   const page = heroCombatPage(gear);
-  const order = heroCombatOrder(page, "east");
+  const order = heroCombatOrder(page, "east", gear?.shield);
   return heroCombatPieces(props.classCode, props.appearance, gear)
     .sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot))
-    .map(({ slot, piece }) => heroSheetUrl(page, slot, piece));
+    .map(({ slot, piece }) => ({
+      url: heroSheetUrl(page, slot, piece),
+      dx: slot === "shield" ? shieldShift(page, "east", piece) : 0,
+    }));
 });
 
 const jewels = computed(() => heroJewels(props.equipment));
@@ -92,7 +96,7 @@ async function play(): Promise<void> {
   if (!context) return;
   let images: HTMLImageElement[];
   try {
-    images = await Promise.all(sheets.value.map(load));
+    images = await Promise.all(sheets.value.map((layer) => load(layer.url)));
   } catch {
     return;
   }
@@ -105,14 +109,14 @@ async function play(): Promise<void> {
     if (current !== generation) return;
     context.imageSmoothingEnabled = false;
     context.clearRect(0, 0, CELL, CELL);
-    for (const image of images) {
+    for (const [layer, image] of images.entries()) {
       context.drawImage(
         image,
         (column + frame) * CELL,
         EAST_ROW * CELL,
         CELL,
         CELL,
-        0,
+        sheets.value[layer]!.dx,
         0,
         CELL,
         CELL,
