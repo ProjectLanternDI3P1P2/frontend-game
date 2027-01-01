@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { equipmentStatBreakdown } from "~/features/reward/inventoryRules";
+import { equippedStats as resolveStats } from "~/features/reward/equipmentStats";
 import type { InventoryItem } from "~/features/reward/types";
 import type { HeroSheet } from "../types";
 import HeroStatValue from "./HeroStatValue.vue";
 
 const props = defineProps<{
-  hero: Pick<HeroSheet, "attack" | "speed">;
+  hero: Partial<HeroSheet>;
   equipped?: readonly InventoryItem[];
   weaponBaseDamage?: number;
 }>();
@@ -15,17 +15,7 @@ const equippedStats = computed(() => {
   const { hero, equipped, weaponBaseDamage } = props;
   if (!equipped || equipped.some((item) => item.stats == null)) return;
 
-  return {
-    attack:
-      hero.attack === undefined || weaponBaseDamage === undefined
-        ? undefined
-        : equipmentStatBreakdown(hero.attack, "ATTACK", equipped, weaponBaseDamage),
-    defense: equipmentStatBreakdown(0, "DEFENSE", equipped),
-    speed:
-      hero.speed === undefined
-        ? undefined
-        : equipmentStatBreakdown(hero.speed, "SPEED", equipped),
-  };
+  return resolveStats(hero, equipped, weaponBaseDamage);
 });
 </script>
 
@@ -43,6 +33,24 @@ const equippedStats = computed(() => {
       <dt>{{ equippedStats ? "Speed" : "Base speed" }}</dt>
       <dd><HeroStatValue :stat="equippedStats?.speed" :fallback="hero.speed" /></dd>
     </div>
+    <template v-if="hero.attributePower && equippedStats">
+      <div v-if="hero.classCode !== 'warrior'">
+        <dt>Spell power</dt>
+        <dd>{{ equippedStats.spell }}</dd>
+      </div>
+      <div title="Critical chance · Damage on a critical hit">
+        <dt>Critical</dt>
+        <dd>{{ equippedStats.crit }}% · {{ equippedStats.critDamage }}%</dd>
+      </div>
+      <div v-if="equippedStats.block" title="Block chance · Damage reduction on block">
+        <dt>Block</dt>
+        <dd>{{ equippedStats.block }}% · {{ equippedStats.blockPower }}%</dd>
+      </div>
+      <div v-if="equippedStats.initiative">
+        <dt>Initiative</dt>
+        <dd>+{{ equippedStats.initiative }}</dd>
+      </div>
+    </template>
     <slot />
   </dl>
 </template>

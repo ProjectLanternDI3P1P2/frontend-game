@@ -128,6 +128,9 @@ export interface HeroSheet {
   dungeonLevel?: number;
   createdAt: string;
   attributes: HeroAttributes;
+  pointBudget?: number;
+  allocated?: HeroAttributes;
+  attributePower?: HeroAttributes;
   maximumHealth: number;
   /** Grow with the level, like the health; absent on older Player versions. */
   maximumMana?: number;
@@ -143,7 +146,14 @@ export interface LobbyHeroSheet {
   equipment:
     | Pick<
         InventoryItem,
-        "id" | "type" | "name" | "rarity" | "equippedSlots" | "stats" | "visualKey"
+        | "id"
+        | "type"
+        | "name"
+        | "rarity"
+        | "equippedSlots"
+        | "stats"
+        | "visualKey"
+        | "scaling"
       >[]
     | null;
 }

@@ -31,7 +31,7 @@ import ItemSlot from "./ItemSlot.vue";
 const props = defineProps<{
   heroId: string;
   /** Who wears the equipment; drawn with the default look while it is unknown. */
-  hero?: Pick<HeroSheet, "name" | "classCode" | "appearance"> | null;
+  hero?: (Partial<HeroSheet> & Pick<HeroSheet, "name" | "classCode">) | null;
   /** Given during a run only: potions can be drunk, and nothing leads out of the page. */
   drink?: DrinkPotion;
   /** Potions of the run whose last drink has no known outcome. */
@@ -188,7 +188,8 @@ function selectedTile() {
 
 function closeItemDetails() {
   const tile =
-    selectedTile() ?? bagsPane.value?.querySelector<HTMLButtonElement>("button:not([disabled])");
+    selectedTile() ??
+    bagsPane.value?.querySelector<HTMLButtonElement>("button:not([disabled])");
   dismiss();
   tile?.focus({ preventScroll: true });
 }
@@ -549,6 +550,7 @@ function quickDrink(item: InventoryItem) {
         <InventoryItemDetail
           :key="picked.id"
           :item="picked"
+          :hero="hero"
           :is-consumable="isConsumable(picked)"
           :all-items="allItems"
           :jewelry-slots="jewelrySlots"

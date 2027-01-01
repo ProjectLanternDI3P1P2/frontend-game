@@ -46,7 +46,17 @@ export interface InventorySlot {
   name: string;
 }
 
+export interface WeaponScaling {
+  strength: number;
+  agility: number;
+  intelligence: number;
+  magical: boolean;
+}
+
 export interface InventoryItem {
+  baseDamage?: number;
+  scaling?: WeaponScaling | null;
+  twoHanded?: boolean;
   id: string;
   visualKey?: string | null;
   type: string;

@@ -38,7 +38,7 @@ watch(
 <template>
   <HeroInventoryView
     :hero-id="hero.id"
-    :hero="hero"
+    :hero="sheet ?? hero"
     @busy-change="emit('busyChange', $event)"
     @equipment-read="emit('equipmentRead', $event)"
     @equipment-changed="emit('equipmentChanged')"

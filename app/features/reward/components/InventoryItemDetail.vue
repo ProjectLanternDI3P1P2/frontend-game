@@ -15,6 +15,8 @@ import {
   statLabel,
   worksOutOfFight,
 } from "../inventoryRules";
+import type { HeroSheet } from "~/features/player/types";
+import { scalingLabel, compareGear } from "../equipmentStats";
 import { itemIcon } from "../itemLooks";
 import EquipmentBonusChanges from "./EquipmentBonusChanges.vue";
 import ItemIcon from "./ItemIcon.vue";
@@ -26,6 +28,7 @@ import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
 
 const props = defineProps<{
   item: InventoryItem;
+  hero?: Partial<HeroSheet> | null;
   isConsumable: boolean;
   /** Every item of the hero, to propose a free slot first. */
   allItems: readonly InventoryItem[];
@@ -119,7 +122,16 @@ const comparisons = computed(() => {
     const comparison = equipmentComparison(props.item, id, props.allItems);
     if (!comparison) return [];
     const label = comparison.slots.map(({ name }) => slotLabel(name)).join(" + ");
-    return [{ ...comparison, label }];
+    const changes = props.hero
+      ? compareGear(
+          props.hero,
+          props.allItems.filter((x) => x.isEquipped),
+          props.item,
+          comparison.replaced,
+          comparison.slots,
+        )
+      : [];
+    return [{ ...comparison, label, changes }];
   });
 });
 const singleComparison = computed(() =>
@@ -187,6 +199,11 @@ function onConfirmRemoval() {
             <template v-if="isConsumable"> ×{{ item.quantity }}</template>
           </span>
         </div>
+        <p v-if="item.scaling" class="inventory-item__meta inventory-item__scaling">
+          {{ item.twoHanded ? "Two hands" : "One hand" }} · {{ item.baseDamage }}
+          {{ item.scaling.magical ? "magic" : "physical" }} damage<br />
+          {{ scalingLabel(item.scaling) }}
+        </p>
         <span v-if="showsLevel" class="inventory-item__meta inventory-item__requirement"
           >Level {{ item.levelRequired }} required</span
         >
@@ -368,6 +385,11 @@ function onConfirmRemoval() {
             <p class="inventory-item__meta">
               <span class="inventory-item__rarity">{{ current.rarity }}</span>
             </p>
+            <p v-if="current.scaling" class="inventory-item__meta">
+              {{ current.baseDamage }}
+              {{ current.scaling.magical ? "magic" : "physical" }} damage ·
+              {{ scalingLabel(current.scaling) }}
+            </p>
             <ul
               v-if="current.stats?.length"
               class="inventory-item-reference__stats"
@@ -386,6 +408,20 @@ function onConfirmRemoval() {
         >
           {{ picksJewelrySlot ? "Empty slot" : `${slotLabel(slot.name)} is empty.` }}
         </p>
+        <ul
+          v-if="comparison.changes.length"
+          class="inventory-item-reference__stats"
+          aria-label="After equipping"
+        >
+          <li
+            v-for="delta in comparison.changes"
+            :key="delta.name"
+            :class="delta.to > delta.from ? 'gain' : 'loss'"
+          >
+            {{ delta.name }} {{ delta.from }}{{ delta.unit }} → {{ delta.to
+            }}{{ delta.unit }}
+          </li>
+        </ul>
         <EquipmentBonusChanges
           v-if="picksJewelrySlot && comparison.differences"
           :changes="comparison.differences"
@@ -396,6 +432,12 @@ function onConfirmRemoval() {
 </template>
 
 <style scoped lang="scss">
+.gain {
+  color: var(--color-success);
+}
+.loss {
+  color: var(--color-danger);
+}
 .inventory-item-detail {
   display: contents;
 }
@@ -490,6 +532,7 @@ function onConfirmRemoval() {
     order: -4;
   }
 
+  &--card &__scaling,
   &--card &__stats--modifiers {
     order: -3;
   }

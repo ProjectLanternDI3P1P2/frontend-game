@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useId } from "vue";
+import { maximums } from "~/features/reward/equipmentStats";
+import { computed, useId } from "vue";
 import HeroCombatStats from "~/features/player/components/HeroCombatStats.vue";
 import HeroVitalGauges from "~/features/player/components/HeroVitalGauges.vue";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
@@ -9,7 +10,7 @@ import UiIconButton, { IconButtonSize } from "~/shared/ui/UiIconButton.vue";
 import type { HeroGaugeLevels } from "../inventoryRules";
 import type { InventoryItem } from "../types";
 
-defineProps<{
+const props = defineProps<{
   hero: Pick<
     HeroSheet,
     "level" | "dungeonLevel" | "maximumHealth" | "maximumMana" | "attack" | "speed"
@@ -24,6 +25,7 @@ defineProps<{
 }>();
 const emit = defineEmits<{ "update:expanded": [expanded: boolean] }>();
 const detailsId = useId();
+const limits = computed(() => maximums(props.hero, props.equipped));
 </script>
 
 <template>
@@ -68,8 +70,8 @@ const detailsId = useId();
     </HeroXpBar>
     <div :id="detailsId" class="hero-inventory-stats__details">
       <HeroVitalGauges
-        :maximum-health="hero.maximumHealth"
-        :maximum-mana="hero.maximumMana"
+        :maximum-health="limits?.maxHp ?? hero.maximumHealth"
+        :maximum-mana="limits?.maxMana"
         :current-hp="gauges?.hp"
         :current-mana="gauges?.mana"
       />

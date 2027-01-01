@@ -144,11 +144,13 @@ export function equipmentComparison(
   if (!selected || allItems.some((other) => other.isEquipped && !other.equippedSlots))
     return;
 
-  const slots = ["TWO_HANDED_SWORD", "BOW", "SPEAR", "HALBERD"].includes(
-    item.type.trim().toUpperCase(),
-  )
-    ? compatible
-    : [selected];
+  const twoHanded =
+    item.twoHanded ??
+    (item.visualKey !== "shortbow" &&
+      ["TWO_HANDED_SWORD", "BOW", "SPEAR", "HALBERD"].includes(
+        item.type.trim().toUpperCase(),
+      ));
+  const slots = twoHanded ? compatible : [selected];
   const targets = new Set(slots.map(({ id }) => id));
   const replaced = allItems.filter(
     (other) =>
@@ -273,6 +275,17 @@ const STAT_LABELS: Record<string, string> = {
   MAX_HP: "HP",
   MAX_MANA: "Mana",
   SPEED: "Speed",
+  MAGIC_POWER: "Spell power",
+  CRIT_CHANCE: "Critical chance",
+  CRIT_DAMAGE: "Critical damage",
+  HP_REGEN: "HP per turn",
+  MANA_REGEN: "Mana per turn",
+  EXECUTION: "Damage vs. ≤30% HP",
+  BLOCK_POWER: "Damage blocked",
+  DODGE: "Dodge",
+  LIFE_STEAL: "Life steal",
+  MANA_COST_REDUCTION: "Mana cost reduction",
+  PENETRATION: "Armor penetration",
 };
 
 interface EquipmentStatBonus {
@@ -297,7 +310,7 @@ function weaponDamageSource(equipped: readonly InventoryItem[]): string {
 /** Same calculation as Combat's EffectiveStatsCalculator, before temporary effects. */
 export function equipmentStatBreakdown(
   base: number,
-  code: "ATTACK" | "DEFENSE" | "SPEED",
+  code: string,
   equipped: readonly InventoryItem[],
   weaponBaseDamage = 0,
 ): EquipmentStatBreakdown {
@@ -333,13 +346,30 @@ export function equipmentStatBreakdown(
   return { total: Math.min(2_147_483_647, Math.round(value)), base, flat, percent };
 }
 
+const POINT_STATS = new Set([
+  "CRIT_CHANCE",
+  "CRIT_DAMAGE",
+  "LIFE_STEAL",
+  "ACCURACY",
+  "EXECUTION",
+  "BLOCK_CHANCE",
+  "BLOCK_POWER",
+  "DODGE",
+  "THORNS",
+  "MANA_COST_REDUCTION",
+  "HEALING_POWER",
+  "HEALING_RECEIVED",
+  "STATUS_RESISTANCE",
+  "EFFECT_DURATION",
+]);
+
 /** "Attack +6", "Speed −1", "Defense +10%". Unknown stats keep a readable code. */
 export function statLabel(stat: InventoryItemStat): string {
   const name =
     STAT_LABELS[stat.stat] ??
     stat.stat.charAt(0) + stat.stat.slice(1).toLowerCase().replaceAll("_", " ");
   const sign = stat.value < 0 ? "−" : "+";
-  const unit = stat.type === "PERCENT" ? "%" : "";
+  const unit = stat.type === "PERCENT" || POINT_STATS.has(stat.stat) ? "%" : "";
   return `${name} ${sign}${Math.abs(stat.value)}${unit}`;
 }
 
