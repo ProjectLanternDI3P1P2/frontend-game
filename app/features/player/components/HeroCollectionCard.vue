@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { maximums } from "~/features/reward/equipmentStats";
 import type { HeroSummary } from "../types";
 import DungeonHall from "~/components/DungeonHall.vue";
 import EquippedHero from "~/features/reward/components/EquippedHero.vue";
@@ -64,7 +65,7 @@ const createdAt = computed(() => {
       {{ hero.classCode }} <NewGamePlusBadge :dungeon-level="hero.dungeonLevel" />
     </span>
     <span class="hero-collection-card__details">
-      Level {{ hero.level }}, {{ hero.maximumHealth }} HP
+      Level {{ hero.level }}, {{ maximums(hero, equipped).maxHp }} HP
     </span>
     <span class="hero-collection-card__created">{{
       createdAt ? `Created ${createdAt}` : "Created —"

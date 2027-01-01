@@ -5,6 +5,7 @@ import type {
   DeleteHeroResponse,
   HeroClassOption,
   HeroSheet,
+  HeroAttributes,
   HeroSummary,
   LobbyHeroSheet,
 } from "../types";
@@ -51,6 +52,14 @@ export function createPlayerApi(client: GatewayClient) {
       return client.post<CreateHeroResponse>(heroesPath(), request, {
         idempotent: true,
       });
+    },
+
+    allocateAttributes(heroId: string, allocation: HeroAttributes) {
+      return client.put<undefined>(
+        `${heroesPath()}/${encodeURIComponent(heroId)}/attributes`,
+        allocation,
+        { idempotent: true },
+      );
     },
 
     selectHero(_playerId: string, heroId: string): Promise<undefined> {

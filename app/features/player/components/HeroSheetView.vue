@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { statLabel } from "~/features/reward/inventoryRules";
+import { secondaryBonuses, maximums } from "~/features/reward/equipmentStats";
+import AttributeEditor from "./AttributeEditor.vue";
 import { watch } from "vue";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
 import UiIconButton from "~/shared/ui/UiIconButton.vue";
@@ -45,6 +48,11 @@ const hero = ref<HeroSheet | null>(null);
 const { heroes, load: loadHeroes, refresh: refreshHeroes } = useHeroes();
 const heroCount = computed(() => heroes.value.length);
 const equipped = ref<InventoryItem[]>();
+const bonuses = computed(() =>
+  hero.value?.attributePower && equipped.value
+    ? secondaryBonuses(hero.value, equipped.value)
+    : [],
+);
 const weaponBaseDamage = ref<number>();
 const heroClass = ref<HeroClassOption | null>(null);
 const loading = ref(true);
@@ -144,6 +152,11 @@ async function onRenamed(name: string) {
   error.value = "";
   if (hero.value) hero.value.name = name;
   success("Your hero is now called " + name + ".", { title: "Hero renamed" });
+  await reloadSheet();
+}
+
+async function reloadSheet() {
+  error.value = "";
   try {
     await refreshHero(refreshHeroes);
   } catch (cause) {
@@ -175,6 +188,9 @@ const {
 } = deletion;
 
 onMounted(load);
+const limits = computed(() =>
+  hero.value ? maximums(hero.value, equipped.value) : undefined,
+);
 </script>
 
 <template>
@@ -232,8 +248,8 @@ onMounted(load);
             </template>
           </HeroXpBar>
           <HeroVitalGauges
-            :maximum-health="hero.maximumHealth"
-            :maximum-mana="hero.maximumMana"
+            :maximum-health="limits?.maxHp ?? hero.maximumHealth"
+            :maximum-mana="limits?.maxMana"
           />
           <HeroCombatStats
             class="hero-detail__stats"
@@ -284,6 +300,24 @@ onMounted(load);
                 <dd>{{ hero.attributes[name] }}</dd>
               </div>
             </dl>
+            <AttributeEditor
+              v-if="canEdit && hero.allocated && hero.pointBudget"
+              :key="hero.id"
+              :hero-id="hero.id"
+              :attributes="hero.attributes"
+              :budget="hero.pointBudget"
+              :allocated="hero.allocated"
+              :locked="!!activeSession && activeSession.state !== 'Lobby'"
+              @saved="reloadSheet"
+            />
+            <details v-if="bonuses.length" class="hero-detail__bonuses">
+              <summary>Secondary stats</summary>
+              <ul>
+                <li v-for="bonus of bonuses" :key="bonus.stat">
+                  {{ statLabel(bonus) }}
+                </li>
+              </ul>
+            </details>
           </section>
 
           <section class="hero-detail__panel">
@@ -415,6 +449,21 @@ onMounted(load);
   }
 
   // One colour per attribute, the one of its icon.
+  &__bonuses {
+    width: 100%;
+    summary {
+      cursor: pointer;
+      color: var(--color-text-highlight);
+    }
+    ul {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      gap: var(--space-2);
+      padding: var(--space-3) 0;
+      list-style: none;
+    }
+  }
+
   &__attributes {
     display: grid;
     width: 100%;
