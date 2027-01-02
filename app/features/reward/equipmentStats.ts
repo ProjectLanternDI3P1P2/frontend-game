@@ -72,6 +72,32 @@ export function equippedStats(
           items,
           raw,
         );
+  if (attack && !scale?.magical) {
+    // Combat applies duplicate modifiers but activates each catalogue power only once.
+    const active = new Set<string>();
+    for (const { power: passive } of items) {
+      if (!passive) continue;
+      if (passive.catalogueCode) {
+        if (active.has(passive.catalogueCode)) continue;
+        active.add(passive.catalogueCode);
+      }
+      const bonus =
+        passive.operation === "DefenseToAttack"
+          ? Math.min(12, Math.floor((stat("DEFENSE") * passive.amount) / 100))
+          : passive.operation === "EnduranceToAttack"
+            ? Math.min(
+                10,
+                Math.floor(
+                  (stat("ENDURANCE", power?.endurance) * passive.amount) / 100,
+                ),
+              )
+            : 0;
+      if (bonus) {
+        attack.total += bonus;
+        attack.flat.push({ source: passive.name, value: bonus });
+      }
+    }
+  }
   const block = Math.min(65, stat("BLOCK_CHANCE"));
   return {
     attack,

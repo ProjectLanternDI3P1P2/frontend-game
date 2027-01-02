@@ -154,6 +154,7 @@ export interface LobbyHeroSheet {
         | "stats"
         | "visualKey"
         | "scaling"
+        | "power"
       >[]
     | null;
 }

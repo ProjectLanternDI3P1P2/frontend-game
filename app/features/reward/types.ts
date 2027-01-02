@@ -55,6 +55,13 @@ export interface WeaponScaling {
 
 export interface InventoryItem {
   baseDamage?: number;
+  power?: {
+    catalogueCode?: string;
+    name: string;
+    description: string;
+    operation: string;
+    amount: number;
+  } | null;
   scaling?: WeaponScaling | null;
   twoHanded?: boolean;
   id: string;

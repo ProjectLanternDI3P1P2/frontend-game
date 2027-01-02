@@ -35,6 +35,8 @@ const label = computed(() => {
     isEquipped && "equipped",
     isReserved && "reserved",
     blocked.value,
+    props.item.power?.name,
+    props.item.power?.description,
     props.readOnly && props.item.stats?.map(statLabel).join(", "),
   ]
     .filter(Boolean)

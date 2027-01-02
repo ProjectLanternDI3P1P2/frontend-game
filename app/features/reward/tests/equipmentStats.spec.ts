@@ -34,6 +34,34 @@ function flat(stat: string, value: number) {
 }
 
 describe("equipped combat stats", () => {
+  it("accounts for capped physical passives in the preview without buffing spells", () => {
+    const spear = gear({
+      stats: [flat("DEFENSE", 60)],
+      power: {
+        name: "Oath",
+        description: "",
+        operation: "DefenseToAttack",
+        amount: 25,
+      },
+    });
+    const armor = gear({
+      id: "a",
+      equippedSlots: [],
+      power: {
+        name: "Titan",
+        description: "",
+        operation: "EnduranceToAttack",
+        amount: 25,
+      },
+    });
+    const stats = equippedStats(hero, [spear, armor]);
+    expect(stats.attack?.total).toBe(21 + 12 + 3);
+    expect(stats.spell).toBe(20);
+    const bow = gear({
+      scaling: { magical: true, intelligence: 100, strength: 0, agility: 0 },
+    });
+    expect(equippedStats(hero, [bow, armor]).attack?.total).toBe(30);
+  });
   it("uses the attack type once and keeps sword damage out of spells", () => {
     const sword = gear();
     expect(scalingLabel(sword.scaling!)).toBe("Strength A · Agility D");
@@ -109,5 +137,22 @@ describe("equipped combat stats", () => {
         ),
       ).toBe(twoHanded);
     }
+  });
+
+  it("counts duplicate item stats twice but a shared passive only once", () => {
+    const first = gear({
+      stats: [flat("DEFENSE", 8)],
+      power: {
+        name: "Oath",
+        description: "",
+        catalogueCode: "oath",
+        operation: "DefenseToAttack",
+        amount: 25,
+      },
+    });
+    const second = { ...first, id: "other", equippedSlots: [] };
+    const stats = equippedStats(hero, [first, second]);
+    expect(stats.defense.total).toBe(16);
+    expect(stats.attack?.total).toBe(21 + 4);
   });
 });
