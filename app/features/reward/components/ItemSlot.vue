@@ -35,6 +35,7 @@ const label = computed(() => {
     isEquipped && "equipped",
     isReserved && "reserved",
     blocked.value,
+    props.item.equipmentSet?.name,
     props.item.power?.name,
     props.item.power?.description,
     props.readOnly && props.item.stats?.map(statLabel).join(", "),
@@ -67,6 +68,13 @@ const label = computed(() => {
     @dblclick="!readOnly && $emit('act')"
   >
     <ItemIcon class="item-slot__icon" :icon="itemIcon(item)" :scale="3" />
+    <span
+      v-if="item.equipmentSet"
+      class="item-slot__set"
+      :title="item.equipmentSet.name"
+      aria-hidden="true"
+      >S</span
+    >
     <!-- 0 shows too: an empty flask stays in the bag until the next entry. -->
     <span v-if="maxQuantity" class="item-slot__quantity"
       >{{ item.quantity }}/{{ maxQuantity }}</span
@@ -89,6 +97,16 @@ const label = computed(() => {
 // A hollow in the stone: dark above and on the left, lit below and on the right.
 .item-slot {
   --slot-tint: transparent;
+  &__set {
+    position: absolute;
+    inset: var(--pixel) auto auto var(--pixel);
+    color: var(--color-success);
+    background: var(--color-surface-sunken);
+    font-family: var(--font-family-display);
+    line-height: 1;
+    font-size: 0.75rem;
+    padding: 0.1rem;
+  }
 
   container: item-slot / inline-size;
   position: relative;

@@ -44,6 +44,64 @@ const button = (wrapper: ReturnType<typeof mountRow>, label: string) =>
   wrapper.findAll("button").find((candidate) => candidate.text() === label);
 
 describe("InventoryItemDetail", () => {
+  it("separates set tiers from item bonuses and previews switching sets", () => {
+    const pieces = (code: string) =>
+      ["blade", "coat", "ring", "eye"].map((part) => ({
+        code: code + part,
+        name: part,
+      }));
+    const blood = {
+      code: "blood",
+      name: "Bloodbound",
+      pieces: pieces("blood"),
+      bonuses: [{ stat: "LIFE_STEAL", type: "FLAT", value: 4 }],
+      power: { name: "Crimson harvest", description: "On a kill" },
+    };
+    const hawk = {
+      code: "hawk",
+      name: "Hawkeye",
+      pieces: pieces("hawk"),
+      bonuses: [{ stat: "CRIT_CHANCE", type: "FLAT", value: 5 }],
+      power: { name: "Perfect mark", description: "Every third critical hit" },
+    };
+    const item = {
+      ...sword,
+      stats: [],
+      catalogueCode: "hawkblade",
+      equipmentSet: hawk,
+    };
+    function worn(code: string, set: typeof blood) {
+      return {
+        ...item,
+        id: code,
+        isEquipped: true,
+        catalogueCode: code,
+        equipmentSet: set,
+        equippedSlots: code === "bloodblade" ? sword.compatibleSlots : [],
+      };
+    }
+    const wrapper = mountRow(item, {
+      allItems: [
+        item,
+        worn("bloodblade", blood),
+        worn("bloodcoat", blood),
+        worn("bloodring", blood),
+        worn("hawkeye", hawk),
+      ],
+    });
+    const card = wrapper.get(".inventory-item--card");
+    expect(card.text()).toContain("Owned");
+    expect(card.text()).toContain("Equipped");
+    expect(card.text()).toContain("Missing");
+    expect(card.text()).toContain("Locked");
+    expect(card.get(".equipment-bonus-changes").text()).toContain("No change");
+    const reference = wrapper.get(".inventory-item-reference").text();
+    expect(reference).toContain("Bloodbound 3 → 2");
+    expect(reference).toContain("Lose Crimson harvest");
+    expect(reference).toContain("Hawkeye 1 → 2");
+    expect(reference).toContain("Gain Critical chance +5%");
+  });
+
   it("shows the item identity and rarity", () => {
     const wrapper = mountRow(sword);
     expect(wrapper.text()).toContain("Iron Sword");

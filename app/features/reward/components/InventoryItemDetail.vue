@@ -12,9 +12,12 @@ import {
   equipmentComparison,
   rarityTone,
   slotLabel,
+  statLabel,
   worksOutOfFight,
 } from "../inventoryRules";
 import type { HeroSheet } from "~/features/player/types";
+import EquipmentSetDetails from "./EquipmentSetDetails.vue";
+import { compareSets, previewEquipment } from "../equipmentSets";
 import { compareGear } from "../equipmentStats";
 import { itemIcon } from "../itemLooks";
 import EquipmentProperties from "./EquipmentProperties.vue";
@@ -126,12 +129,13 @@ watch(descriptionOpen, (open, _, onCleanup) => {
 const disabled = computed(() => props.busy || props.locked);
 
 const picksJewelrySlot = computed(() => Boolean(props.jewelrySlots?.length));
+const worn = computed(() => props.allItems.filter((other) => other.isEquipped));
 const comparisons = computed(() => {
   if (!has(InventoryAction.EQUIP)) return [];
   const slotIds = props.jewelrySlots?.length
     ? props.jewelrySlots.map(({ id }) => id)
     : [selectedSlotId.value];
-  const equipped = props.allItems.filter((other) => other.isEquipped);
+  const equipped = worn.value;
   return slotIds.flatMap((id) => {
     const comparison = equipmentComparison(props.item, id, props.allItems);
     if (!comparison) return [];
@@ -148,7 +152,11 @@ const comparisons = computed(() => {
             comparison.slots,
           )
         : [];
-    return [{ ...comparison, label, changes }];
+    const sets = compareSets(
+      equipped,
+      previewEquipment(equipped, props.item, comparison.replaced, comparison.slots),
+    );
+    return [{ ...comparison, label, changes, sets }];
   });
 });
 const singleComparison = computed(() =>
@@ -221,6 +229,12 @@ function onConfirmRemoval() {
           </span>
         </div>
         <EquipmentProperties :item="item" :duplicate-passive="duplicatePassive" />
+        <EquipmentSetDetails
+          v-if="item.equipmentSet"
+          :set="item.equipmentSet"
+          :equipped="worn"
+          :inventory="allItems"
+        />
         <EquipmentBonusChanges
           v-if="singleComparison?.differences"
           class="inventory-item__comparison"
@@ -395,6 +409,12 @@ function onConfirmRemoval() {
             </p>
           </div>
           <EquipmentProperties :item="current" />
+          <EquipmentSetDetails
+            v-if="current.equipmentSet"
+            :set="current.equipmentSet"
+            :equipped="worn"
+            :inventory="allItems"
+          />
         </div>
         <p
           v-for="slot in comparison.emptySlots"
@@ -407,6 +427,21 @@ function onConfirmRemoval() {
           v-if="picksJewelrySlot && comparison.differences"
           :changes="comparison.differences"
         />
+        <div v-if="comparison.sets.length" class="inventory-item-reference__changes">
+          <h4>Set changes</h4>
+          <div v-for="delta in comparison.sets" :key="delta.set.code">
+            <strong>{{ delta.set.name }} {{ delta.from }} → {{ delta.to }}</strong>
+            <div :class="delta.to > delta.from ? 'gain' : 'loss'">
+              <p v-if="delta.stats">
+                {{ delta.to >= 2 ? "Gain" : "Lose" }}
+                {{ delta.set.bonuses.map(statLabel).join(", ") }}
+              </p>
+              <p v-if="delta.power">
+                {{ delta.to >= 3 ? "Gain" : "Lose" }} {{ delta.set.power.name }}
+              </p>
+            </div>
+          </div>
+        </div>
         <div v-if="comparison.changes.length" class="inventory-item-reference__changes">
           <h4>Hero stats after equipping</h4>
           <ul aria-label="After equipping">
