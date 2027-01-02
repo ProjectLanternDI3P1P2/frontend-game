@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { maximums, secondaryBonuses } from "~/features/reward/equipmentStats";
-import { computed, ref, useId } from "vue";
+import { equippedSets } from "../equipmentSets";
+import EquipmentSetDetails from "./EquipmentSetDetails.vue";
+import { computed, ref, useId, watch } from "vue";
 import HeroCombatStats from "~/features/player/components/HeroCombatStats.vue";
 import HeroSecondaryStats from "~/features/player/components/HeroSecondaryStats.vue";
 import UiTabs from "~/shared/ui/UiTabs.vue";
@@ -28,6 +30,7 @@ const props = defineProps<{
   xpStatus?: "loading" | "unavailable";
   gauges?: HeroGaugeLevels | null;
   equipped?: readonly InventoryItem[];
+  inventory?: readonly InventoryItem[];
   weaponBaseDamage?: number;
   framed?: boolean;
   mobileCollapsible?: boolean;
@@ -35,11 +38,16 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ "update:expanded": [expanded: boolean]; retryXp: [] }>();
 const detailsId = useId();
-const tabs = [
+const sets = computed(() => Array.from(equippedSets(props.equipped ?? []).values()));
+const tabs = computed(() => [
   { id: "combat", label: "Combat stats" },
   { id: "secondary", label: "Secondary stats" },
-];
+  ...(sets.value.length ? [{ id: "sets", label: "Sets" }] : []),
+]);
 const activeTab = ref("combat");
+watch(sets, (available) => {
+  if (!available.length && activeTab.value === "sets") activeTab.value = "combat";
+});
 const bonuses = computed(() =>
   props.hero.attributePower && props.equipped?.every((item) => item.stats != null)
     ? secondaryBonuses(props.hero, props.equipped)
@@ -115,7 +123,16 @@ const limits = computed(() => maximums(props.hero, props.equipped));
         :tabs="tabs"
         class="hero-inventory-stats__combat"
       >
-        <HeroSecondaryStats v-if="activeTab === 'secondary'" :bonuses="bonuses" />
+        <div v-if="activeTab === 'sets'" class="hero-inventory-stats__sets">
+          <EquipmentSetDetails
+            v-for="{ set } in sets"
+            :key="set.code"
+            :set="set"
+            :equipped="equipped ?? []"
+            :inventory="inventory"
+          />
+        </div>
+        <HeroSecondaryStats v-else-if="activeTab === 'secondary'" :bonuses="bonuses" />
         <HeroCombatStats v-else v-bind="combatProps"><slot /></HeroCombatStats>
       </UiTabs>
       <HeroCombatStats v-else class="hero-inventory-stats__combat" v-bind="combatProps"
@@ -154,6 +171,19 @@ const limits = computed(() => maximums(props.hero, props.equipped));
     }
   }
 
+  &__sets {
+    max-block-size: min(14rem, 27dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    :deep(.equipment-set) {
+      row-gap: var(--pixel);
+    }
+    > :first-child {
+      border-top: 0;
+      padding-top: 0;
+    }
+  }
+
   &__combat {
     min-inline-size: 0;
     font-size: var(--font-size-sm);
@@ -164,7 +194,8 @@ const limits = computed(() => maximums(props.hero, props.equipped));
     }
 
     :deep(.ui-tabs__tab) {
-      flex: 1;
+      flex: 1 1 auto;
+      white-space: normal;
       padding: var(--space-2) var(--space-1);
       font-family: var(--font-family-body);
       &[aria-selected="true"] {
@@ -174,6 +205,10 @@ const limits = computed(() => maximums(props.hero, props.equipped));
 
     :deep(.ui-tabs__panel) {
       padding-block: var(--space-2) var(--pixel);
+    }
+
+    :deep(.ui-tabs__panel:has(.hero-inventory-stats__sets)) {
+      padding-block-start: var(--space-1);
     }
   }
 

@@ -9,12 +9,14 @@ import { ButtonSize, ButtonVariant } from "~/shared/ui/ui.types";
 
 const props = defineProps<{ heroId?: string; providedEquipment?: InventoryItem[] }>();
 const emit = defineEmits<{
-  equipped: [items: InventoryItem[] | undefined, weaponBaseDamage: number | undefined];
+  equipped: [
+    items: InventoryItem[] | undefined,
+    weaponBaseDamage: number | undefined,
+    inventory: InventoryItem[] | undefined,
+  ];
 }>();
-const { equipped, weaponBaseDamage, status, errorMessage, retry } = useHeroInventory(
-  () => props.heroId ?? "",
-  { immediate: Boolean(props.heroId) },
-);
+const { inventory, equipped, weaponBaseDamage, status, errorMessage, retry } =
+  useHeroInventory(() => props.heroId ?? "", { immediate: Boolean(props.heroId) });
 const slots = computed(() => {
   const items = (props.heroId ? equipped.value : props.providedEquipment) ?? [];
   const known = equipmentSlots(items);
@@ -27,7 +29,7 @@ const slots = computed(() => {
   ];
 });
 watch([equipped, weaponBaseDamage], ([items, damage]) => {
-  emit("equipped", items, damage);
+  emit("equipped", items, damage, inventory.value?.items);
 });
 </script>
 

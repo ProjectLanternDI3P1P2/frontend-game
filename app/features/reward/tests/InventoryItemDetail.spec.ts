@@ -1,4 +1,5 @@
 import { mount } from "@vue/test-utils";
+import HeroInventoryStats from "../components/HeroInventoryStats.vue";
 import { describe, expect, it } from "vitest";
 import InventoryItemDetail from "../components/InventoryItemDetail.vue";
 import type { InventoryItem } from "../types";
@@ -100,6 +101,36 @@ describe("InventoryItemDetail", () => {
     expect(reference).toContain("Lose Crimson harvest");
     expect(reference).toContain("Hawkeye 1 → 2");
     expect(reference).toContain("Gain Critical chance +5%");
+  });
+
+  it("only shows Sets for a worn piece, and returns to combat stats when the last one is gone", async () => {
+    const item = {
+      ...sword,
+      catalogueCode: "blade",
+      isEquipped: true,
+      stats: [],
+      equipmentSet: {
+        code: "test",
+        name: "Bastion",
+        pieces: [{ code: "blade", name: "Sword" }],
+        bonuses: [],
+        power: { name: "Guard", description: "Block" },
+      },
+    };
+    const hero = {
+      level: 5,
+      maximumHealth: 110,
+      classCode: "warrior" as const,
+      attributePower: { strength: 15, agility: 8, intelligence: 6, endurance: 12 },
+    };
+    const wrapper = mount(HeroInventoryStats, { props: { hero, equipped: [item] } });
+    const tabs = () => wrapper.findAll('[role="tab"]');
+    expect(tabs()).toHaveLength(3);
+    await tabs()[2]!.trigger("click");
+    expect(wrapper.text()).toContain("Bastion");
+    await wrapper.setProps({ equipped: [] });
+    expect(tabs()).toHaveLength(2);
+    expect(tabs()[0]!.attributes("aria-selected")).toBe("true");
   });
 
   it("shows the item identity and rarity", () => {

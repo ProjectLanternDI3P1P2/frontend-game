@@ -46,6 +46,7 @@ const emit = defineEmits<{
   equipmentRead: [
     items: InventoryItem[] | undefined,
     weaponBaseDamage: number | undefined,
+    inventory: InventoryItem[],
   ];
 }>();
 
@@ -80,8 +81,8 @@ const isEmpty = computed(
 );
 
 const equipped = computed(() => equippedItems.value ?? []);
-watch([equippedItems, weaponBaseDamage], ([items, damage]) => {
-  emit("equipmentRead", items, damage);
+watch([equippedItems, weaponBaseDamage, allItems], ([items, damage, bag]) => {
+  emit("equipmentRead", items, damage, bag);
 });
 watch(
   () =>
@@ -432,6 +433,7 @@ function quickDrink(item: InventoryItem) {
         <slot
           v-if="!statsInBag"
           name="stats"
+          :inventory="allItems"
           :equipped="equippedItems"
           :weapon-base-damage="weaponBaseDamage"
         />
@@ -447,6 +449,7 @@ function quickDrink(item: InventoryItem) {
         <slot
           v-if="statsInBag"
           name="stats"
+          :inventory="allItems"
           :equipped="equippedItems"
           :weapon-base-damage="weaponBaseDamage"
         />

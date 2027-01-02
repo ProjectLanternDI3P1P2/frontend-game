@@ -29,6 +29,7 @@ const emit = defineEmits<{
 const content = ref<HTMLElement | null>(null);
 const heroFooter = ref<HTMLElement | null>(null);
 const wideInventory = ref(false);
+const inventory = ref<InventoryItem[]>();
 const equipped = ref<InventoryItem[]>();
 const weaponBaseDamage = ref<number>();
 useDialogFocus(content);
@@ -36,7 +37,9 @@ useDialogFocus(content);
 function onEquipmentRead(
   items: InventoryItem[] | undefined,
   damage: number | undefined,
+  bag: InventoryItem[],
 ) {
+  inventory.value = bag;
   equipped.value = items;
   if (items) emit("equipmentRead", items);
   weaponBaseDamage.value = damage;
@@ -74,6 +77,7 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
             :progress="progress"
             :gauges="gauges"
             :equipped="equipped"
+            :inventory="inventory"
             :weapon-base-damage="weaponBaseDamage"
             :framed="Boolean(heroFooter)"
           />

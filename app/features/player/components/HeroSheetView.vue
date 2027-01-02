@@ -43,6 +43,7 @@ const hero = ref<HeroSheet | null>(null);
 const { heroes, load: loadHeroes, refresh: refreshHeroes } = useHeroes();
 const heroCount = computed(() => heroes.value.length);
 const equipped = ref<InventoryItem[]>();
+const inventory = ref<InventoryItem[]>();
 const weaponBaseDamage = ref<number>();
 const heroClass = ref<HeroClassOption | null>(null);
 const loading = ref(true);
@@ -55,7 +56,9 @@ const { xp, xpStatus, reload } = useCampHeroProgress(() => props.heroId);
 function onEquipmentRead(
   items: InventoryItem[] | undefined,
   damage: number | undefined,
+  bag: InventoryItem[] | undefined,
 ) {
+  inventory.value = bag;
   equipped.value = items;
   weaponBaseDamage.value = damage;
 }
@@ -227,6 +230,7 @@ onMounted(load);
             />
           </DungeonHall>
           <HeroInventoryStats
+            :inventory="lobbyId ? undefined : inventory"
             :hero="hero"
             :progress="xp"
             :xp-status="xpStatus"

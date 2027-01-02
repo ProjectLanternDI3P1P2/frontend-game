@@ -43,13 +43,14 @@ watch(
     @equipment-changed="emit('equipmentChanged')"
   >
     <template #portrait-scenery><CampScenery view="portrait" /></template>
-    <template #stats="{ equipped, weaponBaseDamage }">
+    <template #stats="{ equipped, weaponBaseDamage, inventory }">
       <HeroInventoryStats
         v-model:expanded="statsExpanded"
         :hero="sheet ?? hero"
         :progress="xp"
         :xp-status="xpStatus"
         :equipped="equipped"
+        :inventory="inventory"
         :weapon-base-damage="weaponBaseDamage"
         framed
         mobile-collapsible
