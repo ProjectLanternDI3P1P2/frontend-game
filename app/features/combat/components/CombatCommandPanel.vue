@@ -156,7 +156,7 @@ const bag = computed(() => {
             :title="power.description"
             :class="{ 'is-spent': power.spent }"
           >
-            {{ power.name }}
+            <span v-if="power.code.startsWith('set-')">Set</span> {{ power.name }}
             <span v-if="power.spent">Spent</span>
             <span v-else-if="power.threshold > 1"
               >{{ power.charges }}/{{ power.threshold }}</span
