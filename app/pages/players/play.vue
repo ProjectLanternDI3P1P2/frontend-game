@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { provide } from "vue";
+import { campProgressKey } from "~/features/player/composables/useHeroProgress";
 import ActiveSessionNotice from "~/features/player/components/ActiveSessionNotice.vue";
 import CampHeroInventory from "~/features/player/components/CampHeroInventory.vue";
 import CampScenery from "~/features/player/components/CampScenery.vue";
@@ -19,6 +21,7 @@ import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
 definePageMeta({ layout: "default", fullBleed: true, alias: ["/", "/home"] });
 useHead({ title: "Camp" });
 
+provide(campProgressKey, new Map());
 const route = useRoute();
 const router = useRouter();
 const codeAction = computed(() => {

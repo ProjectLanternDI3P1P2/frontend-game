@@ -33,18 +33,22 @@ Leaderboard owns the XP: `heroProgressApi.ts` reads
 the client computes neither a level nor a threshold. `useHeroProgress` holds the answer by
 hero id:
 
-- `refresh(heroIds)` reads it once;
+- `refresh(heroIds)` retains known values and retries transient failures or incomplete
+  responses after 1, 2, 4 and 8 seconds. Changing heroes or leaving cancels pending retries.
 - `followCombat(combatId, heroIds)` asks every second until the XP of that fight is credited,
   for 15 seconds at most, then sets `isLate`.
 
 `HeroXpBar` draws one hero, in full or `compact`. In Camp, the sheet shows the Player
 level and its NG+ badge beside the XP from Leaderboard. In the dungeon, `SelectedHeroXp`
 finds the hero selected in the roster and tells the HUD which hero that is (`selected`).
-The dungeon HUD opens its own inventory dialog. An XP request failure hides the bar.
+The dungeon HUD opens its own inventory dialog. Camp keeps the last successful XP
+per hero while the player switches tabs. After the retries, the sheet and inventory
+offer a manual retry without inventing XP for a hero that has no response yet.
 
 ## Hero stats
 
-Player provides the base stats. The class picker shows `startingHealth` and `startingMana`
+The sheet and inventory share the combat and secondary stat tabs, the XP bar and
+the side-by-side health and mana gauges. Player provides the base stats. The class picker shows `startingHealth` and `startingMana`
 (mana only above 0). The Camp sheet applies the equipped items from Reward to attack,
 defense and speed. When Reward cannot provide the active weapon damage, the sheet shows
 base attack. A field an older Player does not send is omitted.

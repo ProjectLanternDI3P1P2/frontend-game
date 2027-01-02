@@ -25,6 +25,7 @@ const props = defineProps<{
     | "attributePower"
   >;
   progress?: HeroProgress;
+  xpStatus?: "loading" | "unavailable";
   gauges?: HeroGaugeLevels | null;
   equipped?: readonly InventoryItem[];
   weaponBaseDamage?: number;
@@ -32,7 +33,7 @@ const props = defineProps<{
   mobileCollapsible?: boolean;
   expanded?: boolean;
 }>();
-const emit = defineEmits<{ "update:expanded": [expanded: boolean] }>();
+const emit = defineEmits<{ "update:expanded": [expanded: boolean]; retryXp: [] }>();
 const detailsId = useId();
 const tabs = [
   { id: "combat", label: "Combat stats" },
@@ -61,7 +62,7 @@ const limits = computed(() => maximums(props.hero, props.equipped));
       'hero-inventory-stats--mobile-collapsed': mobileCollapsible && !expanded,
     }"
   >
-    <HeroXpBar :progress="progress">
+    <HeroXpBar :progress="progress" :pending="xpStatus === 'loading'">
       <template #level>
         <span class="hero-inventory-stats__level">Level {{ hero.level }}</span>
         <NewGamePlusBadge :dungeon-level="hero.dungeonLevel" />
@@ -92,6 +93,14 @@ const limits = computed(() => maximums(props.hero, props.equipped));
         </UiIconButton>
       </template>
     </HeroXpBar>
+    <button
+      v-if="xpStatus === 'unavailable'"
+      type="button"
+      class="hero-inventory-stats__retry"
+      @click="emit('retryXp')"
+    >
+      {{ progress ? "XP may be out of date" : "XP unavailable" }} <span>Retry</span>
+    </button>
     <div :id="detailsId" class="hero-inventory-stats__details">
       <HeroVitalGauges
         :maximum-health="limits?.maxHp ?? hero.maximumHealth"
@@ -127,6 +136,22 @@ const limits = computed(() => maximums(props.hero, props.equipped));
     font-family: var(--font-family-display);
     font-size: var(--font-size-lg);
     white-space: nowrap;
+  }
+
+  &__retry {
+    justify-self: start;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+
+    span {
+      margin-inline-start: var(--space-1);
+      color: var(--color-text-highlight);
+      text-decoration: underline;
+    }
   }
 
   &__combat {

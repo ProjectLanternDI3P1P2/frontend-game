@@ -1,12 +1,16 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { computed, nextTick, onMounted, ref, type Ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import HeroEquipmentPreview from "~/features/reward/components/HeroEquipmentPreview.vue";
 import type { InventoryItem } from "~/features/reward/types";
 import HeroSheetView from "../components/HeroSheetView.vue";
 import HeroRenameModal from "../components/HeroRenameModal.vue";
+import { GatewayError } from "~/shared/utils/gateway";
+import { campProgressKey } from "../composables/useHeroProgress";
 import { clearHeroes } from "../composables/useHeroes";
-import type { HeroSheet } from "../types";
+import type { HeroProgress, HeroSheet } from "../types";
+
+enableAutoUnmount(afterEach);
 
 const getHeroSheet = vi.fn();
 const getLobbyHeroSheet = vi.fn();
@@ -41,11 +45,13 @@ async function showSheet(
   equipment?: InventoryItem[],
   weaponBaseDamage?: number,
   settings?: { lobbyId?: string; readOnly?: boolean },
+  recent = new Map<string, HeroProgress>(),
 ) {
   getHeroSheet.mockResolvedValue(hero);
   const page = mount(HeroSheetView, {
-    props: { playerId: "me", heroId: "lyra", ...settings },
+    props: { playerId: "me", heroId: hero.id, ...settings },
     global: {
+      provide: { [campProgressKey]: recent },
       stubs: {
         NuxtLink: true,
         UiButton: true,
@@ -193,6 +199,7 @@ describe("Hero sheet stats", () => {
     ]);
     expect(page.get(".hero-xp__level").text()).toBe("Level 5");
     expect(page.find(".hero-xp progress").exists()).toBe(false);
+    expect(page.get(".hero-xp [role=status]").text()).toBe("Loading XP…");
     const gauges = page.get(".hero-gauges");
     expect(gauges.findAll(".hero-gauges__label").map((label) => label.text())).toEqual([
       "HP 139 / 139",
@@ -274,6 +281,44 @@ describe("Hero sheet stats", () => {
     expect(panel.get(".hero-gauges").text()).toContain("MP 24 / 24");
     await tabs[0]!.trigger("click");
     expect(identity(page)).toContain("Created: 01/12/2026");
+  });
+
+  it("reuses only the viewed hero's camp XP across remounts and retries on demand", async () => {
+    const recent = new Map<string, HeroProgress>();
+    const progress = {
+      heroId: sheet.id,
+      level: 5,
+      xpIntoLevel: 320,
+      xpForNextLevel: 1000,
+    };
+    getProgress.mockResolvedValueOnce([progress]);
+    const first = await showSheet(sheet, [], 0, undefined, recent);
+    first.unmount();
+
+    const unavailable = new GatewayError(403, {
+      code: "FORBIDDEN",
+      message: "Unavailable",
+    });
+    getProgress.mockRejectedValueOnce(unavailable);
+    const second = await showSheet(sheet, [], 0, undefined, recent);
+    expect(second.get(".hero-xp__points").text()).toBe("320 / 1000 XP");
+    getProgress.mockResolvedValueOnce([{ ...progress, xpIntoLevel: 480 }]);
+    await second.get(".hero-inventory-stats__retry").trigger("click");
+    await flushPromises();
+    expect(second.get(".hero-xp__points").text()).toBe("480 / 1000 XP");
+    expect(second.find(".hero-inventory-stats__retry").exists()).toBe(false);
+    second.unmount();
+
+    getProgress.mockRejectedValueOnce(unavailable);
+    const another = await showSheet(
+      { ...sheet, id: "aldric" },
+      [],
+      0,
+      undefined,
+      recent,
+    );
+    expect(another.find(".hero-xp__points").exists()).toBe(false);
+    expect(another.text()).toContain("XP unavailable");
   });
 
   it("refreshes the identity after a rename within Camp", async () => {

@@ -20,7 +20,7 @@ import HeroDeletionModal from "~/features/player/components/HeroDeletionModal.vu
 import HeroPortraitHeading from "~/features/player/components/HeroPortraitHeading.vue";
 import HeroRenameModal from "~/features/player/components/HeroRenameModal.vue";
 import { useHeroDeletion } from "~/features/player/composables/useHeroDeletion";
-import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
+import { useCampHeroProgress } from "~/features/player/composables/useHeroProgress";
 import { useHeroes } from "~/features/player/composables/useHeroes";
 import type {
   HeroAbility,
@@ -50,8 +50,7 @@ const renameOpen = ref(false);
 const renameButton = ref<InstanceType<typeof UiIconButton> | null>(null);
 const error = ref("");
 const { success } = useToast();
-const { progress, refresh: refreshProgress } = useHeroProgress();
-const heroProgress = computed(() => hero.value && progress.value[hero.value.id]);
+const { xp, xpStatus, reload } = useCampHeroProgress(() => props.heroId);
 
 function onEquipmentRead(
   items: InventoryItem[] | undefined,
@@ -127,7 +126,6 @@ async function refreshHero(readRoster = loadHeroes) {
 async function load() {
   loading.value = true;
   error.value = "";
-  void refreshProgress([heroId.value]);
   try {
     await refreshHero();
   } catch (cause) {
@@ -230,9 +228,11 @@ onMounted(load);
           </DungeonHall>
           <HeroInventoryStats
             :hero="hero"
-            :progress="heroProgress ?? undefined"
+            :progress="xp"
+            :xp-status="xpStatus"
             :equipped="equipped"
             :weapon-base-damage="weaponBaseDamage"
+            @retry-xp="reload"
           >
             <div>
               <dt>Created</dt>

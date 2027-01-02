@@ -4,7 +4,7 @@ import HeroInventoryStats from "~/features/reward/components/HeroInventoryStats.
 import HeroInventoryView from "~/features/reward/components/HeroInventoryView.vue";
 import type { InventoryItem } from "~/features/reward/types";
 import { usePlayerApi } from "../api/playerApi";
-import { useHeroProgress } from "../composables/useHeroProgress";
+import { useCampHeroProgress } from "../composables/useHeroProgress";
 import type { HeroSheet, HeroSummary } from "../types";
 import CampScenery from "./CampScenery.vue";
 
@@ -17,7 +17,7 @@ const emit = defineEmits<{
 const sheet = shallowRef<HeroSheet>();
 const statsExpanded = ref(false);
 const playerApi = usePlayerApi();
-const { progress, refresh } = useHeroProgress();
+const { xp, xpStatus, reload } = useCampHeroProgress(() => props.hero.id);
 
 watch(
   () => props.hero.id,
@@ -25,7 +25,6 @@ watch(
     const request = new AbortController();
     onCleanup(() => request.abort());
     sheet.value = undefined;
-    void refresh([id]);
     const heroSheet = await playerApi
       .getHeroSheet("me", id, request.signal)
       .catch(() => undefined);
@@ -48,11 +47,13 @@ watch(
       <HeroInventoryStats
         v-model:expanded="statsExpanded"
         :hero="sheet ?? hero"
-        :progress="progress[hero.id]"
+        :progress="xp"
+        :xp-status="xpStatus"
         :equipped="equipped"
         :weapon-base-damage="weaponBaseDamage"
         framed
         mobile-collapsible
+        @retry-xp="reload"
       />
     </template>
   </HeroInventoryView>

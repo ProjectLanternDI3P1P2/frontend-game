@@ -5,6 +5,7 @@ import type { HeroProgress } from "../types";
 
 defineProps<{
   progress?: HeroProgress;
+  pending?: boolean;
   /** One small line, wrapping when it lacks room, for tight places. */
   compact?: boolean;
 }>();
@@ -29,6 +30,10 @@ defineProps<{
         {{ progress.xpIntoLevel }} / {{ progress.xpForNextLevel }} XP
       </span>
     </template>
+    <template v-else-if="pending">
+      <span class="hero-xp__points" role="status">Loading XP…</span>
+      <span class="hero-xp__bar hero-xp__bar--pending" aria-hidden="true" />
+    </template>
     <slot name="heading-action" />
   </div>
 </template>
@@ -48,6 +53,12 @@ defineProps<{
   &__bar {
     flex: 1 0 100%;
     order: 1;
+  }
+
+  &__bar--pending {
+    height: calc(3 * var(--pixel));
+    margin-block: var(--pixel);
+    background: var(--color-surface-overlay);
   }
 
   &__level {

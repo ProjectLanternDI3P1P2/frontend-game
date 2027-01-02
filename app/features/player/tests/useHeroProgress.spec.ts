@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHeroProgressApi } from "../api/heroProgressApi";
 import { useHeroProgress } from "../composables/useHeroProgress";
 import type { HeroProgress } from "../types";
-import type { GatewayClient } from "~/shared/utils/gateway";
+import { GatewayError, type GatewayClient } from "~/shared/utils/gateway";
 
 const xp = (heroId: string, lastCombatId: string | null = null): HeroProgress => ({
   heroId,
@@ -45,14 +45,65 @@ describe("useHeroProgress", () => {
     getProgress.mockReset();
   });
 
-  it("holds the progress of several heroes by id, and none after a failure", async () => {
-    getProgress.mockResolvedValueOnce([xp("aldric"), xp("lyra")]);
+  it("retains each hero's last XP through a transient failure and a partial response", async () => {
+    getProgress
+      .mockResolvedValueOnce([xp("aldric"), xp("lyra")])
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce([xp("lyra", "new")])
+      .mockResolvedValueOnce([xp("aldric", "new"), xp("lyra", "new")]);
     await heroes.refresh(["aldric", "lyra"]);
-    expect(Object.keys(heroes.progress.value)).toEqual(["aldric", "lyra"]);
+    await heroes.refresh(["aldric", "lyra"]);
+    expect(heroes.progress.value).toEqual({ aldric: xp("aldric"), lyra: xp("lyra") });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(heroes.progress.value).toEqual({
+      aldric: xp("aldric"),
+      lyra: xp("lyra", "new"),
+    });
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(heroes.progress.value.aldric?.lastCombatId).toBe("new");
+    expect(getProgress).toHaveBeenCalledTimes(4);
+    expect(heroes.unavailable.value).toBe(false);
+  });
 
-    getProgress.mockRejectedValueOnce(new Error("down"));
-    await heroes.refresh(["aldric", "lyra"]);
+  it("recovers automatically from an unavailable route or an empty first read", async () => {
+    getProgress
+      .mockRejectedValueOnce(
+        new GatewayError(404, { code: "NO_ROUTE", message: "Not ready" }),
+      )
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([xp("aldric")]);
+    await heroes.refresh(["aldric"]);
     expect(heroes.progress.value).toEqual({});
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(heroes.progress.value).toEqual({ aldric: xp("aldric") });
+    expect(heroes.unavailable.value).toBe(false);
+  });
+
+  it("bounds retries and allows a manual refresh after an outage", async () => {
+    getProgress.mockRejectedValue(new Error("down"));
+    await heroes.refresh(["aldric"]);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(getProgress).toHaveBeenCalledTimes(5);
+    expect(heroes.unavailable.value).toBe(true);
+    getProgress.mockResolvedValue([xp("aldric")]);
+    await heroes.refresh(["aldric"]);
+    expect(heroes.unavailable.value).toBe(false);
+    expect(heroes.progress.value.aldric).toEqual(xp("aldric"));
+  });
+
+  it("cancels scheduled retries on a new selection and on disposal", async () => {
+    getProgress.mockRejectedValue(new Error("down"));
+    await heroes.refresh(["aldric"]);
+    await heroes.refresh(["lyra"]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(getProgress.mock.calls.map(([ids]) => ids)).toEqual([
+      ["aldric"],
+      ["lyra"],
+      ["lyra"],
+    ]);
+    scope.stop();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(getProgress).toHaveBeenCalledTimes(3);
   });
 
   it("asks nothing for an empty roster", async () => {
