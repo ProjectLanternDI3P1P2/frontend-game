@@ -163,12 +163,16 @@ const classLabel = (code: SessionHero["classCode"]) =>
             </div>
           </dl>
           <p class="run-report__enemy-breakdown">
-            {{ totals.bossesDefeated }} bosses ·
-            {{ totals.subBossesDefeated }} sub-bosses ·
-            {{
-              totals.enemiesDefeated - totals.bossesDefeated - totals.subBossesDefeated
-            }}
-            ordinary enemies
+            <span>{{ totals.bossesDefeated }} bosses</span>
+            <span>{{ totals.subBossesDefeated }} sub-bosses</span>
+            <span
+              >{{
+                totals.enemiesDefeated -
+                totals.bossesDefeated -
+                totals.subBossesDefeated
+              }}
+              ordinary enemies</span
+            >
           </p>
           <dl class="run-report__combat-metrics">
             <div v-for="metric in combatMetrics" :key="metric.label">
@@ -261,15 +265,15 @@ const classLabel = (code: SessionHero["classCode"]) =>
             <div>
               <h4>{{ member.name }} <small v-if="member.isYou">You</small></h4>
               <p>
-                {{ member.classCode ? classLabel(member.classCode) : "Hero" }} ·
-                {{ member.status }}
+                {{ member.classCode ? classLabel(member.classCode) : "Hero" }}
+                <span>{{ member.status }}</span>
               </p>
             </div>
           </div>
           <HeroXpBar v-if="member.progress" :progress="member.progress" />
           <p v-else class="run-report__note">
-            {{ member.level ? `Lv ${member.level} · ` : ""
-            }}{{ loading ? "Loading XP…" : "XP unavailable" }}
+            <strong v-if="member.level">Lv {{ member.level }}</strong>
+            {{ loading ? "Loading XP…" : "XP unavailable" }}
           </p>
           <p v-if="member.progress?.runXp !== undefined" class="run-report__hero-gain">
             +{{ number(member.progress.runXp) }} XP <span>this expedition</span>
@@ -373,6 +377,9 @@ const classLabel = (code: SessionHero["classCode"]) =>
     color: var(--color-text-highlight);
   }
   &__enemy-breakdown {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
     margin: var(--space-3) 0;
     font-size: var(--font-size-xs);
     color: var(--color-text-muted);
@@ -482,6 +489,13 @@ const classLabel = (code: SessionHero["classCode"]) =>
       color: var(--color-text-muted);
       font-size: var(--font-size-xs);
     }
+    p span {
+      display: inline-block;
+      margin-inline-start: var(--space-2);
+      padding-inline: var(--space-2);
+      background: var(--color-surface-overlay);
+      color: var(--color-text-primary);
+    }
     .hero-portrait {
       flex: none;
     }
@@ -511,6 +525,10 @@ const classLabel = (code: SessionHero["classCode"]) =>
       align-items: center;
       gap: var(--space-1);
     }
+  }
+  &__note strong {
+    margin-inline-end: var(--space-2);
+    color: var(--color-text-primary);
   }
   &__note {
     margin-block: var(--space-3);

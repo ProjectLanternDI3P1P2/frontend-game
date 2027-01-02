@@ -53,7 +53,9 @@ async function save() {
 
 <template>
   <details class="points">
-    <summary>Attribute points · {{ left }} / {{ budget }} available</summary>
+    <summary>
+      Attribute points <span>{{ left }} / {{ budget }} available</span>
+    </summary>
     <p v-if="locked">Return to camp to reassign points.</p>
     <form v-else @submit.prevent="save">
       <div v-for="name in names" :key="name" class="points__row">
@@ -112,6 +114,15 @@ async function save() {
   summary {
     cursor: pointer;
     color: var(--color-text-highlight);
+  }
+  summary span {
+    display: inline-block;
+    margin-inline-start: var(--space-2);
+    padding-inline: var(--space-2);
+    background: var(--color-surface-overlay);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
   }
   form {
     display: grid;
