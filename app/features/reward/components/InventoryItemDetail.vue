@@ -12,12 +12,12 @@ import {
   equipmentComparison,
   rarityTone,
   slotLabel,
-  statLabel,
   worksOutOfFight,
 } from "../inventoryRules";
 import type { HeroSheet } from "~/features/player/types";
-import { scalingLabel, compareGear } from "../equipmentStats";
+import { compareGear } from "../equipmentStats";
 import { itemIcon } from "../itemLooks";
+import EquipmentProperties from "./EquipmentProperties.vue";
 import EquipmentBonusChanges from "./EquipmentBonusChanges.vue";
 import ItemIcon from "./ItemIcon.vue";
 import { InventoryAction, type InventoryItem, type InventorySlot } from "../types";
@@ -69,6 +69,19 @@ const effects = computed(() =>
   (props.item.effects ?? []).flatMap((effect) => effectLabel(effect) ?? []),
 );
 
+const duplicatePassive = computed(() => {
+  const code = props.item.power?.catalogueCode;
+  return (
+    !!code &&
+    props.allItems.some(
+      (other) =>
+        other.id !== props.item.id &&
+        other.isEquipped &&
+        other.power?.catalogueCode === code,
+    )
+  );
+});
+
 const slotOptions = computed(() =>
   (props.item.compatibleSlots ?? []).map((slot) => ({
     label: slotLabel(slot.name),
@@ -118,19 +131,23 @@ const comparisons = computed(() => {
   const slotIds = props.jewelrySlots?.length
     ? props.jewelrySlots.map(({ id }) => id)
     : [selectedSlotId.value];
+  const equipped = props.allItems.filter((other) => other.isEquipped);
   return slotIds.flatMap((id) => {
     const comparison = equipmentComparison(props.item, id, props.allItems);
     if (!comparison) return [];
     const label = comparison.slots.map(({ name }) => slotLabel(name)).join(" + ");
-    const changes = props.hero
-      ? compareGear(
-          props.hero,
-          props.allItems.filter((x) => x.isEquipped),
-          props.item,
-          comparison.replaced,
-          comparison.slots,
-        )
-      : [];
+    const changes =
+      props.hero &&
+      comparison.differences &&
+      equipped.every((other) => other.stats != null)
+        ? compareGear(
+            props.hero,
+            equipped,
+            props.item,
+            comparison.replaced,
+            comparison.slots,
+          )
+        : [];
     return [{ ...comparison, label, changes }];
   });
 });
@@ -153,7 +170,11 @@ function onConfirmRemoval() {
   <div
     ref="itemDetail"
     class="inventory-item-detail"
-    :class="{ 'inventory-item-detail--compare': comparisons.length }"
+    :class="{
+      'inventory-item-detail--compare': comparisons.length,
+      'inventory-item-detail--multiple':
+        comparisons.length > 1 || (singleComparison?.replaced.length ?? 0) > 1,
+    }"
   >
     <section
       class="inventory-item inventory-item--card"
@@ -199,28 +220,15 @@ function onConfirmRemoval() {
             <template v-if="isConsumable"> ×{{ item.quantity }}</template>
           </span>
         </div>
-        <p v-if="item.scaling" class="inventory-item__meta inventory-item__scaling">
-          {{ item.twoHanded ? "Two hands" : "One hand" }} · {{ item.baseDamage }}
-          {{ item.scaling.magical ? "magic" : "physical" }} damage<br />
-          {{ scalingLabel(item.scaling) }}
-        </p>
-        <span v-if="showsLevel" class="inventory-item__meta inventory-item__requirement"
-          >Level {{ item.levelRequired }} required</span
-        >
-        <ul
-          v-if="item.stats?.length"
-          class="inventory-item__stats inventory-item__stats--modifiers"
-          :aria-label="`Stats of ${item.name}`"
-        >
-          <li v-for="(stat, index) in item.stats" :key="index">
-            {{ statLabel(stat) }}
-          </li>
-        </ul>
+        <EquipmentProperties :item="item" :duplicate-passive="duplicatePassive" />
         <EquipmentBonusChanges
           v-if="singleComparison?.differences"
           class="inventory-item__comparison"
           :changes="singleComparison.differences"
         />
+        <span v-if="showsLevel" class="inventory-item__meta inventory-item__requirement"
+          >Level {{ item.levelRequired }} required</span
+        >
         <ul
           v-if="effects.length"
           class="inventory-item__stats"
@@ -385,21 +393,8 @@ function onConfirmRemoval() {
             <p class="inventory-item__meta">
               <span class="inventory-item__rarity">{{ current.rarity }}</span>
             </p>
-            <p v-if="current.scaling" class="inventory-item__meta">
-              {{ current.baseDamage }}
-              {{ current.scaling.magical ? "magic" : "physical" }} damage ·
-              {{ scalingLabel(current.scaling) }}
-            </p>
-            <ul
-              v-if="current.stats?.length"
-              class="inventory-item-reference__stats"
-              :aria-label="`Stats of ${current.name}`"
-            >
-              <li v-for="(stat, index) in current.stats" :key="index">
-                {{ statLabel(stat) }}
-              </li>
-            </ul>
           </div>
+          <EquipmentProperties :item="current" />
         </div>
         <p
           v-for="slot in comparison.emptySlots"
@@ -408,24 +403,24 @@ function onConfirmRemoval() {
         >
           {{ picksJewelrySlot ? "Empty slot" : `${slotLabel(slot.name)} is empty.` }}
         </p>
-        <ul
-          v-if="comparison.changes.length"
-          class="inventory-item-reference__stats"
-          aria-label="After equipping"
-        >
-          <li
-            v-for="delta in comparison.changes"
-            :key="delta.name"
-            :class="delta.to > delta.from ? 'gain' : 'loss'"
-          >
-            {{ delta.name }} {{ delta.from }}{{ delta.unit }} → {{ delta.to
-            }}{{ delta.unit }}
-          </li>
-        </ul>
         <EquipmentBonusChanges
           v-if="picksJewelrySlot && comparison.differences"
           :changes="comparison.differences"
         />
+        <div v-if="comparison.changes.length" class="inventory-item-reference__changes">
+          <h4>Hero stats after equipping</h4>
+          <ul aria-label="After equipping">
+            <li v-for="delta in comparison.changes" :key="delta.name">
+              <span>{{ delta.name }}</span>
+              <span
+                >{{ delta.from }}{{ delta.unit }} →
+                <strong :class="delta.to > delta.from ? 'gain' : 'loss'"
+                  >{{ delta.to }}{{ delta.unit }}</strong
+                ></span
+              >
+            </li>
+          </ul>
+        </div>
       </section>
     </section>
   </div>
@@ -444,10 +439,10 @@ function onConfirmRemoval() {
 
 .inventory-item-detail--compare {
   display: grid;
-  align-items: end;
+  align-items: start;
   gap: var(--space-3);
 
-  @container (width >= 15.5rem) {
+  @container (width >= 30rem) {
     grid-template: "equipped inspected" auto / minmax(0, 0.9fr) minmax(0, 1.1fr);
 
     .inventory-item {
@@ -456,6 +451,27 @@ function onConfirmRemoval() {
 
     .inventory-item-references {
       grid-area: equipped;
+    }
+  }
+
+  // Show both jewelry choices or both displaced hands side by side when they fit.
+  @container (width >= 50rem) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1.1fr);
+
+    .inventory-item-references:has(.inventory-item-reference--jewelry),
+    .inventory-item-reference:not(.inventory-item-reference--jewelry),
+    .inventory-item-reference:not(.inventory-item-reference--jewelry)
+      .inventory-item-reference__changes
+      ul {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      column-gap: var(--space-4);
+    }
+
+    .inventory-item-reference__heading,
+    .inventory-item-reference__changes {
+      grid-column: 1 / -1;
     }
   }
 }
@@ -532,15 +548,6 @@ function onConfirmRemoval() {
     order: -4;
   }
 
-  &--card &__scaling,
-  &--card &__stats--modifiers {
-    order: -3;
-  }
-
-  &--card &__comparison {
-    order: -2;
-  }
-
   &--card &__requirement {
     order: 1;
   }
@@ -571,10 +578,6 @@ function onConfirmRemoval() {
   &--card &__stats {
     color: var(--color-text-primary);
     font-size: var(--font-size-sm);
-  }
-
-  &__comparison {
-    margin-block-start: var(--space-2);
   }
 
   &__name {
@@ -696,6 +699,14 @@ function onConfirmRemoval() {
     font-size: var(--font-size-sm);
   }
 
+  &__heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+  }
+
   &__heading h3 {
     font-size: var(--font-size-lg);
   }
@@ -711,17 +722,40 @@ function onConfirmRemoval() {
     font-size: 1.125rem;
   }
 
-  &__stats {
-    margin: 0;
-    padding: 0;
-    font-size: var(--font-size-sm);
-    list-style: none;
+  &__item > .equipment-properties {
+    grid-column: 1 / -1;
   }
 
-  &--jewelry &__stats {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: var(--space-2);
+  &__changes {
+    border-block-start: var(--pixel) solid var(--color-border-subtle);
+    padding-block-start: var(--space-2);
+    font-size: var(--font-size-sm);
+    line-height: 1.35;
+
+    h4 {
+      margin-block-end: var(--space-1);
+      font-weight: var(--font-weight-medium);
+    }
+
+    ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      column-gap: var(--space-2);
+      color: var(--color-text-muted);
+    }
+
+    li span:last-child {
+      margin-inline-start: auto;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
   }
 }
 
@@ -734,11 +768,6 @@ function onConfirmRemoval() {
     .inventory-item__actions :deep(.ui-button) {
       padding-inline: var(--space-1);
     }
-  }
-
-  .inventory-item-reference:not(.inventory-item-reference--jewelry)
-    .inventory-item-reference__item {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

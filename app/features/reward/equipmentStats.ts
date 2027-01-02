@@ -1,8 +1,8 @@
 import type { HeroSheet } from "../player/types";
-import { equipmentStatBreakdown } from "./inventoryRules";
+import { equipmentStatBreakdown, statName, statUnit } from "./inventoryRules";
 import type { InventoryItem, WeaponScaling } from "./types";
 
-export function scalingLabel(scaling: WeaponScaling) {
+export function scalingRanks(scaling: WeaponScaling) {
   const ranks: Record<number, string> = {
     120: "S",
     100: "A",
@@ -12,14 +12,11 @@ export function scalingLabel(scaling: WeaponScaling) {
   };
   return (["strength", "agility", "intelligence"] as const)
     .filter((key) => scaling[key] > 0)
-    .map(
-      (key) =>
-        key[0]!.toUpperCase() +
-        key.slice(1) +
-        " " +
-        (ranks[scaling[key]] ?? scaling[key] + "%"),
-    )
-    .join(" · ");
+    .map((key) => ({
+      name: statName(key),
+      rank: ranks[scaling[key]] ?? scaling[key] + "%",
+      percent: scaling[key],
+    }));
 }
 
 export function maximums(
@@ -120,8 +117,8 @@ export function equippedStats(
   };
 }
 
-/** Show only active secondary bonuses, after applying the combat caps. */
-export function secondaryBonuses(hero: HeroSheet, items: readonly InventoryItem[]) {
+/** Keep zeroes in the comparison so gaining or losing the last bonus is visible. */
+function secondaryStats(hero: Partial<HeroSheet>, items: readonly InventoryItem[]) {
   const stat = (name: string, base = 0) =>
     equipmentStatBreakdown(base, name, items).total;
   const power = hero.attributePower;
@@ -143,57 +140,60 @@ export function secondaryBonuses(hero: HeroSheet, items: readonly InventoryItem[
     ["STATUS_RESISTANCE", 60],
     ["EFFECT_DURATION", 100],
   ];
-  return bonuses
-    .map(([name, cap, base]) => ({
-      stat: name,
-      value: Math.min(cap, stat(name, base)),
-      type: "FLAT",
-    }))
-    .filter((bonus) => bonus.value > 0);
+  return Object.fromEntries(
+    bonuses.map(([name, cap, base]) => [name, Math.min(cap, stat(name, base))]),
+  );
+}
+
+export function secondaryBonuses(
+  hero: Partial<HeroSheet>,
+  items: readonly InventoryItem[],
+) {
+  return Object.entries(secondaryStats(hero, items))
+    .filter(([, value]) => value > 0)
+    .map(([stat, value]) => ({ stat, value, type: "FLAT" }));
 }
 
 export function compareGear(
   hero: Partial<HeroSheet>,
-  current: InventoryItem[],
+  current: readonly InventoryItem[],
   item: InventoryItem,
-  replaced: InventoryItem[],
+  replaced: readonly InventoryItem[],
   slots: InventoryItem["equippedSlots"],
 ) {
   if (!hero.attributePower || hero.maximumHealth === undefined) return [];
   const vitals = { maximumHealth: hero.maximumHealth, maximumMana: hero.maximumMana };
-  function figures(items: InventoryItem[]) {
+  function figures(
+    items: readonly InventoryItem[],
+  ): Record<string, number | undefined> {
     const stats = equippedStats(hero, items, 0);
     const gauges = maximums(vitals, items);
     return {
-      Attack: stats.attack?.total,
-      Defense: stats.defense.total,
-      Speed: stats.speed?.total,
-      HP: gauges.maxHp,
-      Mana: gauges.maxMana,
-      "Spell power": hero.classCode === "warrior" ? undefined : stats.spell,
-      Critical: stats.crit,
-      "Critical damage": stats.critDamage,
-      Block: stats.block,
-      "Damage blocked": stats.blockPower,
-      Initiative: stats.initiative,
+      ATTACK: stats.attack?.total,
+      DEFENSE: stats.defense.total,
+      SPEED: stats.speed?.total,
+      MAX_HP: gauges.maxHp,
+      MAX_MANA: gauges.maxMana,
+      MAGIC_POWER: hero.classCode === "warrior" ? undefined : stats.spell,
+      CRIT_CHANCE: stats.crit,
+      CRIT_DAMAGE: stats.critDamage,
+      BLOCK_CHANCE: stats.block,
+      BLOCK_POWER: stats.blockPower,
+      INITIATIVE: stats.initiative,
+      ...secondaryStats(hero, items),
     };
   }
   const before = figures(current);
+  const displaced = new Set(replaced.map((old) => old.id));
   const after = figures([
-    ...current.filter((old) => !replaced.includes(old)),
+    ...current.filter((old) => !displaced.has(old.id)),
     { ...item, equippedSlots: slots },
   ]);
-  return (Object.keys(before) as (keyof typeof before)[]).flatMap((name) => {
-    const from = before[name],
-      to = after[name];
-    const percentage = [
-      "Critical",
-      "Critical damage",
-      "Block",
-      "Damage blocked",
-    ].includes(name);
-    return from !== undefined && to !== undefined && from !== to
-      ? [{ name, from, to, unit: percentage ? "%" : "" }]
-      : [];
+  return Object.entries(before).flatMap(([code, from]) => {
+    const to = after[code];
+    if (from === undefined || to === undefined || from === to) return [];
+    const name =
+      code === "MAX_HP" ? "Max HP" : code === "MAX_MANA" ? "Max mana" : statName(code);
+    return [{ name, from, to, unit: statUnit(code) }];
   });
 }

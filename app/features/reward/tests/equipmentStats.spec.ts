@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { equippedStats, compareGear, maximums, scalingLabel } from "../equipmentStats";
+import {
+  equippedStats,
+  compareGear,
+  maximums,
+  scalingRanks,
+  secondaryBonuses,
+} from "../equipmentStats";
 import { equipmentComparison } from "../inventoryRules";
 import type { InventoryItem } from "../types";
 
@@ -64,7 +70,10 @@ describe("equipped combat stats", () => {
   });
   it("uses the attack type once and keeps sword damage out of spells", () => {
     const sword = gear();
-    expect(scalingLabel(sword.scaling!)).toBe("Strength A · Agility D");
+    expect(scalingRanks(sword.scaling!)).toEqual([
+      { name: "Strength", rank: "A", percent: 100 },
+      { name: "Agility", rank: "D", percent: 25 },
+    ]);
     const physical = equippedStats(hero, [sword]);
     expect(physical.attack?.total).toBe(21);
     expect(physical.spell).toBe(20);
@@ -133,10 +142,106 @@ describe("equipped combat stats", () => {
       expect(preview).toContainEqual({ name: "Attack", from: 21, to: 22, unit: "" });
       expect(
         preview.some(
-          (change) => change.name === "Block" && change.unit === "%" && change.to === 0,
+          (change) =>
+            change.name === "Block chance" && change.unit === "%" && change.to === 0,
         ),
       ).toBe(twoHanded);
     }
+  });
+
+  it("distinguishes flat item modifiers from the effective sword to mace swap", () => {
+    const aldric = {
+      ...hero,
+      classCode: "warrior" as const,
+      attributePower: { strength: 44, agility: 12, intelligence: 4, endurance: 22 },
+      maximumHealth: 291,
+    };
+    const sword = gear({
+      baseDamage: 15,
+      stats: [flat("ACCURACY", 5), flat("ATTACK", 5), flat("CRIT_CHANCE", 5)],
+    });
+    const shield = gear({
+      id: "shield",
+      equippedSlots: [left],
+      stats: [
+        flat("BLOCK_CHANCE", 24),
+        flat("BLOCK_POWER", 12),
+        flat("DEFENSE", 25),
+        flat("CRIT_CHANCE", 6),
+      ],
+    });
+    const mace = gear({
+      id: "mace",
+      baseDamage: 16,
+      compatibleSlots: [right],
+      equippedSlots: [],
+      isEquipped: false,
+      scaling: { strength: 100, agility: 0, intelligence: 0, magical: false },
+      stats: [flat("ATTACK", 5), flat("DEFENSE", 5), flat("ENDURANCE", 5)],
+    });
+    const current = [sword, shield];
+    const comparison = equipmentComparison(mace, right.id, current)!;
+    expect(comparison.differences).toEqual([
+      flat("DEFENSE", 5),
+      flat("ENDURANCE", 5),
+      flat("ACCURACY", -5),
+      flat("CRIT_CHANCE", -5),
+    ]);
+    expect(
+      compareGear(aldric, current, mace, comparison.replaced, comparison.slots),
+    ).toEqual([
+      { name: "Attack", from: 67, to: 65, unit: "" },
+      { name: "Defense", from: 25, to: 30, unit: "" },
+      { name: "Max HP", from: 291, to: 321, unit: "" },
+      { name: "Critical chance", from: 21, to: 16, unit: "%" },
+      { name: "Damage blocked", from: 54, to: 56, unit: "%" },
+      { name: "Accuracy", from: 5, to: 0, unit: "%" },
+    ]);
+  });
+
+  it("compares secondaries after caps and attribute thresholds including zeros", () => {
+    const weapon = gear({ stats: [flat("LIFE_STEAL", 19), flat("MANA_REGEN", 3)] });
+    const ring = gear({
+      id: "ring",
+      equippedSlots: [],
+      stats: [
+        flat("STRENGTH", 2),
+        flat("INTELLIGENCE", 2),
+        flat("LIFE_STEAL", 6),
+        flat("MANA_REGEN", 2),
+        flat("MAGIC_RESISTANCE", 5),
+      ],
+    });
+    const changes = compareGear(
+      hero,
+      [weapon],
+      ring,
+      [],
+      [{ id: "j1", name: "JEWELRY_1" }],
+    );
+    expect(changes).toContainEqual({ name: "Life steal", from: 19, to: 20, unit: "%" });
+    expect(changes).toContainEqual({
+      name: "Armor penetration",
+      from: 0,
+      to: 1,
+      unit: "",
+    });
+    expect(changes).toContainEqual({
+      name: "Magic resistance",
+      from: 0,
+      to: 5,
+      unit: "",
+    });
+    expect(changes).toContainEqual({
+      name: "Healing power",
+      from: 10,
+      to: 11,
+      unit: "%",
+    });
+    expect(changes.some(({ name }) => name === "Mana per turn")).toBe(false);
+    expect(secondaryBonuses(hero, [weapon, ring])).toContainEqual(
+      flat("MANA_REGEN", 3),
+    );
   });
 
   it("counts duplicate item stats twice but a shared passive only once", () => {

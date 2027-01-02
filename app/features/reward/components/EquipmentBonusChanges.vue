@@ -7,7 +7,7 @@ defineProps<{ changes: readonly InventoryItemStat[] }>();
 
 <template>
   <div class="equipment-bonus-changes">
-    <p>Bonus changes</p>
+    <p>Item bonus changes</p>
     <ul v-if="changes.length" aria-label="Change in equipment bonuses">
       <li
         v-for="stat in changes"
@@ -34,6 +34,11 @@ defineProps<{ changes: readonly InventoryItemStat[] }>();
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
 
+  p:first-child {
+    color: var(--color-text-primary);
+    font-weight: var(--font-weight-medium);
+  }
+
   ul {
     display: flex;
     flex-wrap: wrap;
@@ -41,6 +46,10 @@ defineProps<{ changes: readonly InventoryItemStat[] }>();
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  li {
+    font-variant-numeric: tabular-nums;
   }
 
   &__gain {

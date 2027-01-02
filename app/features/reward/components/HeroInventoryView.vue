@@ -221,6 +221,7 @@ watch(
     if (!tile) return;
     const bag = bagsPane.value;
 
+    panel.scrollTop = 0;
     if (panel.showPopover && !panel.matches(":popover-open")) panel.showPopover();
     const margin = 12;
     const gap = 6;
@@ -235,21 +236,17 @@ watch(
         }
       }
 
-      const scale = Math.min(
-        1,
-        (window.innerHeight - 2 * margin) / Math.max(1, panel.offsetHeight),
-      );
-      const width = panel.offsetWidth * scale;
-      const height = panel.offsetHeight * scale;
+      const width = panel.offsetWidth;
+      const height = panel.offsetHeight;
       const card = panel.querySelector<HTMLElement>(".inventory-item--card");
       const left = Math.max(
         margin,
         Math.min(
-          anchor.left - (card?.offsetLeft ?? 0) * scale,
+          anchor.left - (card?.offsetLeft ?? 0),
           window.innerWidth - width - margin,
         ),
       );
-      const below = anchor.bottom + gap - (card?.offsetTop ?? 0) * scale;
+      const below = anchor.bottom + gap - (card?.offsetTop ?? 0);
       const above = anchor.top - gap - height;
       const requestedTop =
         below + height > window.innerHeight - margin && above >= margin ? above : below;
@@ -257,7 +254,10 @@ watch(
         margin,
         Math.min(requestedTop, window.innerHeight - height - margin),
       );
-      panel.style.setProperty("--item-details-scale", String(scale));
+      panel.classList.toggle(
+        "hero-inventory__detail--scroll",
+        panel.scrollHeight > panel.clientHeight,
+      );
       panel.style.setProperty("--item-details-left", `${left}px`);
       panel.style.setProperty("--item-details-top", `${top}px`);
     }
@@ -820,22 +820,31 @@ function quickDrink(item: InventoryItem) {
   align-content: start;
   inline-size: min(23rem, calc(100vw - 24px));
   max-inline-size: none;
-  max-block-size: none;
+  max-block-size: calc(100dvh - 24px);
   margin: 0;
   border: 0;
-  padding: 0;
+  padding: var(--space-1);
   gap: var(--space-2);
-  overflow: visible;
+  overflow: auto;
+  overscroll-behavior: contain;
   container-type: inline-size;
   background: transparent;
   box-shadow: none;
   color: var(--color-text-primary);
   pointer-events: none;
-  scale: var(--item-details-scale, 1);
-  transform-origin: top left;
+
+  &--scroll {
+    pointer-events: auto;
+  }
 
   &:has(.inventory-item-detail--compare) {
-    inline-size: min(37rem, calc(100vw - 24px));
+    inline-size: min(40rem, calc(100vw - 24px));
+  }
+
+  @media (width >= 53rem) {
+    &:has(.inventory-item-detail--multiple) {
+      inline-size: min(57rem, calc(100vw - 24px));
+    }
   }
 
   :deep(.inventory-item),

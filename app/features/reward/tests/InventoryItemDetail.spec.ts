@@ -51,6 +51,53 @@ describe("InventoryItemDetail", () => {
     expect(wrapper.get(".inventory-item").classes()).toContain("inventory-item--rare");
   });
 
+  it("uses the same weapon details and separate scaling ranks on both cards", () => {
+    const right = { id: "right", name: "RIGHT_HAND" };
+    const equipped = {
+      ...sword,
+      id: "worn",
+      name: "Watch sword",
+      isEquipped: true,
+      equippedSlots: [right],
+      stats: [{ stat: "ACCURACY", type: "FLAT", value: 5 }],
+      baseDamage: 15,
+      scaling: { strength: 100, agility: 25, intelligence: 0, magical: false },
+      power: {
+        name: "Measured blow",
+        description: "Extra damage.",
+        operation: "AttackDamage",
+        amount: 12,
+      },
+    };
+    const candidate = {
+      ...sword,
+      stats: [],
+      baseDamage: 16,
+      scaling: { ...equipped.scaling, agility: 0 },
+    };
+    const wrapper = mountRow(candidate, {
+      allItems: [candidate, equipped],
+      hero: {
+        classCode: "warrior",
+        maximumHealth: 99,
+        attributePower: { strength: 44, agility: 12, intelligence: 4, endurance: 22 },
+      },
+    });
+
+    expect(wrapper.findAll(".equipment-properties")).toHaveLength(2);
+    const current = wrapper.get(".inventory-item-reference__item");
+    expect(current.get(".weapon__damage").text()).toContain("15 physical damage");
+    expect(current.findAll(".weapon__ranks li").map((rank) => rank.text())).toEqual([
+      "Strength A",
+      "Agility D",
+    ]);
+    expect(current.get(".inventory-power strong").text()).toBe("Measured blow");
+    expect(current.get(".inventory-power p").text()).toBe("Extra damage.");
+    expect(wrapper.get(".equipment-bonus-changes__loss").text()).toBe("Accuracy −5%");
+    expect(wrapper.get('[aria-label="After equipping"]').text()).toContain("5% → 0%");
+    expect(wrapper.text()).not.toContain("\u00b7");
+  });
+
   it("emits equip with the proposed slot", async () => {
     const wrapper = mountRow(sword);
     await button(wrapper, "Equip")!.trigger("click");

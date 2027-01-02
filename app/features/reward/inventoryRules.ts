@@ -151,17 +151,19 @@ export function equipmentComparison(
         item.type.trim().toUpperCase(),
       ));
   const slots = twoHanded ? compatible : [selected];
-  const targets = new Set(slots.map(({ id }) => id));
-  const replaced = allItems.filter(
-    (other) =>
-      other.id !== item.id &&
-      other.isEquipped &&
-      other.equippedSlots?.some(({ id }) => targets.has(id)),
-  );
-  const emptySlots = slots.filter(
-    ({ id }) =>
-      !replaced.some((other) => other.equippedSlots?.some((slot) => slot.id === id)),
-  );
+  // Keep the cards in slot order even when the bag is sorted by item name.
+  const replaced: InventoryItem[] = [];
+  const emptySlots: InventorySlot[] = [];
+  for (const slot of slots) {
+    const worn = allItems.find(
+      (other) =>
+        other.id !== item.id &&
+        other.isEquipped &&
+        other.equippedSlots?.some(({ id }) => id === slot.id),
+    );
+    if (!worn) emptySlots.push(slot);
+    else if (!replaced.includes(worn)) replaced.push(worn);
+  }
   return {
     slots,
     replaced,
@@ -281,6 +283,7 @@ const STAT_LABELS: Record<string, string> = {
   HP_REGEN: "HP per turn",
   MANA_REGEN: "Mana per turn",
   EXECUTION: "Damage vs. ≤30% HP",
+  BLOCK_CHANCE: "Block chance",
   BLOCK_POWER: "Damage blocked",
   DODGE: "Dodge",
   LIFE_STEAL: "Life steal",
@@ -363,14 +366,26 @@ const POINT_STATS = new Set([
   "EFFECT_DURATION",
 ]);
 
+export function statName(code: string): string {
+  const key = code.toUpperCase();
+  return (
+    STAT_LABELS[key] ?? key.charAt(0) + key.slice(1).toLowerCase().replaceAll("_", " ")
+  );
+}
+
+export function statUnit(code: string, type = "FLAT"): string {
+  return type.toUpperCase() === "PERCENT" || POINT_STATS.has(code.toUpperCase())
+    ? "%"
+    : "";
+}
+
+export function statAmount({ stat, value, type }: InventoryItemStat): string {
+  return (value < 0 ? "−" : "+") + Math.abs(value) + statUnit(stat, type);
+}
+
 /** "Attack +6", "Speed −1", "Defense +10%". Unknown stats keep a readable code. */
 export function statLabel(stat: InventoryItemStat): string {
-  const name =
-    STAT_LABELS[stat.stat] ??
-    stat.stat.charAt(0) + stat.stat.slice(1).toLowerCase().replaceAll("_", " ");
-  const sign = stat.value < 0 ? "−" : "+";
-  const unit = stat.type === "PERCENT" || POINT_STATS.has(stat.stat) ? "%" : "";
-  return `${name} ${sign}${Math.abs(stat.value)}${unit}`;
+  return `${statName(stat.stat)} ${statAmount(stat)}`;
 }
 
 const EFFECT_LABELS: Record<string, (amount: string) => string> = {
