@@ -145,7 +145,9 @@ watch(
     if (!pane || !slots.stats) return;
     // Keep the bag reachable when the portrait and all stats cannot fit in a short pane.
     const placeStats = () => {
-      const minimumHeight = pane.clientWidth < 624 ? 360 : 304;
+      // The expanded stats include the gauges and up to nine combat rows.
+      // Keep at least one row of items reachable below them on a phone.
+      const minimumHeight = pane.clientWidth < 624 ? 600 : 360;
       statsInBag.value = pane.clientHeight < minimumHeight;
     };
     placeStats();
@@ -736,11 +738,23 @@ function quickDrink(item: InventoryItem) {
     }
   }
 
-  @container (width >= 39rem) and (height >= 15rem) {
+  // Only the whole column scrolls if a long loadout cannot fit the viewport.
+  @container (width >= 39rem) {
+    .hero-inventory__hero-column {
+      margin: calc(-1 * var(--space-1));
+      padding: var(--space-1);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+  }
+
+  @container (width >= 39rem) and (height >= 33rem) {
     .hero-inventory__hero {
       display: grid;
-      block-size: min(100%, 22rem);
-      grid-template-rows: minmax(0, 1fr) auto auto;
+      flex: 1 0 0;
+      min-block-size: min-content;
+      max-block-size: 22rem;
+      grid-template-rows: minmax(4.5rem, 1fr) auto auto;
     }
 
     .hero-inventory__hall {
@@ -749,10 +763,17 @@ function quickDrink(item: InventoryItem) {
     }
   }
 
-  @container (width < 39rem) or (height < 15rem) {
+  @container (width >= 39rem) and (33rem <= height < 36rem) {
+    .hero-inventory__worn {
+      padding: var(--space-2);
+    }
+  }
+
+  @container (width < 39rem) or (height < 33rem) {
     .hero-inventory__hero {
       display: grid;
       grid-template-columns: minmax(4.5rem, 1fr) minmax(0, 2fr);
+      flex: none;
       align-items: center;
     }
 

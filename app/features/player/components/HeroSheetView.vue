@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { statLabel } from "~/features/reward/inventoryRules";
-import { secondaryBonuses, maximums } from "~/features/reward/equipmentStats";
+import HeroInventoryStats from "~/features/reward/components/HeroInventoryStats.vue";
 import AttributeEditor from "./AttributeEditor.vue";
 import { watch } from "vue";
 import { ButtonSize, ButtonVariant } from "~/shared/ui/UiButton.vue";
@@ -20,10 +19,6 @@ import CampScenery from "~/features/player/components/CampScenery.vue";
 import HeroDeletionModal from "~/features/player/components/HeroDeletionModal.vue";
 import HeroPortraitHeading from "~/features/player/components/HeroPortraitHeading.vue";
 import HeroRenameModal from "~/features/player/components/HeroRenameModal.vue";
-import HeroCombatStats from "~/features/player/components/HeroCombatStats.vue";
-import HeroVitalGauges from "~/features/player/components/HeroVitalGauges.vue";
-import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
-import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
 import { useHeroDeletion } from "~/features/player/composables/useHeroDeletion";
 import { useHeroProgress } from "~/features/player/composables/useHeroProgress";
 import { useHeroes } from "~/features/player/composables/useHeroes";
@@ -48,11 +43,6 @@ const hero = ref<HeroSheet | null>(null);
 const { heroes, load: loadHeroes, refresh: refreshHeroes } = useHeroes();
 const heroCount = computed(() => heroes.value.length);
 const equipped = ref<InventoryItem[]>();
-const bonuses = computed(() =>
-  hero.value?.attributePower && equipped.value
-    ? secondaryBonuses(hero.value, equipped.value)
-    : [],
-);
 const weaponBaseDamage = ref<number>();
 const heroClass = ref<HeroClassOption | null>(null);
 const loading = ref(true);
@@ -188,9 +178,6 @@ const {
 } = deletion;
 
 onMounted(load);
-const limits = computed(() =>
-  hero.value ? maximums(hero.value, equipped.value) : undefined,
-);
 </script>
 
 <template>
@@ -241,19 +228,9 @@ const limits = computed(() =>
               :label="hero.name + ' portrait'"
             />
           </DungeonHall>
-          <HeroXpBar :progress="heroProgress ?? undefined">
-            <template #level>
-              <span>Level {{ hero.level }}</span>
-              <NewGamePlusBadge :dungeon-level="hero.dungeonLevel" />
-            </template>
-          </HeroXpBar>
-          <HeroVitalGauges
-            :maximum-health="limits?.maxHp ?? hero.maximumHealth"
-            :maximum-mana="limits?.maxMana"
-          />
-          <HeroCombatStats
-            class="hero-detail__stats"
+          <HeroInventoryStats
             :hero="hero"
+            :progress="heroProgress ?? undefined"
             :equipped="equipped"
             :weapon-base-damage="weaponBaseDamage"
           >
@@ -261,7 +238,7 @@ const limits = computed(() =>
               <dt>Created</dt>
               <dd>{{ formattedCreatedAt }}</dd>
             </div>
-          </HeroCombatStats>
+          </HeroInventoryStats>
           <UiButton
             v-if="canEdit"
             class="hero-detail__delete"
@@ -310,14 +287,6 @@ const limits = computed(() =>
               :locked="!!activeSession && activeSession.state !== 'Lobby'"
               @saved="reloadSheet"
             />
-            <details v-if="bonuses.length" class="hero-detail__bonuses">
-              <summary>Secondary stats</summary>
-              <ul>
-                <li v-for="bonus of bonuses" :key="bonus.stat">
-                  {{ statLabel(bonus) }}
-                </li>
-              </ul>
-            </details>
           </section>
 
           <section class="hero-detail__panel">
@@ -395,10 +364,6 @@ const limits = computed(() =>
     container-type: size;
   }
 
-  &__stats {
-    margin-block: var(--space-2);
-  }
-
   dt {
     color: var(--color-text-muted);
   }
@@ -449,21 +414,6 @@ const limits = computed(() =>
   }
 
   // One colour per attribute, the one of its icon.
-  &__bonuses {
-    width: 100%;
-    summary {
-      cursor: pointer;
-      color: var(--color-text-highlight);
-    }
-    ul {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-      gap: var(--space-2);
-      padding: var(--space-3) 0;
-      list-style: none;
-    }
-  }
-
   &__attributes {
     display: grid;
     width: 100%;

@@ -245,6 +245,37 @@ describe("Hero sheet stats", () => {
     expect(identity(page)).toEqual(["Defense: Unavailable", "Created: 01/12/2026"]);
   });
 
+  it("shows secondary stats in the identity tabs and updates them with equipment", async () => {
+    const page = await showSheet(
+      { ...sheet, maximumMana: 24, attack: 20, attributePower: sheet.attributes },
+      [],
+      0,
+    );
+    const panel = page.get(".hero-detail__identity");
+    const tabs = panel.findAll('[role="tab"]');
+    expect(tabs.map((tab) => tab.text())).toEqual(["Combat stats", "Secondary stats"]);
+    expect(page.find(".hero-detail__panels details").exists()).toBe(false);
+    expect(panel.get(".hero-combat-stats").text()).toContain("Attack");
+    await tabs[1]!.trigger("click");
+    expect(panel.text()).toContain("No active secondary stats");
+    page.getComponent(HeroEquipmentPreview).vm.$emit(
+      "equipped",
+      [
+        {
+          name: "Watch sword",
+          stats: [{ stat: "ACCURACY", value: 5, type: "FLAT" }],
+        },
+      ],
+      0,
+    );
+    await nextTick();
+    expect(panel.get(".hero-secondary-stats dt").text()).toBe("Accuracy");
+    expect(panel.get(".hero-secondary-stats dd").text()).toBe("5%");
+    expect(panel.get(".hero-gauges").text()).toContain("MP 24 / 24");
+    await tabs[0]!.trigger("click");
+    expect(identity(page)).toContain("Created: 01/12/2026");
+  });
+
   it("refreshes the identity after a rename within Camp", async () => {
     const page = await showSheet({ ...sheet });
     const rename = page.get(

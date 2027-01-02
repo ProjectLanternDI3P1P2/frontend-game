@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { maximums } from "~/features/reward/equipmentStats";
-import { computed, useId } from "vue";
+import { maximums, secondaryBonuses } from "~/features/reward/equipmentStats";
+import { computed, ref, useId } from "vue";
 import HeroCombatStats from "~/features/player/components/HeroCombatStats.vue";
+import HeroSecondaryStats from "~/features/player/components/HeroSecondaryStats.vue";
+import UiTabs from "~/shared/ui/UiTabs.vue";
 import HeroVitalGauges from "~/features/player/components/HeroVitalGauges.vue";
 import HeroXpBar from "~/features/player/components/HeroXpBar.vue";
 import NewGamePlusBadge from "~/features/player/components/NewGamePlusBadge.vue";
@@ -13,7 +15,14 @@ import type { InventoryItem } from "../types";
 const props = defineProps<{
   hero: Pick<
     HeroSheet,
-    "level" | "dungeonLevel" | "maximumHealth" | "maximumMana" | "attack" | "speed"
+    | "level"
+    | "dungeonLevel"
+    | "maximumHealth"
+    | "maximumMana"
+    | "attack"
+    | "speed"
+    | "classCode"
+    | "attributePower"
   >;
   progress?: HeroProgress;
   gauges?: HeroGaugeLevels | null;
@@ -25,6 +34,21 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ "update:expanded": [expanded: boolean] }>();
 const detailsId = useId();
+const tabs = [
+  { id: "combat", label: "Combat stats" },
+  { id: "secondary", label: "Secondary stats" },
+];
+const activeTab = ref("combat");
+const bonuses = computed(() =>
+  props.hero.attributePower && props.equipped?.every((item) => item.stats != null)
+    ? secondaryBonuses(props.hero, props.equipped)
+    : undefined,
+);
+const combatProps = computed(() => ({
+  hero: props.hero,
+  equipped: props.equipped,
+  weaponBaseDamage: props.weaponBaseDamage,
+}));
 const limits = computed(() => maximums(props.hero, props.equipped));
 </script>
 
@@ -75,12 +99,19 @@ const limits = computed(() => maximums(props.hero, props.equipped));
         :current-hp="gauges?.hp"
         :current-mana="gauges?.mana"
       />
-      <HeroCombatStats
+      <UiTabs
+        v-if="bonuses"
+        v-model="activeTab"
+        label="Hero stats"
+        :tabs="tabs"
         class="hero-inventory-stats__combat"
-        :hero="hero"
-        :equipped="equipped"
-        :weapon-base-damage="weaponBaseDamage"
-      />
+      >
+        <HeroSecondaryStats v-if="activeTab === 'secondary'" :bonuses="bonuses" />
+        <HeroCombatStats v-else v-bind="combatProps"><slot /></HeroCombatStats>
+      </UiTabs>
+      <HeroCombatStats v-else class="hero-inventory-stats__combat" v-bind="combatProps"
+        ><slot
+      /></HeroCombatStats>
     </div>
   </div>
 </template>
@@ -89,21 +120,62 @@ const limits = computed(() => maximums(props.hero, props.equipped));
 .hero-inventory-stats {
   display: grid;
   min-inline-size: 0;
+  flex: none;
   gap: var(--space-2);
 
   &__level {
     font-family: var(--font-family-display);
-    font-size: var(--font-size-sm);
+    font-size: var(--font-size-lg);
     white-space: nowrap;
   }
 
   &__combat {
+    min-inline-size: 0;
     font-size: var(--font-size-sm);
     line-height: var(--line-height-tight);
+
+    :deep(.ui-tabs__list) {
+      overflow: visible;
+    }
+
+    :deep(.ui-tabs__tab) {
+      flex: 1;
+      padding: var(--space-2) var(--space-1);
+      font-family: var(--font-family-body);
+      &[aria-selected="true"] {
+        font-weight: var(--font-weight-medium);
+      }
+    }
+
+    :deep(.ui-tabs__panel) {
+      padding-block: var(--space-2) var(--pixel);
+    }
+  }
+
+  :deep(.hero-gauges) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    &:has(> :only-child) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   &__details {
     display: contents;
+  }
+
+  @media (max-height: 45rem) {
+    &:not(.hero-inventory-stats--framed) {
+      gap: var(--space-1);
+    }
+
+    &__combat :deep(.ui-tabs__tab) {
+      padding-block: var(--space-1);
+    }
+
+    &__combat :deep(dl) {
+      row-gap: 0.125rem;
+    }
   }
 
   &__toggle {
@@ -121,8 +193,11 @@ const limits = computed(() => maximums(props.hero, props.equipped));
     box-shadow: var(--frame-strong);
   }
 
-  &--framed &__level {
-    font-size: var(--font-size-lg);
+  @container (width >= 39rem) and (height < 36rem) {
+    &--framed {
+      gap: var(--space-2);
+      padding: var(--space-2);
+    }
   }
 
   @container (width < 39rem) {

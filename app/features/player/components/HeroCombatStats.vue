@@ -38,14 +38,24 @@ const equippedStats = computed(() => {
         <dt>Spell power</dt>
         <dd>{{ equippedStats.spell }}</dd>
       </div>
-      <div title="Critical chance · Damage on a critical hit">
-        <dt>Critical</dt>
-        <dd>{{ equippedStats.crit }}% · {{ equippedStats.critDamage }}%</dd>
+      <div>
+        <dt>Critical chance</dt>
+        <dd>{{ equippedStats.crit }}%</dd>
       </div>
-      <div v-if="equippedStats.block" title="Block chance · Damage reduction on block">
-        <dt>Block</dt>
-        <dd>{{ equippedStats.block }}% · {{ equippedStats.blockPower }}%</dd>
+      <div>
+        <dt>Critical damage</dt>
+        <dd>{{ equippedStats.critDamage }}%</dd>
       </div>
+      <template v-if="equippedStats.block">
+        <div>
+          <dt>Block chance</dt>
+          <dd>{{ equippedStats.block }}%</dd>
+        </div>
+        <div>
+          <dt>Damage blocked</dt>
+          <dd>{{ equippedStats.blockPower }}%</dd>
+        </div>
+      </template>
       <div v-if="equippedStats.initiative">
         <dt>Initiative</dt>
         <dd>+{{ equippedStats.initiative }}</dd>

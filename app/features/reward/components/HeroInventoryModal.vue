@@ -121,6 +121,11 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
   > .hero-inventory {
     flex: 1;
   }
+
+  // Let the teleported stats share the same flex layout as the camp.
+  &__hero-footer {
+    display: contents;
+  }
 }
 
 @media (max-width: 480px), (max-height: 400px) {
@@ -129,10 +134,16 @@ onBeforeUnmount(() => desktop?.removeEventListener("change", updateLayout));
   }
 }
 
-@media (min-width: 40rem) and (max-height: 400px) {
+// Keep the bag reachable even with every secondary stat active on a phone.
+.hero-inventory-modal__header-vitals {
+  min-inline-size: 0;
+  max-block-size: 44dvh;
+  overflow-y: auto;
+}
+
+@media (min-width: 40rem) and (max-height: 34rem) {
   .hero-inventory-modal__header-vitals {
     flex: 1;
-    min-inline-size: 0;
   }
 
   .hero-inventory-modal__vitals {

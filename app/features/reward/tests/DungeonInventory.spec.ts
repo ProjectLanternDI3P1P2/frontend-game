@@ -247,6 +247,65 @@ describe("The bag in the dungeon", () => {
     page.unmount();
   });
 
+  it("keeps the secondary tab up to date after a swap, with carried gauges", async () => {
+    getHeroSheet.mockResolvedValue({
+      id: "lyra",
+      name: "Lyra",
+      level: 7,
+      maximumHealth: 99,
+      maximumMana: 24,
+      classCode: "mage",
+      attack: 20,
+      speed: 10,
+      attributePower: { strength: 12, agility: 10, intelligence: 20, endurance: 10 },
+    });
+    const body = { id: "body", name: "BODY" };
+    const armor = {
+      ...potion,
+      type: "ARMOR",
+      id: "cloak",
+      name: "Cloak",
+      quantity: 1,
+      effects: [],
+      stats: [{ stat: "LIFE_STEAL", type: "FLAT", value: 6 }],
+      compatibleSlots: [body],
+      equippedSlots: [],
+    };
+    const inventory = {
+      heroId: "lyra",
+      items: [armor],
+      consumables: [],
+      activeWeaponBaseDamage: 0,
+    };
+    getInventory.mockResolvedValue(inventory);
+    const { page, board } = await startDungeon();
+    await board.trigger("keydown", { code: "KeyI" });
+    await flushPromises();
+
+    const tabs = bag()!.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    expect(tabs[1]!.textContent).toBe("Secondary stats");
+    tabs[1]!.click();
+    await nextTick();
+    const active = () => bag()!.querySelector(".hero-secondary-stats")!.textContent;
+    expect(active()).toContain("Armor penetration1");
+    expect(active()).not.toContain("Life steal");
+    selectBagItem("Cloak");
+    await nextTick();
+    expect(
+      bag()!.querySelector('[aria-label="After equipping"]')!.textContent,
+    ).toContain("0% → 6%");
+    getInventory.mockResolvedValue({
+      ...inventory,
+      items: [{ ...armor, isEquipped: true, equippedSlots: [body] }],
+    });
+    bagButton("Equip").click();
+    await flushPromises();
+    expect(tabs[1]!.getAttribute("aria-selected")).toBe("true");
+    expect(active()).toContain("Life steal6%");
+    expect(bag()!.textContent).toContain("HP 57 / 99");
+    page.unmount();
+  });
+
   it("updates the combat stats after equipping a ring through the slot picker", async () => {
     const first = { id: "jewelry-1", name: "JEWELRY_1" };
     const second = { id: "jewelry-2", name: "JEWELRY_2" };
