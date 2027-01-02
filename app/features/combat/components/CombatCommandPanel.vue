@@ -146,6 +146,31 @@ const bag = computed(() => {
           :progress="progress[member.externalId]!"
           compact
         />
+        <div v-if="member.traits?.gear" class="combat-panel__powers">
+          <strong v-if="member.traits.gear.barrier"
+            >Barrier +{{ member.traits.gear.barrier }}</strong
+          >
+          <span
+            v-for="power in member.traits.gear.powers"
+            :key="power.code"
+            :title="power.description"
+            :class="{ 'is-spent': power.spent }"
+          >
+            {{ power.name }}
+            <span v-if="power.spent">Spent</span>
+            <span v-else-if="power.threshold > 1"
+              >{{ power.charges }}/{{ power.threshold }}</span
+            >
+            <span v-if="power.stacks">×{{ power.stacks }}</span>
+            <span v-if="power.remainingTurns > 0">
+              {{ power.remainingTurns }}
+              {{ power.remainingTurns === 1 ? "turn" : "turns" }}
+            </span>
+            <span v-if="power.readyRound > fight.round"
+              >Ready R{{ power.readyRound }}</span
+            >
+          </span>
+        </div>
         <CombatEffects
           v-if="member.effects.length > 0"
           class="combat-panel__effects"
@@ -398,6 +423,29 @@ const bag = computed(() => {
   }
 
   // Under the gauges, aligned with them.
+  &__powers {
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.5rem;
+    color: var(--color-arcane);
+    font-size: var(--font-size-xs);
+    > span {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-1);
+    }
+    > span > span {
+      padding-inline: var(--space-1);
+      background: var(--color-surface-sunken);
+      color: var(--color-text-muted);
+      white-space: nowrap;
+    }
+    .is-spent {
+      color: var(--color-text-muted);
+    }
+  }
   &__xp,
   &__effects {
     grid-column: 2 / -1;

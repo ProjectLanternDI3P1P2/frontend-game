@@ -249,6 +249,10 @@ export function describeEvent(
   switch (event.type) {
     case "TurnStarted":
       return null;
+    case "PowerActivated":
+      return event.amount
+        ? `${actor}’s barrier absorbs ${event.amount} damage.`
+        : `${actor} activates ${event.label}.`;
     case "Passed":
       return `${actor} waits.`;
     case "TurnTimedOut":
@@ -316,6 +320,7 @@ const CONSEQUENCES: ReadonlySet<FightEvent["type"]> = new Set([
   "Missed",
   "Healed",
   "ManaRestored",
+  "PowerActivated",
   "KnockedOut",
 ]);
 

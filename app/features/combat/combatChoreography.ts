@@ -28,6 +28,7 @@ export async function perform(beat: Beat, context: ChoreographyContext): Promise
     case "TurnStarted":
       context.turn(head.actorId);
       apply(head);
+      react(beat.effects, context);
       await stage.wait(TIMING.pause);
       return;
 
@@ -46,8 +47,13 @@ export async function perform(beat: Beat, context: ChoreographyContext): Promise
       await drink(beat, context);
       return;
 
+    case "PowerActivated":
+      react([head, ...beat.effects], context);
+      await stage.wait(TIMING.pause);
+      return;
     case "Defended":
       apply(head);
+      react(beat.effects, context);
       stage.pose(head.actorId, "guard");
       stage.play("shield", head.actorId, 900);
       await stage.wait(500);
@@ -215,6 +221,9 @@ function react(
         // Only the number: the visual belongs to the action that healed (the "heal"
         // style of an ability, the "potion" of an item), played once by its head.
         stage.pop(effect.targetId, `+${effect.amount}`, "heal");
+        break;
+      case "PowerActivated":
+        stage.play(effect.amount ? "shield" : "aura", effect.actorId, 500);
         break;
       case "ManaRestored":
         stage.play("mana", effect.targetId, 700);

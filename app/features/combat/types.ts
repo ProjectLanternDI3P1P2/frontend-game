@@ -52,6 +52,7 @@ export const FIGHT_EVENT_TYPES = [
   "Missed",
   "Healed",
   "ManaRestored",
+  "PowerActivated",
   "Defended",
   /** The hero passed its turn. */
   "Passed",
@@ -208,7 +209,21 @@ export interface CombatSnapshotWire {
   log: CombatEventWire[];
 }
 
+export interface BattlePower {
+  code: string;
+  name: string;
+  description: string;
+  charges: number;
+  threshold: number;
+  readyRound: number;
+  spent: boolean;
+  stacks: number;
+  maxStacks: number;
+  remainingTurns: number;
+}
+
 export interface CombatTraits {
+  gear?: { barrier: number; powers: BattlePower[] } | null;
   blockChance: number;
   blockPower: number;
   critDamage: number;

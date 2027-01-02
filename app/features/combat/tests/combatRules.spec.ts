@@ -315,3 +315,19 @@ describe("hpTone", () => {
     expect(hpTone(hp, maxHp)).toBe(tone);
   });
 });
+
+it("stages a passive with its strike without subtracting absorbed damage twice", () => {
+  const shield = event({
+    type: "PowerActivated",
+    label: "Barrier",
+    amount: 8,
+    actorId: "h",
+    targetId: "h",
+  });
+  const hit = event({ type: "Damaged", amount: 4, targetId: "h" });
+  const beats = groupIntoBeats([event({ type: "Attacked" }), shield, hit]);
+  expect(beats).toHaveLength(1);
+  expect(describeEvent(shield, () => "Aldric")).toContain("absorbs 8 damage");
+  const gauges = { h: { hp: 30, mana: 5 } };
+  expect(applyEvent(applyEvent(gauges, shield), hit).h?.hp).toBe(26);
+});
