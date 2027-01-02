@@ -1,6 +1,12 @@
 # Pouvoirs d’équipement et butin de boss
 
-Le catalogue V2 contient 95 équipements ordinaires et 30 signatures. Chaque signature a un pouvoir. Dix équipements ordinaires épiques ou légendaires possèdent aussi un passif. Les 7 consommables conservent leurs effets.
+Le catalogue V2 contient 230 équipements ordinaires et 30 signatures. Chaque signature a un pouvoir. Trente équipements ordinaires épiques ou légendaires possèdent aussi un passif. Les 7 consommables conservent leurs effets.
+
+## Ensembles
+
+Les 32 pièces d’ensemble font partie des équipements ordinaires. Chaque ensemble comporte quatre modèles différents. Deux pièces donnent un bonus de statistiques. Trois pièces activent aussi un pouvoir en combat. Le quatrième modèle permet de changer de pièce sans perdre le pouvoir.
+
+L’onglet _Sets_ apparaît dès la première pièce équipée. Le détail de l’objet indique les pièces portées, possédées et manquantes. La comparaison tient compte des deux objets remplacés lorsqu’on équipe une arme à deux mains et des deux choix d’emplacement pour les bijoux. Deux exemplaires du même bijou ajoutent leurs statistiques mais comptent pour une seule pièce d’ensemble.
 
 ## Obtenir une signature
 
@@ -71,7 +77,7 @@ Ces chiffres supposent des tirages indépendants et de la place dans le sac. La 
 - Les charges et les barrières sont enregistrées avec le combat. Une nouvelle rencontre réinitialise ces compteurs. Le pouvoir de survie reste consommé pendant tout le donjon, même après un changement de bijou ou une reconnexion.
 - Les objets existants gardent leur identité. Le service Reward met à jour le catalogue au démarrage. Combat fige les pouvoirs à la création de chaque rencontre. Les combats déjà ouverts continuent avec leur état enregistré.
 
-## Vérification de l’équilibrage
+## Mesures initiales des lots 6 et 7 avant l’extension du catalogue
 
 Sur 100 000 victoires simulées par boss avec la table de butin initialisée, le Magma Behemoth a donné 3 003 signatures, le Crypt Sovereign 2 980 et l’Abyssal Tyrant 3 010. Les trois listes sont disjointes. Le test `Signatures_HaveOneThreePercentGateAndThreeDisjointPools` vérifie aussi systématiquement les 100 valeurs du tirage et les 10 choix de chaque boss.
 

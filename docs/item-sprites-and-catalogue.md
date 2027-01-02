@@ -77,10 +77,11 @@ filter also retains `visualKey`. Its shared equipment rules must stay identical 
 ## Catalogue and upgrade
 
 `reward-backend/Reward.Infrastructure/Persistence/Seeding/EquipmentCatalogue.cs`
-defines 95 ordinary equipment entries (19 profiles across five rarities), plus eleven
-named boss rewards. Names stay in English like the current game. Profiles define weapon
-coefficients, attributes, resources and secondary combat stats. See the
-[V1 rules](item-stats-v1.md) for formulas, caps and upgrade steps.
+defines 95 original ordinary entries. Its partial files add 135 specializations
+and bring the boss pool to 30 signatures. The new models reuse existing sprite keys.
+Names stay in English like the current game. Profiles define weapon coefficients,
+attributes, resources and secondary combat stats. See the [V1 rules](item-stats-v1.md)
+and [V2 sets and powers](item-powers-v2.md).
 
 Every definition has a permanent UUID, a catalogue code, its visual key, description,
 stats and rarity. Boss rewards are confined to the seeded boss loot table. All
