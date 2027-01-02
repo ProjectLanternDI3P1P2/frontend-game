@@ -53,7 +53,17 @@ export interface WeaponScaling {
   magical: boolean;
 }
 
+export interface EquipmentSet {
+  code: string;
+  name: string;
+  pieces: { code: string; name: string }[];
+  bonuses: InventoryItemStat[];
+  power: { name: string; description: string };
+}
+
 export interface InventoryItem {
+  catalogueCode?: string | null;
+  equipmentSet?: EquipmentSet | null;
   baseDamage?: number;
   power?: {
     catalogueCode?: string;

@@ -1,4 +1,5 @@
 import type { HeroSheet } from "../player/types";
+import { previewEquipment, statSources } from "./equipmentSets";
 import { equipmentStatBreakdown, statName, statUnit } from "./inventoryRules";
 import type { InventoryItem, WeaponScaling } from "./types";
 
@@ -23,8 +24,9 @@ export function maximums(
   hero: Pick<HeroSheet, "maximumHealth" | "maximumMana">,
   equipped: readonly InventoryItem[] = [],
 ) {
+  const sources = statSources(equipped);
   const stat = (name: string, base = 0) =>
-    equipmentStatBreakdown(base, name, equipped).total;
+    equipmentStatBreakdown(base, name, sources).total;
   return {
     maxHp: Math.max(1, stat("MAX_HP", hero.maximumHealth + stat("ENDURANCE") * 6)),
     maxMana:
@@ -40,8 +42,9 @@ export function equippedStats(
   items: readonly InventoryItem[],
   damage?: number,
 ) {
+  const sources = statSources(items);
   const stat = (name: string, base = 0) =>
-    equipmentStatBreakdown(base, name, items).total;
+    equipmentStatBreakdown(base, name, sources).total;
   const weapon = items.find((item) =>
     item.equippedSlots?.some((s) => s.name === "RIGHT_HAND"),
   );
@@ -66,7 +69,7 @@ export function equippedStats(
       : equipmentStatBreakdown(
           base,
           scale?.magical ? "MAGIC_POWER" : "ATTACK",
-          items,
+          sources,
           raw,
         );
   if (attack && !scale?.magical) {
@@ -98,11 +101,11 @@ export function equippedStats(
   const block = Math.min(65, stat("BLOCK_CHANCE"));
   return {
     attack,
-    defense: equipmentStatBreakdown(0, "DEFENSE", items),
+    defense: equipmentStatBreakdown(0, "DEFENSE", sources),
     speed:
       hero.speed === undefined
         ? undefined
-        : equipmentStatBreakdown(hero.speed + stat("AGILITY"), "SPEED", items),
+        : equipmentStatBreakdown(hero.speed + stat("AGILITY"), "SPEED", sources),
     spell: scale?.magical ? attack?.total : stat("MAGIC_POWER", intelligence),
     crit: Math.min(75, stat("CRIT_CHANCE", 10)),
     critDamage: Math.min(250, stat("CRIT_DAMAGE", 150)),
@@ -119,8 +122,9 @@ export function equippedStats(
 
 /** Keep zeroes in the comparison so gaining or losing the last bonus is visible. */
 function secondaryStats(hero: Partial<HeroSheet>, items: readonly InventoryItem[]) {
+  const sources = statSources(items);
   const stat = (name: string, base = 0) =>
-    equipmentStatBreakdown(base, name, items).total;
+    equipmentStatBreakdown(base, name, sources).total;
   const power = hero.attributePower;
   const intelligence = stat("INTELLIGENCE", power?.intelligence);
   const strength = stat("STRENGTH", power?.strength);
@@ -184,11 +188,7 @@ export function compareGear(
     };
   }
   const before = figures(current);
-  const displaced = new Set(replaced.map((old) => old.id));
-  const after = figures([
-    ...current.filter((old) => !displaced.has(old.id)),
-    { ...item, equippedSlots: slots },
-  ]);
+  const after = figures(previewEquipment(current, item, replaced, slots));
   return Object.entries(before).flatMap(([code, from]) => {
     const to = after[code];
     if (from === undefined || to === undefined || from === to) return [];

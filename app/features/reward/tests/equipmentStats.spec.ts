@@ -6,6 +6,7 @@ import {
   scalingRanks,
   secondaryBonuses,
 } from "../equipmentStats";
+import { compareSets, previewEquipment } from "../equipmentSets";
 import { equipmentComparison } from "../inventoryRules";
 import type { InventoryItem } from "../types";
 
@@ -259,5 +260,74 @@ describe("equipped combat stats", () => {
     const stats = equippedStats(hero, [first, second]);
     expect(stats.defense.total).toBe(16);
     expect(stats.attack?.total).toBe(21 + 4);
+  });
+});
+
+describe("equipment sets", () => {
+  function piece(
+    code: string,
+    id = code,
+    set = "bastion",
+    stats = [flat("BLOCK_CHANCE", 5)],
+  ) {
+    return gear({
+      id,
+      catalogueCode: code,
+      equipmentSet: {
+        code: set,
+        name: set,
+        pieces: ["a", "b", "c", "d"].map((code) => ({ code, name: code })),
+        bonuses: stats,
+        power: { name: "Ward", description: "Guard" },
+      },
+    });
+  }
+  it("counts duplicate jewels once and still applies both individual bonuses before caps", () => {
+    const a = piece("a"),
+      copy = piece("a", "copy");
+    a.stats = copy.stats = [flat("BLOCK_CHANCE", 31)];
+    expect(equippedStats(hero, [a, copy]).block).toBe(62);
+    expect(equippedStats(hero, [a, copy, piece("b")]).block).toBe(65);
+    expect(
+      equippedStats(hero, [a, copy, piece("b"), piece("c"), piece("d")]).block,
+    ).toBe(65);
+  });
+  it("loses both tiers if a two-handed weapon replaces two distinct pieces", () => {
+    const worn = [piece("a"), piece("b"), piece("c")];
+    const bow = gear({ twoHanded: true, isEquipped: false });
+    const slots = [right, left];
+    const displaced = worn.slice(0, 2);
+    const preview = previewEquipment(worn, bow, displaced, slots);
+    expect(compareSets(worn, preview)).toMatchObject([
+      { from: 3, to: 1, stats: true, power: true },
+    ]);
+    expect(compareGear(hero, worn, bow, displaced, slots)).toContainEqual({
+      name: "Block chance",
+      from: 5,
+      to: 0,
+      unit: "%",
+    });
+  });
+  it("applies percentage mana after flat stats and keeps both active sets", () => {
+    const astral = (code: string) =>
+      piece(code, "astral-" + code, "astral", [
+        { stat: "MAX_MANA", type: "PERCENT", value: 10 },
+      ]);
+    const a = astral("a");
+    a.stats = [flat("MAX_MANA", 10)];
+    const worn = [a, piece("b"), piece("c"), piece("d")];
+    const preview = previewEquipment(
+      worn,
+      { ...astral("a"), id: "second-copy" },
+      [],
+      [],
+    );
+    expect(maximums(hero, preview).maxMana).toBe(30);
+    const next = previewEquipment(worn, astral("b"), [], []);
+    expect(maximums(hero, next).maxMana).toBe(33);
+    expect(equippedStats(hero, next).block).toBe(5);
+    expect(compareSets(worn, next)).toMatchObject([
+      { from: 1, to: 2, stats: true, power: false },
+    ]);
   });
 });

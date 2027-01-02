@@ -303,7 +303,8 @@ export interface EquipmentStatBreakdown {
   percent: EquipmentStatBonus[];
 }
 
-function weaponDamageSource(equipped: readonly InventoryItem[]): string {
+type StatSource = Pick<InventoryItem, "name" | "equippedSlots" | "stats">;
+function weaponDamageSource(equipped: readonly StatSource[]): string {
   const weapon = equipped.find((item) =>
     item.equippedSlots?.some(({ name }) => name === "RIGHT_HAND"),
   );
@@ -314,7 +315,7 @@ function weaponDamageSource(equipped: readonly InventoryItem[]): string {
 export function equipmentStatBreakdown(
   base: number,
   code: string,
-  equipped: readonly InventoryItem[],
+  equipped: readonly StatSource[],
   weaponBaseDamage = 0,
 ): EquipmentStatBreakdown {
   const flat: EquipmentStatBonus[] = [];

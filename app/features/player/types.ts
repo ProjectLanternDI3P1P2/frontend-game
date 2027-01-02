@@ -155,6 +155,8 @@ export interface LobbyHeroSheet {
         | "visualKey"
         | "scaling"
         | "power"
+        | "catalogueCode"
+        | "equipmentSet"
       >[]
     | null;
 }
